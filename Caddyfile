@@ -15,7 +15,16 @@
         reverse_proxy api:8080
     }
 
-    handle /auth/* {
+    # API auth endpoints are narrower than /auth/*: provider callback pages
+    # such as /auth/apple/callback belong to the web client. Routing the
+    # whole prefix to the API makes browser OAuth callbacks 404.
+    @api_auth_session path /auth/session /auth/session/*
+    handle @api_auth_session {
+        reverse_proxy api:8080
+    }
+
+    @api_auth_account path /auth/identities /auth/link
+    handle @api_auth_account {
         reverse_proxy api:8080
     }
 

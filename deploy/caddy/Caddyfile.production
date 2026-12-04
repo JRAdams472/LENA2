@@ -1,0 +1,85 @@
+# Internal LENA upstream behind the VPS-wide public Caddy.
+#
+# Architecture:
+#   internet -> adams-caddy (public TLS edge) -> lena2-caddy:80 -> api/web
+#
+# This service listens only on plain HTTP inside Docker networks. The outer
+# Caddy terminates TLS, strips visitor-supplied X-Forwarded-* headers, and
+# sends the observed visitor address here. We trust forwarding headers only
+# from that exact outer proxy address — never private_ranges — and parse the
+# chain right-to-left so a spoofed left-most visitor value cannot become the
+# canonical client IP.
+{
+	servers {
+		trusted_proxies static {$LENA_OUTER_PROXY_CIDRS}
+		trusted_proxies_strict
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	# Upload/import endpoints are disabled in this deployment, so legitimate
+	# browser/API bodies are small GraphQL or auth JSON documents. The outer
+	# edge applies its own cap as coarse flood absorption; this is the inner
+	# application boundary.
+	request_body {
+		max_size 1MB
+	}
+
+	# API routes. Do not route all of /auth/* to the API: provider callback
+	# pages such as /auth/apple/callback are owned by the web client, while
+	# /auth/session*, /auth/identities, and /auth/link are API endpoints.
+	handle /graphql {
+		reverse_proxy api:8080 {
+			# The inner listener is plain HTTP by design. Pin the forwarded
+			# scheme to the public HTTPS edge so secure-cookie and redirect
+			# logic never sees the internal hop as the origin scheme.
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	@api_auth_session path /auth/session /auth/session/*
+	handle @api_auth_session {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	@api_auth_account path /auth/identities /auth/link
+	handle @api_auth_account {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /health {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	# Everything else is the Next.js application, including OAuth callback
+	# pages under /auth/{provider}/callback.
+	handle {
+		reverse_proxy web:3000
+	}
+
+	header {
+		-Server
+		-X-Powered-By
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		# CSP is owned by the web tier (clients/web/proxy.ts) — it issues a
+		# per-request nonce instead of 'unsafe-inline'. Setting a static
+		# policy here would shadow or conflict with that header.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

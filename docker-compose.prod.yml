@@ -1,0 +1,149 @@
+# docker-compose.prod.yml — VPS production overlay for lenaskitchen.app.
+#
+# Usage:
+#   docker compose --env-file .env \
+#     -f docker-compose.yml -f docker-compose.prod.yml \
+#     -f docker-compose.apple.yml up -d
+#
+# What changes versus the base stack:
+#   - api/web use immutable prebuilt GHCR images; nothing builds on the VPS.
+#   - Caddy becomes an internal HTTP upstream behind the VPS-wide public
+#     Caddy. No LENA container publishes a host port in production.
+#   - Only lena2-caddy joins the dedicated external lena2-edge network.
+#     api/web/db stay off that network.
+#   - api/web/db/caddy receive the starting 2 CPU / 2 GB household resource
+#     envelope documented in docs/deployment.md.
+#
+# One-time host setup must create lena2-edge with the subnet selected in
+# .env, for example:
+#   docker network create --subnet 192.168.48.0/24 lena2-edge
+# The central AdamsPNW Caddy must then join that network at the exact
+# LENA_EDGE_OUTER_PROXY_IP configured here. See docs/deployment.md.
+
+# YAML anchors do not cross compose-file boundaries, so the production
+# overlay carries the same bounded-json logging definition as the base file.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.50"
+    logging: *default-logging
+
+  api:
+    build: !reset null
+    image: ${LENA_API_IMAGE:?LENA_API_IMAGE must reference a commit-sha tag or digest pinned lena2-api image}
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+          cpus: "0.75"
+          pids: 256
+    environment:
+      LENA_ENV: production
+      # Echo walks X-Forwarded-For from the right and must trust both proxy
+      # hops: the inner LENA caddy address on the app network and the outer
+      # VPS-wide caddy address on lena2-edge. Everything else — including
+      # visitor-supplied XFF entries — is untrusted.
+      LENA_TRUSTED_PROXY_CIDRS: ${LENA_APP_CADDY_IP:?LENA_APP_CADDY_IP must be set}/32,${LENA_EDGE_OUTER_PROXY_IP:?LENA_EDGE_OUTER_PROXY_IP must be set}/32
+      LENA_SESSION_SECRET: ${LENA_SESSION_SECRET:?LENA_SESSION_SECRET must be set in production}
+      LENA_CORS_ALLOWED_ORIGINS: ${LENA_CORS_ALLOWED_ORIGINS:?LENA_CORS_ALLOWED_ORIGINS must be set in production}
+      # Production launch posture: no OCR/image-upload processing and no
+      # server-side AI provider. These are explicit rather than inherited
+      # accidents from a development .env.
+      LENA_RECIPE_SCAN_IMPORT_ENABLED: "false"
+      LENA_NUTRITION_OCR_ENABLED: "false"
+      LENA_OCR_SERVICE_URL: ""
+      LENA_OLLAMA_URL: ""
+      LENA_AI_PROVIDER: ""
+      # Google + Apple are the production providers. Blank these explicitly
+      # so values left over in a reused development .env cannot activate
+      # their server verifiers in production.
+      LENA_DISCORD_CLIENT_ID: ""
+      LENA_DISCORD_CLIENT_SECRET: ""
+      LENA_MICROSOFT_CLIENT_ID: ""
+      LENA_MICROSOFT_CLIENT_SECRET: ""
+      LENA_FACEBOOK_CLIENT_ID: ""
+      LENA_FACEBOOK_CLIENT_SECRET: ""
+    networks: !override
+      default: {}
+      app: {}
+
+  web:
+    build: !reset null
+    image: ${LENA_WEB_IMAGE:?LENA_WEB_IMAGE must reference a commit-sha tag or digest pinned lena2-web image}
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.50"
+          pids: 256
+    networks: !override
+      app: {}
+
+  caddy:
+    # Internal application upstream behind the VPS-wide public Caddy. The
+    # outer Caddy owns public ports, TLS, host routing, and coarse edge
+    # controls. This service must never publish ports itself.
+    ports: !reset []
+    expose:
+      - "80"
+    environment:
+      CADDY_ADDR: ":80"
+      # Exact trusted upstream, not private_ranges. The central AdamsPNW
+      # caddy is assigned this address on lena2-edge in the Phase 5 edge
+      # configuration. A request from any other peer cannot use forwarding
+      # headers to influence client identity.
+      LENA_OUTER_PROXY_CIDRS: ${LENA_EDGE_OUTER_PROXY_IP:?LENA_EDGE_OUTER_PROXY_IP must be set}/32
+    volumes: !override
+      - ./deploy/caddy/Caddyfile.production:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: !override
+      edge:
+        ipv4_address: ${LENA_EDGE_CADDY_IP:?LENA_EDGE_CADDY_IP must be set}
+        aliases:
+          - lena2-caddy
+      app:
+        ipv4_address: ${LENA_APP_CADDY_IP:?LENA_APP_CADDY_IP must be set}
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: "0.25"
+    healthcheck:
+      # The admin API is loopback-only inside the container and proves the
+      # production config was accepted. /health depends on the api, so it is
+      # not a good caddy process healthcheck.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2019/config/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: *default-logging
+
+networks:
+  # Dedicated application edge network owned by the central AdamsPNW edge.
+  # Only adams-caddy and lena2-caddy join it. Create it on the host before
+  # first launch; Compose intentionally cannot create or modify it.
+  edge:
+    name: lena2-edge
+    external: true
+    # The base development network carries ipam for its compose-created edge.
+    # Production lena2-edge is pre-created and externally owned, so remove
+    # that inherited config instead of advertising a subnet Compose ignores.
+    ipam: !reset null
+
+  # Internal application edge: caddy -> api/web. This is separate from the
+  # default db network so web and caddy cannot reach Postgres.
+  app:
+    ipam:
+      config:
+        - subnet: ${LENA_APP_SUBNET:?LENA_APP_SUBNET must be set}

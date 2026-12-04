@@ -4,51 +4,107 @@
 
 - **Go monolith**: single binary compiled from `cmd/lena/main.go`.
 - **PostgreSQL 18** via `pgvector/pgvector` (recipe embeddings).
-- **Caddy 2** reverse proxy — the only service that publishes ports.
+- **Caddy 2** reverse proxy. In the lenaskitchen.app production deployment
+  it is an internal HTTP upstream behind the VPS-wide AdamsPNW Caddy; no
+  LENA container publishes a host port.
 - Optional workers: **Ollama** (AI assistant + OCR parsing + embeddings)
-  and the **ocr** sidecar (pdf2image + tesseract).
+  and the **ocr** sidecar (pdf2image + tesseract). They are excluded from
+  the small production launch.
 
-`docker-compose.yml` is the source of truth; this document describes its
-contract rather than copying it, so the two can't drift.
+`docker-compose.yml` plus the production overlay is the source of truth;
+this document describes its contract rather than copying it, so the two
+can't drift.
 
 ## 2. Compose topology
 
-`docker-compose.yml` alone is the production profile. Service map:
+`docker-compose.yml` is the base local/development topology. The production
+launch shape is:
 
-| Service | Role | Publishes | Restart |
+```bash
+docker compose --env-file .env \
+  -f docker-compose.yml \
+  -f docker-compose.prod.yml \
+  -f docker-compose.apple.yml up -d
+```
+
+Service map after the production overlay:
+
+| Service | Role | Production host ports | Restart |
 |---|---|---|---|
 | `db` | pgvector Postgres 18 | none | `unless-stopped` |
 | `db-migrate` | one-shot golang-migrate `up` | none | one-shot |
 | `db-grant` | one-shot: `ALTER ROLE lena_app` password | none | one-shot |
 | `db-seed` | one-shot: optional reference data (`--profile seed`) | none | one-shot |
-| `api` | Go monolith | none | `unless-stopped` |
-| `web` | Next.js client | none | `unless-stopped` |
-| `caddy` | edge proxy | `80`, `443` (+443/udp) | `unless-stopped` |
+| `api` | Go monolith, prebuilt GHCR image | none | `unless-stopped` |
+| `web` | Next.js client, prebuilt GHCR image | none | `unless-stopped` |
+| `caddy` | internal application upstream | none | `unless-stopped` |
 
-**No database or API port is ever published to the host.** Caddy is the
-only inbound edge; every other service stays on internal compose
-networks. The debug overlay (`docker-compose.debug.yml`) re-adds
-loopback-only forwards for api `8080`, web `3000`, db `5432` — never run
-it in production (see below).
+**No LENA container publishes a host port in production.** The VPS-wide
+AdamsPNW Caddy owns public ports 80/443, TLS, host routing, and the outer
+edge controls. Only `lena2-caddy` joins the dedicated external `lena2-edge`
+network. The debug overlay (`docker-compose.debug.yml`) re-adds loopback-only
+forwards for api `8080`, web `3000`, db `5432` — never run it in production
+(see below).
 
-All images are digest-pinned (`pgvector:0.8.7-pg18@sha256:…`,
-`migrate:v4.20.1@sha256:…`, `caddy:2.11.7-alpine@sha256:…`,
-`ollama:0.40.5@sha256:…`). Bump tags and digests together.
+Production traffic flow:
 
-**Networks are segmented.** `edge` (pinned `172.31.0.0/24`) carries
-caddy → api/web; `default` carries api → db/ocr/ollama;
-`observability` carries api → jaeger/seq. The api is the only service
-bridged across all three — web and caddy cannot reach the database.
+```text
+internet
+  -> adams-caddy (public TLS edge)
+    -> lena2-caddy:80 on lena2-edge
+      -> web:3000 / api:8080 on the internal app network
+        -> postgres on the internal default network
+```
+
+**Networks are segmented.** `lena2-edge` contains only the central AdamsPNW
+Caddy and `lena2-caddy`; `app` carries caddy -> api/web; `default` carries
+api -> db. The api is the only long-running service bridged between `app`
+and `default` — web and caddy cannot reach the database, and api/web/db are
+not visible to sibling applications on `lena2-edge`.
+
+Third-party images are digest-pinned (`pgvector:0.8.7-pg18@sha256:...`,
+`migrate:v4.20.1@sha256:...`, `caddy:2.11.9-alpine@sha256:...`). Production
+api/web references must be immutable GHCR commit-sha tags or digests —
+never `latest` — and nothing builds on the VPS.
+
+Starting production resource envelope:
+
+| Service | Memory cap | CPU cap | PIDs cap |
+|---|---:|---:|---:|
+| Postgres | 512 MiB | 0.50 | — |
+| Go API | 384 MiB | 0.75 | 256 |
+| Next.js web | 256 MiB | 0.50 | 256 |
+| internal Caddy | 64 MiB | 0.25 | — |
+| **Total** | **~1.2 GiB** | **2.0 CPU** | — |
+
+These caps are the starting rehearsal envelope, not final operational truth;
+Phase 6 validates them with `docker stats` under load.
 
 **Containers are locked down.** `no-new-privileges`, `cap_drop: ALL`
-(caddy re-adds `NET_BIND_SERVICE` to bind :80/:443), read-only root
-filesystems with `tmpfs /tmp`, non-root users, `pids_limit`.
+(caddy re-adds only `NET_BIND_SERVICE` to bind :80), read-only root
+filesystems with `tmpfs /tmp`, non-root users, and bounded json-file logs.
+Caddy keeps writable `/data` and `/config` volumes despite its read-only
+root.
 
 **Runtime images are shell-less.** The api runs on
 `gcr.io/distroless/static-debian12:nonroot` and web on
 `gcr.io/distroless/nodejs24-debian13:nonroot`. The api healthcheck can't
 shell out, so the binary self-probes: `lena -healthcheck` hits `/ready`
-(database-verified), not just `/health` (process liveness).
+(database-verified), not just `/health` (process liveness). Dockerfiles put
+the production target last, and CI explicitly selects `runtime`/`runner`;
+an untargeted or mistargeted build can no longer silently produce a debug
+image.
+
+The static production contract is verified locally and in CI by:
+
+```bash
+bash scripts/validate-production-compose.sh
+```
+
+It renders the base and Apple secret variants, rejects host ports, optional
+services, mutable images, missing resource caps, broad trusted proxies,
+inherited edge IPAM, disabled-feature drift, and hardening regressions, and
+runs `caddy validate` against `deploy/caddy/Caddyfile.production`.
 
 ## 3. Boot order
 
@@ -77,49 +133,85 @@ db (healthy) → db-migrate → db-grant → api (ready) → caddy
 
 ## 4. Caddy / TLS
 
-The shipped `Caddyfile` is the source of truth for routing and the
-security-header block (X-Frame-Options, Referrer-Policy,
-X-Content-Type-Options, Permissions-Policy, HSTS). Content-Security-Policy
-is the exception: `clients/web/proxy.ts` issues it per-request with a
-nonce, so Caddy must not set a static CSP — it would shadow or conflict.
-Routing:
+There are two Caddy configurations with different jobs:
 
-```caddy
-{$CADDY_ADDR:-:80} {
-    handle /graphql   { reverse_proxy api:8080 }
-    handle /auth/*    { reverse_proxy api:8080 }   # session endpoints
-    handle /health    { reverse_proxy api:8080 }
-    handle            { reverse_proxy web:3000 }
-}
-```
+- `Caddyfile` — the base local/development edge. It may publish ports and
+  can terminate TLS directly when `CADDY_ADDR` is a hostname.
+- `deploy/caddy/Caddyfile.production` — the lenaskitchen.app internal
+  upstream behind the VPS-wide AdamsPNW Caddy. It listens only on plain
+  HTTP `:80` inside Docker networks and never publishes host ports.
 
-**`CADDY_ADDR` selects HTTP vs HTTPS:**
+Content-Security-Policy is owned by `clients/web/proxy.ts`, which issues a
+per-request nonce. Neither Caddyfile sets a static CSP because that would
+shadow or conflict with the web tier. Both configurations do set the other
+security headers (X-Frame-Options, Referrer-Policy, X-Content-Type-Options,
+Permissions-Policy, HSTS).
+
+Routing is deliberately narrower than `/auth/*`: the API owns `/graphql`,
+`/health`, `/auth/session*`, `/auth/identities`, and `/auth/link`; provider
+callback pages such as `/auth/apple/callback` belong to the Next.js client.
+Everything else proxies to web.
+
+### Base/development TLS
+
+`CADDY_ADDR` selects local HTTP vs direct TLS:
 
 | Value | Result |
 |---|---|
-| `:80` (default) | Local HTTP only. Ports 443 stay published but unused. |
-| `example.com` | Caddy provisions a Let's Encrypt cert, serves HTTPS on 443 (+HTTP/3 over UDP), and redirects :80 → https. DNS must already resolve to the host and ports 80+443 must be internet-reachable for the ACME challenge. |
+| `:80` (default) | Local HTTP only. |
+| `example.com` | Caddy provisions a Let's Encrypt cert, serves HTTPS on 443 (+HTTP/3 over UDP), and redirects :80 -> https. DNS must already resolve to the host and ports 80+443 must be internet-reachable for the ACME challenge. |
 
 Never set `CADDY_ADDR=:443` alone — a bare port has no hostname for the
 certificate, so TLS is dead and nothing is served.
 
-**Proxy topology matters for rate limiting.** The API trusts
-X-Forwarded-For only when the direct peer is inside
-`LENA_TRUSTED_PROXY_CIDRS` — which must be exactly Caddy's pinned compose
-address (`172.31.0.10/32` by default). Caddy faces the internet directly
-and does **not** trust inbound XFF, so it rewrites the header from the
-real peer and clients can't spoof the limiter key. Keep the subnet,
-`ipv4_address`, and `LENA_TRUSTED_PROXY_CIDRS` in agreement; never
-broaden the CIDR to a whole private range.
+### Production double-proxy chain
 
-If you deploy behind an upstream LB/CDN instead, re-add a scoped
-`servers { trusted_proxies static <lb-cidr> }` block to the Caddyfile so
-Caddy preserves the upstream XFF.
+For lenaskitchen.app the outer AdamsPNW Caddy terminates TLS and forwards
+HTTP to `lena2-caddy:80`. The inner LENA Caddy does not perform ACME and
+must not be given a public hostname.
+
+The inner proxy trusts forwarding headers only from the exact outer proxy
+address:
+
+```caddy
+servers {
+    trusted_proxies static {$LENA_OUTER_PROXY_CIDRS}
+    trusted_proxies_strict
+}
+```
+
+`LENA_OUTER_PROXY_CIDRS` is derived from `LENA_EDGE_OUTER_PROXY_IP` and is
+an exact `/32`, never `private_ranges` or a subnet. Strict right-to-left
+processing matters: if a visitor supplies a spoofed left-most
+`X-Forwarded-For` entry, the outer-observed visitor address remains the
+rate-limit identity instead of the attacker-controlled value.
+
+The API trusts exactly two proxy hops:
+
+```text
+<inner lena2-caddy app-network IP>/32,
+<outer adams-caddy lena2-edge IP>/32
+```
+
+The production overlay derives that value from `LENA_APP_CADDY_IP` and
+`LENA_EDGE_OUTER_PROXY_IP`; do not set `LENA_TRUSTED_PROXY_CIDRS` manually
+for this deployment. Keep the subnet, fixed IPs, AdamsPNW edge config, and
+these variables in agreement.
+
+Because the inner listener is plain HTTP by design, the production
+Caddyfile explicitly sets `X-Forwarded-Proto: https` on API upstream
+requests. Otherwise secure-cookie and redirect logic could mistake the
+internal hop for the public scheme.
+
+Upload/import endpoints are disabled in this deployment, so the inner
+proxy also applies a 1 MB request-body cap. The outer edge applies its own
+coarse cap as flood absorption; this is the application boundary.
 
 ## 5. Optional overlays
 
 | Overlay | Adds | Invocation |
 |---|---|---|
+| `docker-compose.prod.yml` | production image pins, internal edge, network isolation, feature posture, and resource caps | required for lenaskitchen.app; see §§2, 7 |
 | `docker-compose.import.yml` | `ocr` sidecar + `ollama` + `ollama-pull` under `--profile import`; `ollama` alone under `--profile ai` | `LENA_RECIPE_SCAN_IMPORT_ENABLED=true LENA_NUTRITION_OCR_ENABLED=true docker compose -f docker-compose.yml -f docker-compose.import.yml --profile import up -d` |
 | `docker-compose.gpu.yml` | NVIDIA device reservation for ollama | append `-f docker-compose.gpu.yml` to the import/ai invocation |
 | `docker-compose.debug.yml` | debug images (shell + curl), loopback port forwards | see below |
@@ -199,7 +291,9 @@ optional overlay:
 
 ```bash
 LENA_APPLE_PRIVATE_KEY_SOURCE=/secure/path/AuthKey_<key-id>.p8 \
-  docker compose -f docker-compose.yml -f docker-compose.apple.yml up -d
+  docker compose --env-file .env \
+    -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.apple.yml \
+    up -d
 ```
 
 The overlay exposes it read-only at `/run/secrets/apple_signin_p8`; only
@@ -215,7 +309,9 @@ same-origin `/auth/apple/callback` URL.
 Recommended/optional additions:
 
 ```env
-# TLS — a real hostname, not :443 (see §4)
+# Base/development direct-edge TLS only — a real hostname, not :443 (see
+# §4). The production overlay forces the inner Caddy to :80 because the
+# outer AdamsPNW Caddy owns TLS for lenaskitchen.app.
 CADDY_ADDR=example.com
 
 # Production validation is fail-closed. In this mode the API refuses to
@@ -260,7 +356,10 @@ LENA_AI_MODEL=                         # optional chat-model override
 LENA_AI_EMBED_MODEL=nomic-embed-text   # must emit 768-dim vectors
 
 # Security knobs (defaults shown); see .env.example for the full list.
-LENA_TRUSTED_PROXY_CIDRS=172.31.0.10/32        # MUST equal Caddy's pinned IP
+# Base topology only: MUST equal the base Caddy pinned IP. The production
+# overlay derives the two-hop value from LENA_APP_CADDY_IP and
+# LENA_EDGE_OUTER_PROXY_IP instead.
+LENA_TRUSTED_PROXY_CIDRS=172.31.0.10/32
 LENA_AUTH_CODE_EXCHANGE_RATE_LIMIT_PER_MINUTE=60  # global bucket on /auth/session/:provider
 LENA_GRAPHQL_DISABLE_INTROSPECTION=false       # introspection is admin-only either way
 
@@ -281,6 +380,8 @@ LENA_INSTACART_TIMEOUT=10s
 
 ## 7. Build & Run
 
+### Local/development
+
 ```bash
 cp .env.example .env
 # edit .env with real values
@@ -288,16 +389,47 @@ docker compose up -d --build
 ```
 
 The GraphQL endpoint is available at `http://localhost/graphql`
-(`https://<domain>/graphql` when `CADDY_ADDR` is a domain).
+(`https://<domain>/graphql` when the base Caddy `CADDY_ADDR` is a domain).
 
-Reference seed data (catalog categories, nutrient types, wine regions) is
-opt-in and runs once — tracked in `public.schema_seed`:
+### lenaskitchen.app production shape
+
+One-time network setup on the VPS (the subnet must match the fixed
+production addresses in `.env`):
 
 ```bash
-docker compose --profile seed up db-seed
+docker network create --subnet 192.168.48.0/24 lena2-edge
 ```
 
-Centralized Seq/GELF logging is opt-in and binds to loopback only:
+Deploy with prebuilt immutable images — never build on the VPS:
+
+```bash
+cp .env.production.example .env
+# edit .env: passwords, session secret, provider values, exact GHCR image
+# commit tags/digests, fixed proxy addresses, and the host path to the Apple .p8
+docker compose --env-file .env \
+  -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.apple.yml \
+  up -d
+```
+
+Before the central AdamsPNW route exists, smoke the internal edge from a
+throwaway container attached only to `lena2-edge`:
+
+```bash
+docker run --rm --network lena2-edge curlimages/curl -fsS http://lena2-caddy/health
+```
+
+Reference seed data (catalog categories, nutrient types, wine regions) is
+opt-in and runs once — tracked in `public.schema_seed`. Use the same compose
+file set when seeding production:
+
+```bash
+docker compose --env-file .env \
+  -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.apple.yml \
+  --profile seed up db-seed
+```
+
+Centralized Seq/GELF logging is opt-in and binds to loopback only. It is not
+part of the initial 2 GiB production envelope:
 
 ```bash
 export SEQ_FIRSTRUN_ADMINPASSWORDHASH=<salted-hash>
