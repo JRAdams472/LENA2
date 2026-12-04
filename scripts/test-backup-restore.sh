@@ -41,6 +41,7 @@ docker run --rm \
   --network none \
   --read-only \
   --cap-drop ALL \
+  --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges \
   -v "$AGE_VOLUME:/opt/age:ro" \
   -v "$(hostpath "$TMP"):/out" \
@@ -50,6 +51,7 @@ docker run --rm \
   --network none \
   --read-only \
   --cap-drop ALL \
+  --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges \
   -v "$AGE_VOLUME:/opt/age:ro" \
   -v "$(hostpath "$TMP"):/out" \
