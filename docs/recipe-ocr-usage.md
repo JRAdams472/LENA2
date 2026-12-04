@@ -10,16 +10,20 @@ The recipe OCR import feature lets an admin bulk-import printed recipes (cookboo
 
 ## Enabling the feature
 
-The feature is off by default. Set the environment variables in your `.env` file or shell, then start the optional `import` compose profile.
+The feature is off by default. Set the explicit feature flags and service URLs in your `.env` file or shell, then start the optional `import` compose profile. The containers alone do not enable the mutations.
 
 ```env
+# Feature gates — both default false and fail closed
+LENA_RECIPE_SCAN_IMPORT_ENABLED=true   # admin recipe-scan upload/import
+LENA_NUTRITION_OCR_ENABLED=true        # optional nutrition-label photo OCR
+
 # OCR
-LENA_OCR_SERVICE_URL=http://ocr:8000   # empty = feature disabled
+LENA_OCR_SERVICE_URL=http://ocr:8000   # required when either gate is true
 LENA_OCR_CONFIDENCE_THRESHOLD=50
 LENA_OCR_TIMEOUT=20s                   # cap on each api→ocr call
 
 # Ollama
-LENA_OLLAMA_URL=http://ollama:11434    # empty = feature disabled
+LENA_OLLAMA_URL=http://ollama:11434    # required for recipe-scan import
 LENA_OLLAMA_MODEL=qwen2.5:7b-instruct
 LENA_OLLAMA_TEMPERATURE=0.1
 LENA_OLLAMA_NUM_CTX=8192
@@ -37,10 +41,11 @@ LENA_PROFANITY_EXTRA_TERMS=            # comma-separated extra deny-list terms
 Start the import services:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.import.yml --profile import up -d
+LENA_RECIPE_SCAN_IMPORT_ENABLED=true LENA_NUTRITION_OCR_ENABLED=true \
+  docker compose -f docker-compose.yml -f docker-compose.import.yml --profile import up -d
 ```
 
-This starts `ollama`, `ollama-pull` (one-shot model download), and the `ocr` service. The core LENA2 stack runs without these services; the `api` starts and remains healthy when OCR or Ollama are not configured.
+This starts `ollama`, `ollama-pull` (one-shot model download), and the `ocr` service. The core LENA2 stack runs without these services; with the feature gates false, the API starts normally, hides scan-upload UI, rejects upload/OCR mutations with `UNAVAILABLE`, and does not start import workers.
 
 `docker-compose.import.yml` exposes `ocr` on `127.0.0.1:${LENA_OCR_HOST_PORT:-8000}` and `ollama` on `127.0.0.1:${LENA_OLLAMA_HOST_PORT:-11434}`. If you already have Ollama running locally on port `11434`, set `LENA_OLLAMA_HOST_PORT` to another port (e.g. `11435`) in `.env` and point `LENA_OLLAMA_URL` at `http://localhost:11435`.
 
@@ -95,8 +100,8 @@ Saving the review re-runs catalog validation and moves the import to `ready` whe
 
 ## Troubleshooting
 
-- **`OCR is not configured.`** — set `LENA_OCR_SERVICE_URL` to the OCR service address, or leave it empty to disable the feature.
-- **`Ollama is not configured.`** — set `LENA_OLLAMA_URL`, or leave it empty to disable structured extraction.
+- **`recipe scan import is disabled` / `nutrition photo OCR is disabled`** — the matching `LENA_*_ENABLED` flag is false. This is the expected small-production-deployment behavior.
+- **`OCR_SERVICE_URL is required` / `OLLAMA_URL is required`** — a feature gate is true without its backing service URL; either configure the URL or turn the gate off.
 - **Low OCR confidence** — pages with mean word confidence below `LENA_OCR_CONFIDENCE_THRESHOLD` are marked `failed`; rescan or adjust preprocessing.
 - **Profanity detected** — the import is held in `profanity` status. Review the `profanityReason` and edit the offending text, then retry.
 - **GPU not present** — Ollama falls back to CPU and a 7B model becomes very slow. Consider reducing `LENA_OLLAMA_NUM_CTX` or using a smaller model on CPU-only hosts.

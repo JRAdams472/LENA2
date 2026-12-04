@@ -747,3 +747,18 @@ func TestService_catalogSnapshot_errorsNotCached(t *testing.T) {
 	assert.NotNil(t, snap)
 	assert.Equal(t, int64(2), inv.scans.Load(), "failed builds must not be cached")
 }
+
+func TestServiceDisabledDoesNotCreateRetryOrRecoverWork(t *testing.T) {
+	store := newMemoryStore()
+	svc := &Service{store: store, cfg: Config{Disabled: true}}
+
+	_, err := svc.Create(context.Background(), "scan.png", "/inbox/scan.png", "hash", nil, "test")
+	require.ErrorIs(t, err, ErrDisabled)
+	require.ErrorIs(t, svc.Retry(context.Background(), 1), ErrDisabled)
+	require.NoError(t, svc.Start(context.Background()))
+	svc.EnqueueProcess(1) // must be a no-op, not a panic
+
+	count, err := store.Count(context.Background(), "")
+	require.NoError(t, err)
+	assert.Zero(t, count)
+}

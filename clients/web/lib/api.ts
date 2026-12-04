@@ -5007,6 +5007,20 @@ export const api = {
     return data.semanticSearchAvailable ?? false;
   },
 
+  getRecipeScanImportAvailable: async (): Promise<boolean> => {
+    const data = await request<{ recipeScanImportAvailable: boolean }>(
+      `query { recipeScanImportAvailable }`
+    );
+    return data.recipeScanImportAvailable ?? false;
+  },
+
+  getNutritionOCRAvailable: async (): Promise<boolean> => {
+    const data = await request<{ nutritionOCRAvailable: boolean }>(
+      `query { nutritionOCRAvailable }`
+    );
+    return data.nutritionOCRAvailable ?? false;
+  },
+
   suggestMeals: async (mealPlanId: number, maxSuggestions = 6): Promise<MealPlanSuggestion[]> => {
     const data = await request<{ suggestMeals: GqlMealPlanSuggestion[] }>(
       `query ($mealPlanId: ID!, $maxSuggestions: Int) {

@@ -93,7 +93,7 @@ func TestResolver_ApproveRecipeImport(t *testing.T) {
 func TestResolver_RejectAndRetryRecipeImport(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	svc := mock.NewMockRecipeImportService(ctrl)
-	r := &Resolver{RecipeImportService: svc}
+	r := &Resolver{RecipeImportService: svc, RecipeScanImportEnabled: true}
 	ctx := recipeImportAdminCtx()
 
 	rejected := &recipeimport.RecipeImport{ID: 5, Status: recipeimport.StatusRejected}
@@ -111,6 +111,18 @@ func TestResolver_RejectAndRetryRecipeImport(t *testing.T) {
 	res, err = r.RetryRecipeImport(ctx, struct{ ID graphql.ID }{ID: "5"})
 	require.NoError(t, err)
 	assert.Equal(t, "pending", res.Status())
+}
+
+func TestResolver_RetryRecipeImport_Disabled(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	svc := mock.NewMockRecipeImportService(ctrl) // no Retry/Get call expected
+	r := &Resolver{RecipeImportService: svc}
+
+	_, err := r.RetryRecipeImport(recipeImportAdminCtx(), struct{ ID graphql.ID }{ID: "5"})
+	require.Error(t, err)
+	var ce *clientError
+	require.ErrorAs(t, err, &ce)
+	assert.Equal(t, codeUnavailable, ce.code)
 }
 
 func TestResolver_PendingRecipeImports_Pagination(t *testing.T) {

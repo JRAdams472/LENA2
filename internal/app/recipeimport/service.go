@@ -35,7 +35,15 @@ type Config struct {
 	ImportWorkerConcurrency    int
 	ImportStageTimeout         time.Duration
 	InboxDir                   string
+	// Disabled turns off submission, retry, and all background processing.
+	// The zero value keeps existing tests/dev services enabled; production
+	// wiring sets it from the explicit platform feature flag.
+	Disabled bool
 }
+
+// ErrDisabled is returned when the recipe-scan import feature is disabled
+// for the deployment.
+var ErrDisabled = errors.New("recipe scan import is disabled")
 
 // ConfigFromPlatform converts the platform config to the local config.
 func ConfigFromPlatform(cfg *config.Config) Config {
@@ -46,6 +54,7 @@ func ConfigFromPlatform(cfg *config.Config) Config {
 		ImportWorkerConcurrency:    cfg.ImportWorkerConcurrency,
 		ImportStageTimeout:         cfg.ImportStageTimeout,
 		InboxDir:                   cfg.ImportInbox,
+		Disabled:                   !cfg.RecipeScanImportEnabled,
 	}
 	if c.ImportWorkerConcurrency <= 0 {
 		c.ImportWorkerConcurrency = 1
@@ -179,12 +188,14 @@ func NewService(
 		sweepInterval:  jobSweepInterval,
 		now:            time.Now,
 	}
-	for i := 0; i < cfg.ImportWorkerConcurrency; i++ {
+	if !cfg.Disabled {
+		for i := 0; i < cfg.ImportWorkerConcurrency; i++ {
+			s.workerWG.Add(1)
+			go s.worker()
+		}
 		s.workerWG.Add(1)
-		go s.worker()
+		go s.sweeper()
 	}
-	s.workerWG.Add(1)
-	go s.sweeper()
 	return s
 }
 
@@ -197,6 +208,9 @@ func (s *Service) SetEmbedder(e Embedder) { s.embed = e }
 // worker died before reaching a staged status, so only stale rows are reset
 // to pending — a still-running instance keeps its live claim.
 func (s *Service) Start(ctx context.Context) error {
+	if s.cfg.Disabled {
+		return nil
+	}
 	if err := s.store.ResetProcessing(ctx, s.cfg.ImportStageTimeout); err != nil {
 		return err
 	}
@@ -222,6 +236,9 @@ func (s *Service) unitOfWork() dbtx.UnitOfWork {
 
 // Create inserts a pending import job and enqueues it for processing.
 func (s *Service) Create(ctx context.Context, sourceFilename, sourcePath, sourceHash string, submittedByUserID *int64, createdBy string) (*RecipeImport, error) {
+	if s.cfg.Disabled {
+		return nil, ErrDisabled
+	}
 	ri := RecipeImport{
 		SubmittedByUserID: submittedByUserID,
 		SourceFilename:    sourceFilename,
@@ -511,6 +528,9 @@ func (s *Service) Reject(ctx context.Context, id int64) error {
 // Retrying a job that is processing or under review is a conflict, so two
 // workers can never run the same job.
 func (s *Service) Retry(ctx context.Context, id int64) error {
+	if s.cfg.Disabled {
+		return ErrDisabled
+	}
 	if err := s.store.SetPending(ctx, id); err != nil {
 		return err
 	}
@@ -522,7 +542,7 @@ func (s *Service) Retry(ctx context.Context, id int64) error {
 // bounded; if it is full the row stays claimable in the database and is
 // re-enqueued on the next service start.
 func (s *Service) EnqueueProcess(id int64) {
-	if s.jobs == nil {
+	if s.cfg.Disabled || s.jobs == nil {
 		return // literal-built test service with no worker pool
 	}
 	select {

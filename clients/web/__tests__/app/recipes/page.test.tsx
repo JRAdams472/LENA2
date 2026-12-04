@@ -99,10 +99,16 @@ afterEach(() => {
 });
 
 describe("recipes page", () => {
+  let scanImportAvailable = false;
+
   beforeEach(() => {
+    scanImportAvailable = false;
     mockedUseMe.mockReturnValue({ me: { role: "admin" }, isAdmin: true, isLoading: false });
     mockFetch.mockImplementation((_, init) => {
       const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("recipeScanImportAvailable")) {
+        return Promise.resolve(gql({ recipeScanImportAvailable: scanImportAvailable }));
+      }
       if (body.query.includes("createRecipe")) {
         return Promise.resolve(gql({ createRecipe: { ...recipe, id: "2", name: "Pizza" } }));
       }
@@ -134,6 +140,20 @@ describe("recipes page", () => {
     await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
     expect(screen.getByText("10 min")).toBeInTheDocument();
     expect(screen.getByText("20 min")).toBeInTheDocument();
+  });
+
+  it("hides scan upload when the server capability is disabled", async () => {
+    renderPage(<RecipesPage />);
+    await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Upload Recipe Scan" })).not.toBeInTheDocument();
+  });
+
+  it("shows scan upload to admins when the server capability is enabled", async () => {
+    scanImportAvailable = true;
+    renderPage(<RecipesPage />);
+    const button = await screen.findByRole("button", { name: "Upload Recipe Scan" });
+    fireEvent.click(button);
+    expect(await screen.findByText("Choose a PNG, JPG, or PDF recipe scan.", { exact: false })).toBeInTheDocument();
   });
 
   it("creates a recipe", async () => {

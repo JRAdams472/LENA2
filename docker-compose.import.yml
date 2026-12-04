@@ -2,14 +2,25 @@
 # assistant. The `import` profile starts OCR + Ollama; the `ai` profile
 # starts just Ollama for the assistant features.
 # Start with:
-#   docker compose -f docker-compose.yml -f docker-compose.import.yml --profile import up -d
+#   LENA_RECIPE_SCAN_IMPORT_ENABLED=true LENA_NUTRITION_OCR_ENABLED=true \
+#     docker compose -f docker-compose.yml -f docker-compose.import.yml --profile import up -d
 #   docker compose -f docker-compose.yml -f docker-compose.import.yml --profile ai up -d
+#
+# Upload/OCR mutations remain disabled unless the feature flags above are
+# explicitly true; the `ai` profile alone does not enable them.
 #
 # Ollama runs CPU-only by default so the profiles work on any host. On a
 # machine with an NVIDIA GPU and the Container Toolkit installed, layer
 # docker-compose.gpu.yml to reserve the device:
 #   docker compose -f docker-compose.yml -f docker-compose.import.yml -f docker-compose.gpu.yml --profile import up -d
 services:
+  api:
+    environment:
+      # The overlay knows the in-compose service names; the feature gates
+      # still decide whether upload/OCR mutations are available.
+      LENA_OCR_SERVICE_URL: ${LENA_OCR_SERVICE_URL:-http://ocr:8000}
+      LENA_OLLAMA_URL: ${LENA_OLLAMA_URL:-http://ollama:11434}
+
   ollama:
     image: ollama/ollama:0.40.18@sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec
     profiles: ["import", "ai"]

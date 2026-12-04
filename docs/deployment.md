@@ -120,7 +120,7 @@ Caddy preserves the upstream XFF.
 
 | Overlay | Adds | Invocation |
 |---|---|---|
-| `docker-compose.import.yml` | `ocr` sidecar + `ollama` + `ollama-pull` under `--profile import`; `ollama` alone under `--profile ai` | `docker compose -f docker-compose.yml -f docker-compose.import.yml --profile import up -d` |
+| `docker-compose.import.yml` | `ocr` sidecar + `ollama` + `ollama-pull` under `--profile import`; `ollama` alone under `--profile ai` | `LENA_RECIPE_SCAN_IMPORT_ENABLED=true LENA_NUTRITION_OCR_ENABLED=true docker compose -f docker-compose.yml -f docker-compose.import.yml --profile import up -d` |
 | `docker-compose.gpu.yml` | NVIDIA device reservation for ollama | append `-f docker-compose.gpu.yml` to the import/ai invocation |
 | `docker-compose.debug.yml` | debug images (shell + curl), loopback port forwards | see below |
 | `docker-compose.logging.yml` | Seq/GELF centralized logging (loopback-only) | `-f docker-compose.logging.yml` |
@@ -134,6 +134,15 @@ Container Toolkit; layer `docker-compose.gpu.yml` (compose cannot
 env-toggle a `deploy.reservations` block, so it lives in its own file).
 The `ollama-pull` one-shot pre-pulls both `LENA_OLLAMA_MODEL` and
 `LENA_AI_EMBED_MODEL` against the bundled instance.
+
+**Upload/OCR mutations are fail-closed.** Starting the `import` profile
+only starts the workers; the API still rejects `submitRecipeScan` and
+`submitItemNutritionPhoto` with `UNAVAILABLE` unless
+`LENA_RECIPE_SCAN_IMPORT_ENABLED=true` and/or
+`LENA_NUTRITION_OCR_ENABLED=true` are explicitly set. Recipe-scan import
+requires both `LENA_OCR_SERVICE_URL` and `LENA_OLLAMA_URL`; nutrition OCR
+requires `LENA_OCR_SERVICE_URL`. The `ai` profile by itself never enables
+image upload or OCR processing.
 
 **Debug overlay (local only):**
 
@@ -170,8 +179,22 @@ Recommended/optional additions:
 # TLS — a real hostname, not :443 (see §4)
 CADDY_ADDR=example.com
 
-# Long-lived sessions (rotating refresh tokens); unset = OIDC-only mode.
+# Production validation is fail-closed. In this mode the API refuses to
+# boot without a strong session secret, explicit trusted proxy CIDRs, HTTPS
+# CORS origins, and real (non-placeholder) OAuth issuer/audience/client IDs.
+LENA_ENV=production
+LENA_CORS_ALLOWED_ORIGINS=https://example.com
+
+# Long-lived sessions (rotating refresh tokens); required when
+# LENA_ENV=production, optional in development.
 LENA_SESSION_SECRET=<openssl rand -hex 32>
+
+# Server-side image upload/OCR processing. Omit or leave false for small
+# production deployments; the mutations return UNAVAILABLE and the web
+# upload affordance hides itself through recipeScanImportAvailable.
+LENA_RECIPE_SCAN_IMPORT_ENABLED=false
+LENA_NUTRITION_OCR_ENABLED=false
+LENA_OCR_SERVICE_URL=
 
 # Extra sign-in providers — each is disabled until its id+secret are set.
 LENA_DISCORD_CLIENT_ID= / LENA_DISCORD_CLIENT_SECRET=

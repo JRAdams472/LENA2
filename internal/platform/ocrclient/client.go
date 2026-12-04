@@ -9,6 +9,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -53,12 +54,9 @@ type Client struct {
 	timeout time.Duration
 }
 
-// New creates a Client. baseURL should be the root URL of the OCR service
-// (e.g. "http://ocr:8000").
+// New creates a Client. baseURL must be the explicit root URL of the OCR
+// service (e.g. "http://ocr:8000"); there is no implicit service fallback.
 func New(baseURL string, timeout time.Duration) *Client {
-	if baseURL == "" {
-		baseURL = "http://ocr:8000"
-	}
 	if timeout == 0 {
 		timeout = 20 * time.Second
 	}
@@ -83,6 +81,9 @@ func (c *Client) ExtractText(ctx context.Context, image []byte) (string, error) 
 // OCR result. It is used by the recipe import pipeline. filename is sent as
 // the multipart filename so the service can detect PDFs by extension.
 func (c *Client) ExtractTextResult(ctx context.Context, image []byte, filename string) (*Result, error) {
+	if strings.TrimSpace(c.baseURL) == "" {
+		return nil, fmt.Errorf("ocr service url is not configured")
+	}
 	if filename == "" {
 		filename = "image.jpg"
 	}

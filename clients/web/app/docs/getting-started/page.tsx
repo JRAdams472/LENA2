@@ -80,7 +80,7 @@ export default function Page() {
         <DocList ordered items={[
           <Fragment key={44}>{"Fill in your profile and turn on discoverability."}</Fragment>,
           <Fragment key={45}>{"Invite your household (or accept their invite)."}</Fragment>,
-          <Fragment key={46}>{"Add a few recipes — or snap a photo of a recipe card and let the importer do the typing."}</Fragment>,
+          <Fragment key={46}>{"Add a few recipes — or, when your deployment enables OCR import, snap a photo of a recipe card and let the importer do the typing."}</Fragment>,
           <Fragment key={47}>{"Create this week's meal plan and generate a grocery list."}</Fragment>,
           <Fragment key={48}>{"Open the mobile app on your phone and try scanning a barcode in your pantry."}</Fragment>,
         ]} />
