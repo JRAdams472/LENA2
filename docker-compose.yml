@@ -135,6 +135,7 @@ services:
     environment:
       LENA_PORT: 8080
       LENA_LOG_LEVEL: ${LENA_LOG_LEVEL:-info}
+      LENA_ENV: ${LENA_ENV:-development}
       LENA_DATABASE_URL: postgres://${LENA_DB_USER:-lena_app}:${LENA_DB_PASSWORD:?LENA_DB_PASSWORD must be set}@db:5432/${POSTGRES_DB:-lena}?sslmode=${POSTGRES_SSLMODE:-disable}
       LENA_GOOGLE_CLIENT_ID: ${LENA_GOOGLE_CLIENT_ID:?LENA_GOOGLE_CLIENT_ID must be set}
       LENA_AUTH_ISSUERS: ${LENA_AUTH_ISSUERS:-https://accounts.google.com}
@@ -174,6 +175,11 @@ services:
       LENA_APPLE_BUNDLE_ID: ${LENA_APPLE_BUNDLE_ID:-}
       # Writable import inbox (named volume so the container's chown applies).
       LENA_IMPORT_INBOX: ${LENA_IMPORT_INBOX:-/data/import/inbox}
+      # Upload/OCR processing is fail-closed. Set these true only when the
+      # OCR sidecar and Ollama are intentionally deployed and configured.
+      LENA_RECIPE_SCAN_IMPORT_ENABLED: ${LENA_RECIPE_SCAN_IMPORT_ENABLED:-false}
+      LENA_NUTRITION_OCR_ENABLED: ${LENA_NUTRITION_OCR_ENABLED:-false}
+      LENA_OCR_SERVICE_URL: ${LENA_OCR_SERVICE_URL:-}
       # AI assistant + semantic recipe search (optional). OLLAMA_URL alone
       # enables recipe embeddings; AI_PROVIDER also gates the chat assistant.
       LENA_OLLAMA_URL: ${LENA_OLLAMA_URL:-}

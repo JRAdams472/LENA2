@@ -146,6 +146,9 @@ func (r *Resolver) RetryRecipeImport(ctx context.Context, args struct{ ID graphq
 	if _, err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
+	if !r.RecipeScanImportEnabled || r.RecipeImportService == nil {
+		return nil, errUnavailablef("recipe scan import is disabled on this deployment")
+	}
 	id, err := parseID(string(args.ID))
 	if err != nil {
 		return nil, err

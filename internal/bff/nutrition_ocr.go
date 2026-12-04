@@ -34,6 +34,15 @@ func processNutritionPhoto(ctx context.Context, inv InventoryService, ocr OCRCli
 	return nil
 }
 
+// NutritionOCRAvailable reports whether this deployment accepts nutrition
+// label photos for server-side OCR.
+func (r *Resolver) NutritionOCRAvailable(ctx context.Context) (bool, error) {
+	if _, err := userFromContext(ctx); err != nil {
+		return false, err
+	}
+	return r.NutritionOCREnabled && r.OCRClient != nil, nil
+}
+
 // SubmitItemNutritionPhoto accepts a base64-encoded nutrition label photo,
 // validates it, and queues the OCR + nutrient parsing as a background task.
 // The mutation returns immediately once the job is queued.
@@ -44,6 +53,9 @@ func (r *Resolver) SubmitItemNutritionPhoto(ctx context.Context, args struct {
 	u, err := userFromContext(ctx)
 	if err != nil {
 		return false, err
+	}
+	if !r.NutritionOCREnabled {
+		return false, errUnavailablef("nutrition photo OCR is disabled on this deployment")
 	}
 	itemID, err := parseID(string(args.ItemID))
 	if err != nil {
@@ -78,6 +90,9 @@ func (r *Resolver) SubmitItemNutritionPhoto(ctx context.Context, args struct {
 		return false, badInputf("photo must be an image, not a pdf")
 	}
 
+	if r.OCRClient == nil {
+		return false, errUnavailablef("nutrition photo OCR is disabled on this deployment")
+	}
 	if !r.uploadLimiter().allow(u.UserID) {
 		return false, &clientError{msg: "too many uploads; try again later", code: codeBusy}
 	}

@@ -162,7 +162,13 @@ export default function RecipesPage() {
     queryFn: () => api.getSemanticSearchAvailable(),
     staleTime: 5 * 60 * 1000,
   });
+  const scanImportQuery = useQuery({
+    queryKey: ["recipeScanImportAvailable"],
+    queryFn: () => api.getRecipeScanImportAvailable(),
+    staleTime: 5 * 60 * 1000,
+  });
   const semanticAvailable = semanticQuery.data === true;
+  const scanImportAvailable = scanImportQuery.data === true;
   const semanticIdle = semantic && debouncedSearch.trim() === "";
 
   const [cocktailsOpen, setCocktailsOpen] = useState(false);
@@ -213,6 +219,7 @@ export default function RecipesPage() {
     });
 
   const handleUploadClick = () => {
+    if (!scanImportAvailable) return;
     setUploadError(null);
     setUploadSuccess(null);
     setUploadOpen(true);
@@ -433,7 +440,7 @@ export default function RecipesPage() {
             </Select>
           </FormControl>
         ))}
-        {isAdmin && (
+        {isAdmin && scanImportAvailable && (
           <Button variant="outlined" onClick={handleUploadClick}>
             Upload Recipe Scan
           </Button>

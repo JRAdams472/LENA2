@@ -67,31 +67,31 @@ func TestSubmitRecipeScan_Validation(t *testing.T) {
 	})
 
 	t.Run("empty input", func(t *testing.T) {
-		r := &Resolver{}
+		r := &Resolver{RecipeScanImportEnabled: true}
 		_, err := r.SubmitRecipeScan(adminCtx(), struct{ FileBase64 string }{FileBase64: "  "})
 		assert.ErrorContains(t, err, "required")
 	})
 
 	t.Run("invalid base64", func(t *testing.T) {
-		r := &Resolver{}
+		r := &Resolver{RecipeScanImportEnabled: true}
 		_, err := r.SubmitRecipeScan(adminCtx(), struct{ FileBase64 string }{FileBase64: "!!!not-base64!!!"})
 		assert.ErrorContains(t, err, "base64")
 	})
 
 	t.Run("malformed data uri", func(t *testing.T) {
-		r := &Resolver{}
+		r := &Resolver{RecipeScanImportEnabled: true}
 		_, err := r.SubmitRecipeScan(adminCtx(), struct{ FileBase64 string }{FileBase64: "data:image/png;base64"})
 		assert.ErrorContains(t, err, "data URI")
 	})
 
 	t.Run("oversized payload", func(t *testing.T) {
-		r := &Resolver{RecipeScanMaxBytes: 8}
+		r := &Resolver{RecipeScanImportEnabled: true, RecipeScanMaxBytes: 8}
 		_, err := r.SubmitRecipeScan(adminCtx(), struct{ FileBase64 string }{FileBase64: png})
 		assert.ErrorContains(t, err, "maximum size")
 	})
 
 	t.Run("declared pdf but png body is rejected", func(t *testing.T) {
-		r := &Resolver{}
+		r := &Resolver{RecipeScanImportEnabled: true}
 		_, err := r.SubmitRecipeScan(adminCtx(), struct{ FileBase64 string }{
 			FileBase64: "data:application/pdf;base64," + png,
 		})
@@ -105,7 +105,7 @@ func TestSubmitRecipeScan_Validation(t *testing.T) {
 			Submit(gomock.Any(), "image/png", gomock.Not(gomock.Nil()), gomock.Not(gomock.Nil()), "admin@example.com").
 			Return(&recipeimport.RecipeImport{ID: 42}, nil)
 
-		r := &Resolver{RecipeImportService: imports}
+		r := &Resolver{RecipeImportService: imports, RecipeScanImportEnabled: true}
 		got, err := r.SubmitRecipeScan(adminCtx(), struct{ FileBase64 string }{
 			FileBase64: "data:image/png;base64," + png,
 		})
@@ -119,7 +119,7 @@ func TestSubmitRecipeScan_Validation(t *testing.T) {
 		imports.EXPECT().Submit(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&recipeimport.RecipeImport{ID: 1}, nil).Times(1)
 
-		r := &Resolver{RecipeImportService: imports, uploads: newUserRateLimiter(1)}
+		r := &Resolver{RecipeImportService: imports, RecipeScanImportEnabled: true, uploads: newUserRateLimiter(1)}
 		ctx := adminCtx()
 		_, err := r.SubmitRecipeScan(ctx, struct{ FileBase64 string }{FileBase64: png})
 		require.NoError(t, err)
@@ -130,6 +130,27 @@ func TestSubmitRecipeScan_Validation(t *testing.T) {
 		require.ErrorAs(t, err, &ce)
 		assert.Equal(t, codeBusy, ce.code)
 	})
+}
+
+func TestRecipeScanImportCapabilityAndDisabledMutation(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	imports := mock.NewMockRecipeImportService(ctrl) // no Submit call expected
+	r := &Resolver{RecipeImportService: imports}
+
+	available, err := r.RecipeScanImportAvailable(adminCtx())
+	require.NoError(t, err)
+	assert.False(t, available)
+
+	_, err = r.SubmitRecipeScan(adminCtx(), struct{ FileBase64 string }{FileBase64: b64PNG(t)})
+	require.Error(t, err)
+	var ce *clientError
+	require.ErrorAs(t, err, &ce)
+	assert.Equal(t, codeUnavailable, ce.code)
+
+	r.RecipeScanImportEnabled = true
+	available, err = r.RecipeScanImportAvailable(adminCtx())
+	require.NoError(t, err)
+	assert.True(t, available)
 }
 
 // fakeOCRClient satisfies the bff OCRClient interface and signals when the
@@ -175,21 +196,21 @@ func TestSubmitItemNutritionPhoto_Validation(t *testing.T) {
 
 	t.Run("invalid base64", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7)}
+		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7), NutritionOCREnabled: true}
 		_, err := r.SubmitItemNutritionPhoto(ctx, nutritionArgs(5, "!!!"))
 		assert.ErrorContains(t, err, "base64")
 	})
 
 	t.Run("oversized photo", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7), NutritionPhotoMaxBytes: 8}
+		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7), NutritionOCREnabled: true, NutritionPhotoMaxBytes: 8}
 		_, err := r.SubmitItemNutritionPhoto(ctx, nutritionArgs(5, png))
 		assert.ErrorContains(t, err, "maximum size")
 	})
 
 	t.Run("pdf is rejected as not an image", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7)}
+		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7), NutritionOCREnabled: true}
 		_, err := r.SubmitItemNutritionPhoto(ctx, nutritionArgs(5, base64.StdEncoding.EncodeToString(testPDF(1))))
 		assert.ErrorContains(t, err, "not a pdf")
 	})
@@ -203,10 +224,33 @@ func TestSubmitItemNutritionPhoto_Validation(t *testing.T) {
 			Status:            inventory.ItemStatusPending,
 			SubmittedByUserID: &owner,
 		}, nil)
-		r := &Resolver{InventoryService: inv}
+		r := &Resolver{InventoryService: inv, NutritionOCREnabled: true}
 		_, err := r.SubmitItemNutritionPhoto(ctx, nutritionArgs(5, png))
 		assert.Error(t, err)
 	})
+}
+
+func TestNutritionOCRCapabilityAndDisabledMutation(t *testing.T) {
+	ctx := testutil.WithUser(context.Background(), 7, "u@example.com")
+	ctrl := gomock.NewController(t)
+	inv := mock.NewMockInventoryService(ctrl) // disabled gate must run before item lookup
+	ocr := &fakeOCRClient{done: make(chan struct{})}
+	r := &Resolver{InventoryService: inv, OCRClient: ocr}
+
+	available, err := r.NutritionOCRAvailable(ctx)
+	require.NoError(t, err)
+	assert.False(t, available)
+
+	_, err = r.SubmitItemNutritionPhoto(ctx, nutritionArgs(5, b64PNG(t)))
+	require.Error(t, err)
+	var ce *clientError
+	require.ErrorAs(t, err, &ce)
+	assert.Equal(t, codeUnavailable, ce.code)
+
+	r.NutritionOCREnabled = true
+	available, err = r.NutritionOCRAvailable(ctx)
+	require.NoError(t, err)
+	assert.True(t, available)
 }
 
 func TestSubmitItemNutritionPhoto_Queueing(t *testing.T) {
@@ -216,7 +260,7 @@ func TestSubmitItemNutritionPhoto_Queueing(t *testing.T) {
 	t.Run("accepted job runs the OCR pipeline", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		ocr := &fakeOCRClient{done: make(chan struct{})}
-		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7), OCRClient: ocr}
+		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7), OCRClient: ocr, NutritionOCREnabled: true}
 		ok, err := r.SubmitItemNutritionPhoto(ctx, nutritionArgs(5, png))
 		require.NoError(t, err)
 		assert.True(t, ok)
@@ -230,7 +274,7 @@ func TestSubmitItemNutritionPhoto_Queueing(t *testing.T) {
 
 	t.Run("second in-flight job per user is busy", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7)}
+		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7), NutritionOCREnabled: true, OCRClient: &fakeOCRClient{done: make(chan struct{})}}
 		// Hold the user's only OCR slot.
 		release := r.acquireOCRJob(7)
 		require.NotNil(t, release)
@@ -245,7 +289,7 @@ func TestSubmitItemNutritionPhoto_Queueing(t *testing.T) {
 
 	t.Run("saturated worker pool returns busy", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7)}
+		r := &Resolver{InventoryService: pendingItemOwnedBy(ctrl, 5, 7), NutritionOCREnabled: true, OCRClient: &fakeOCRClient{done: make(chan struct{})}}
 		r.ensureBG()
 		// Swap in a capacity-1 runner and occupy its only slot.
 		r.bgRunner = async.New(1)
@@ -270,9 +314,10 @@ func TestSubmitItemNutritionPhoto_Queueing(t *testing.T) {
 	t.Run("per-user upload rate limit returns busy", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		r := &Resolver{
-			InventoryService: pendingItemOwnedBy(ctrl, 5, 7),
-			OCRClient:        &fakeOCRClient{done: make(chan struct{})},
-			uploads:          newUserRateLimiter(1),
+			InventoryService:    pendingItemOwnedBy(ctrl, 5, 7),
+			OCRClient:           &fakeOCRClient{done: make(chan struct{})},
+			NutritionOCREnabled: true,
+			uploads:             newUserRateLimiter(1),
 		}
 		// First call consumes the single-token bucket and queues fine.
 		_, err := r.SubmitItemNutritionPhoto(ctx, nutritionArgs(5, png))

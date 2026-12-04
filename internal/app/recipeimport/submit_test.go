@@ -56,6 +56,22 @@ func TestSubmit_WritesGeneratedFileInInbox(t *testing.T) {
 	assert.Equal(t, hashBytes(data), ri.SourceHash)
 }
 
+func TestSubmit_DisabledWritesNoFileOrRow(t *testing.T) {
+	inbox := t.TempDir()
+	store := newMemoryStore()
+	svc := &Service{store: store, cfg: Config{InboxDir: inbox, Disabled: true}}
+
+	_, err := svc.Submit(context.Background(), "image/png", []byte("fake-png-bytes"), nil, "test")
+	require.ErrorIs(t, err, ErrDisabled)
+
+	entries, readErr := os.ReadDir(inbox)
+	require.NoError(t, readErr)
+	assert.Empty(t, entries, "disabled submit must not write an inbox file")
+	count, countErr := store.Count(context.Background(), "")
+	require.NoError(t, countErr)
+	assert.Zero(t, count, "disabled submit must not create an import row")
+}
+
 func TestSubmit_RejectsUnsupportedMediaType(t *testing.T) {
 	svc := &Service{store: newMemoryStore(), cfg: Config{InboxDir: t.TempDir()}}
 	_, err := svc.Submit(context.Background(), "text/html", []byte("<html>"), nil, "test")

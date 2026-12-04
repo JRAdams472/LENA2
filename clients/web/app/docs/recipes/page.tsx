@@ -88,22 +88,23 @@ export default function Page() {
         <Callout>{<Fragment key={51}>{"Canonical recipe editing (the underlying ingredients and steps everyone shares) stays admin-only — tweaks are the member-level editing path."}</Fragment>}</Callout>
       </Section>
       <Section title={"Importing a recipe from a photo (OCR)"}>
-        <P>{<Fragment key={52}>{"Have a handwritten card, a cookbook page, or a photo of a recipe? On the web Recipes page, use "}<strong key={0}>{"Upload Recipe Scan"}</strong>{":"}</Fragment>}</P>
+        <P>{<Fragment key={52}>{"Recipe photo import is an optional deployment capability. "}<strong key={0}>{"Upload Recipe Scan"}</strong>{" appears only when the server enables the OCR import pipeline; deployments with OCR disabled hide the button and reject scan uploads as unavailable. If you do not see the button, ask the deployment owner whether OCR import is intentionally enabled."}</Fragment>}</P>
+        <P>{<Fragment key={53}>{"Have a handwritten card, a cookbook page, or a photo of a recipe? On the web Recipes page, use "}<strong key={0}>{"Upload Recipe Scan"}</strong>{":"}</Fragment>}</P>
         <DocList ordered items={[
-          <Fragment key={53}>{"Choose the image file."}</Fragment>,
-          <Fragment key={54}>{"LENA queues it for OCR processing."}</Fragment>,
-          <Fragment key={55}>{"The import appears under "}<strong key={0}>{"Recipes → Pending Reviews"}</strong>{" while it works its way through processing (OCR → draft → review)."}</Fragment>,
-          <Fragment key={56}>{"Once processed, review the extracted recipe, fix anything the OCR got wrong, and save it to your collection."}</Fragment>,
+          <Fragment key={54}>{"Choose the image file."}</Fragment>,
+          <Fragment key={55}>{"LENA queues it for OCR processing."}</Fragment>,
+          <Fragment key={56}>{"The import appears under "}<strong key={0}>{"Recipes → Pending Reviews"}</strong>{" while it works its way through processing (OCR → draft → review)."}</Fragment>,
+          <Fragment key={57}>{"Once processed, review the extracted recipe, fix anything the OCR got wrong, and save it to your collection."}</Fragment>,
         ]} />
-        <P>{<Fragment key={57}>{"Status chips tell you where each import stands: "}<strong key={0}>{"Processing"}</strong>{" (working), "}<strong key={1}>{"Ready"}</strong>{" (waiting for you), "}<strong key={2}>{"Reviewing"}</strong>{", "}<strong key={3}>{"Failed"}</strong>{", or "}<strong key={4}>{"Profanity"}</strong>{" (flagged by the content filter — edit and resubmit)."}</Fragment>}</P>
-        <Callout>{<Fragment key={58}>{"Tip: clear, straight-on photos with good light import best. One recipe per image."}</Fragment>}</Callout>
+        <P>{<Fragment key={58}>{"Status chips tell you where each import stands: "}<strong key={0}>{"Processing"}</strong>{" (working), "}<strong key={1}>{"Ready"}</strong>{" (waiting for you), "}<strong key={2}>{"Reviewing"}</strong>{", "}<strong key={3}>{"Failed"}</strong>{", or "}<strong key={4}>{"Profanity"}</strong>{" (flagged by the content filter — edit and resubmit)."}</Fragment>}</P>
+        <Callout>{<Fragment key={59}>{"Tip: clear, straight-on photos with good light import best. One recipe per image."}</Fragment>}</Callout>
       </Section>
       <Section title={"Reviewing submitted recipes (admins)"}>
-        <P>{<Fragment key={59}>{"Recipes submitted by members land on "}<strong key={0}>{"Pending Recipes"}</strong>{" (admin-only, under "}<strong key={1}>{"Administration"}</strong>{") for review before joining the shared collection — same review-queue pattern as "}<DocLink key={2} href="/docs/pantry#approving-new-items-admins">{"pending items"}</DocLink>{"."}</Fragment>}</P>
+        <P>{<Fragment key={60}>{"Recipes submitted by members land on "}<strong key={0}>{"Pending Recipes"}</strong>{" (admin-only, under "}<strong key={1}>{"Administration"}</strong>{") for review before joining the shared collection — same review-queue pattern as "}<DocLink key={2} href="/docs/pantry#approving-new-items-admins">{"pending items"}</DocLink>{"."}</Fragment>}</P>
         <Screenshot src={"/images/recipes-pending.png"} alt={"The Pending Recipes review queue"} device="web" />
       </Section>
       <Section title={"Recipes belong to the household"}>
-        <P>{<Fragment key={60}>{"Everyone in the household sees the same recipe collection — a favorite for one person is visible to all, and "}<DocLink key={0} href="/docs/#household-tweaks">{"household tweaks"}</DocLink>{" apply to every member's view, plans, and lists. If a recipe is attached to a "}<DocLink key={1} href="/docs/food-events">{"food event"}</DocLink>{", the event keeps its own copy, so editing the shared recipe never surprises a planned dinner."}</Fragment>}</P>
+        <P>{<Fragment key={61}>{"Everyone in the household sees the same recipe collection — a favorite for one person is visible to all, and "}<DocLink key={0} href="/docs/#household-tweaks">{"household tweaks"}</DocLink>{" apply to every member's view, plans, and lists. If a recipe is attached to a "}<DocLink key={1} href="/docs/food-events">{"food event"}</DocLink>{", the event keeps its own copy, so editing the shared recipe never surprises a planned dinner."}</Fragment>}</P>
       </Section>
     </DocPage>
   );

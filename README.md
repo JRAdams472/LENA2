@@ -78,7 +78,7 @@ The web client (`clients/web`) serves two surfaces: a **public site** at `/` —
 - `/meal-plans` — weekly meal plans with daily slots and per-slot servings; slot rows carry the same allergy-warning chips.
 - `/events` — food events: dish slots with granularity-snapped serve times, per-slot recipe snapshots (steps + ingredients copied per event so edits never touch the shared recipe), servings scaling, and a generated cooking timeline with conflict warnings and allergy warnings.
 - `/grocery-lists` — shopping lists generated from meal plans or created manually (no plan required), with check-off, plus a **Time to restock** section listing pantry items at or below their minimum, ranked by household engagement. Flagged rows show an allergy-warning chip. Each list can be routed through a household-defined **store**: the server groups items into the store's ordered aisles, learns per-item positions from check-off order, and honors your manual arrangement (drag handles or the move-to menu) across regenerated lists. Web and mobile render the same server-computed order. When `LENA_INSTACART_API_KEY` is configured, a **Shop with Instacart** action pushes the unchecked lines to Instacart's Developer Platform and hands back a shareable shopping-list link (copy or open — checkout happens on Instacart's site).
-- **OCR recipe import** — bulk-import scanned cookbook pages, recipe cards, and photos using local OCR and a local LLM. Admin-only; see `docs/recipe-ocr-usage.md`.
+- **OCR recipe import** — optional, fail-closed bulk import of scanned cookbook pages, recipe cards, and photos using local OCR and a local LLM. Admin-only and hidden unless `LENA_RECIPE_SCAN_IMPORT_ENABLED=true`; see `docs/recipe-ocr-usage.md`.
 
 ### Wine cellar
 

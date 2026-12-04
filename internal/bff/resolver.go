@@ -44,27 +44,29 @@ type OCRClient interface {
 // Resolver is the root GraphQL resolver. It is the only package that is
 // allowed to orchestrate across domain modules.
 type Resolver struct {
-	UOW                    dbtx.UnitOfWork
-	AnalyticsService       AnalyticsService
-	GroceryService         GroceryService
-	InventoryService       InventoryService
-	MealPlanService        MealPlanService
-	EventService           EventService
-	RecipeService          RecipeService
-	UserPrefsService       UserPrefsService
-	WineService            WineService
-	IdentityService        IdentityService
-	RecipeImportService    RecipeImportService
-	HouseholdService       HouseholdService
-	NotifierService        NotifierService
-	AuthInvalidator        AuthInvalidator
-	AIService              AIService
-	OCRClient              OCRClient
-	ShoppingClient         ShoppingLinkClient
-	RecipeEmbedder         RecipeEmbedder
-	IdemStore              IdempotencyStore
-	NutritionPhotoMaxBytes int
-	RecipeScanMaxBytes     int
+	UOW                     dbtx.UnitOfWork
+	AnalyticsService        AnalyticsService
+	GroceryService          GroceryService
+	InventoryService        InventoryService
+	MealPlanService         MealPlanService
+	EventService            EventService
+	RecipeService           RecipeService
+	UserPrefsService        UserPrefsService
+	WineService             WineService
+	IdentityService         IdentityService
+	RecipeImportService     RecipeImportService
+	HouseholdService        HouseholdService
+	NotifierService         NotifierService
+	AuthInvalidator         AuthInvalidator
+	AIService               AIService
+	OCRClient               OCRClient
+	ShoppingClient          ShoppingLinkClient
+	RecipeEmbedder          RecipeEmbedder
+	IdemStore               IdempotencyStore
+	NutritionPhotoMaxBytes  int
+	RecipeScanMaxBytes      int
+	RecipeScanImportEnabled bool
+	NutritionOCREnabled     bool
 
 	// bg carries detached analytics/recommendation work on a bounded
 	// runner that Shutdown drains. Lazily initialized so tests can keep
@@ -116,8 +118,10 @@ type Services struct {
 // Options carries resolver limits and tunables out of the constructor so
 // adding a knob does not grow the parameter list again.
 type Options struct {
-	NutritionPhotoMaxBytes int
-	RecipeScanMaxBytes     int
+	NutritionPhotoMaxBytes  int
+	RecipeScanMaxBytes      int
+	RecipeScanImportEnabled bool
+	NutritionOCREnabled     bool
 	// UploadRatePerMinute bounds upload mutations per user; <=0 uses the
 	// built-in default.
 	UploadRatePerMinute int
@@ -132,30 +136,32 @@ func NewResolver(pool dbtx.Pool, svc Services, opts Options) *Resolver {
 		uploadRate = 12
 	}
 	return &Resolver{
-		UOW:                    dbtx.NewUnitOfWork(pool),
-		AnalyticsService:       svc.Analytics,
-		GroceryService:         svc.Grocery,
-		InventoryService:       svc.Inventory,
-		MealPlanService:        svc.MealPlan,
-		EventService:           svc.Event,
-		RecipeService:          svc.Recipe,
-		UserPrefsService:       svc.UserPrefs,
-		WineService:            svc.Wine,
-		IdentityService:        svc.Identity,
-		RecipeImportService:    svc.RecipeImport,
-		HouseholdService:       svc.Household,
-		NotifierService:        svc.Notifier,
-		AuthInvalidator:        svc.Auth,
-		AIService:              svc.AI,
-		OCRClient:              svc.OCR,
-		ShoppingClient:         svc.Shopping,
-		RecipeEmbedder:         svc.RecipeEmbedder,
-		NutritionPhotoMaxBytes: opts.NutritionPhotoMaxBytes,
-		RecipeScanMaxBytes:     opts.RecipeScanMaxBytes,
-		IdemStore:              opts.Idempotency,
-		uploads:                newUserRateLimiter(uploadRate),
-		invites:                newUserRateLimiter(10),
-		shoppingLinks:          newUserRateLimiter(10),
+		UOW:                     dbtx.NewUnitOfWork(pool),
+		AnalyticsService:        svc.Analytics,
+		GroceryService:          svc.Grocery,
+		InventoryService:        svc.Inventory,
+		MealPlanService:         svc.MealPlan,
+		EventService:            svc.Event,
+		RecipeService:           svc.Recipe,
+		UserPrefsService:        svc.UserPrefs,
+		WineService:             svc.Wine,
+		IdentityService:         svc.Identity,
+		RecipeImportService:     svc.RecipeImport,
+		HouseholdService:        svc.Household,
+		NotifierService:         svc.Notifier,
+		AuthInvalidator:         svc.Auth,
+		AIService:               svc.AI,
+		OCRClient:               svc.OCR,
+		ShoppingClient:          svc.Shopping,
+		RecipeEmbedder:          svc.RecipeEmbedder,
+		NutritionPhotoMaxBytes:  opts.NutritionPhotoMaxBytes,
+		RecipeScanMaxBytes:      opts.RecipeScanMaxBytes,
+		RecipeScanImportEnabled: opts.RecipeScanImportEnabled,
+		NutritionOCREnabled:     opts.NutritionOCREnabled,
+		IdemStore:               opts.Idempotency,
+		uploads:                 newUserRateLimiter(uploadRate),
+		invites:                 newUserRateLimiter(10),
+		shoppingLinks:           newUserRateLimiter(10),
 	}
 }
 

@@ -206,6 +206,11 @@ type Query {
   # Whether recipe embeddings are configured — gates the semantic search
   # mode on the recipes query and the web toggle.
   semanticSearchAvailable: Boolean!
+  # Whether admin recipe-scan upload/import processing is enabled on this
+  # deployment. Clients hide scan-upload entry points when false.
+  recipeScanImportAvailable: Boolean!
+  # Whether nutrition-label photo OCR is enabled on this deployment.
+  nutritionOCRAvailable: Boolean!
   # Ask the household assistant a question. The model may read household
   # data through its tools but can never write; errors UNAVAILABLE when no
   # provider is configured.

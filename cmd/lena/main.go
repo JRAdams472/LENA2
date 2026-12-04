@@ -584,9 +584,11 @@ func registerAPIRoutes(e *echo.Echo, cfg config.Config, pool *pgxpool.Pool, s *s
 			RecipeEmbedder: s.RecipeEmbedder,
 		},
 		bff.Options{
-			NutritionPhotoMaxBytes: cfg.NutritionPhotoMaxBytes,
-			RecipeScanMaxBytes:     cfg.RecipeScanMaxBytes,
-			Idempotency:            s.IdempotencyStore,
+			NutritionPhotoMaxBytes:  cfg.NutritionPhotoMaxBytes,
+			RecipeScanMaxBytes:      cfg.RecipeScanMaxBytes,
+			RecipeScanImportEnabled: cfg.RecipeScanImportEnabled,
+			NutritionOCREnabled:     cfg.NutritionOCREnabled,
+			Idempotency:             s.IdempotencyStore,
 		})
 	// Introspection is admin-only: members still get full API operation
 	// support, but cannot enumerate the schema (including admin mutations).

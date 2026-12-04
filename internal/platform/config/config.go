@@ -3,6 +3,8 @@ package config
 
 import (
 	"fmt"
+	"net"
+	"net/url"
 	"strings"
 	"time"
 
@@ -11,8 +13,12 @@ import (
 
 // Config holds all runtime configuration for the LENA2 application.
 type Config struct {
-	Port        string `envconfig:"PORT" default:"8080"`
-	LogLevel    string `envconfig:"LOG_LEVEL" default:"info"`
+	Port     string `envconfig:"PORT" default:"8080"`
+	LogLevel string `envconfig:"LOG_LEVEL" default:"info"`
+	// Environment selects deployment-mode invariants. Production enables
+	// fail-closed validation for sessions, proxy trust, CORS, and auth
+	// placeholder values.
+	Environment string `envconfig:"ENV" default:"development"`
 	DatabaseURL string `envconfig:"DATABASE_URL"`
 	// GoogleClientID is the Google OAuth client ID handed to clients (e.g.
 	// NEXT_PUBLIC_GOOGLE_CLIENT_ID); it is not used for server-side
@@ -102,10 +108,18 @@ type Config struct {
 	HTTPReadTimeout       time.Duration `envconfig:"HTTP_READ_TIMEOUT" default:"15s"`
 	HTTPWriteTimeout      time.Duration `envconfig:"HTTP_WRITE_TIMEOUT" default:"130s"`
 	HTTPIdleTimeout       time.Duration `envconfig:"HTTP_IDLE_TIMEOUT" default:"60s"`
-	// OCRServiceURL is the base URL of the OCR microservice.
-	OCRServiceURL string `envconfig:"OCR_SERVICE_URL" default:"http://ocr:8000"`
+	// OCRServiceURL is the base URL of the OCR microservice. Empty disables
+	// OCR clients; enabling either OCR feature below requires an explicit URL.
+	OCRServiceURL string `envconfig:"OCR_SERVICE_URL" default:""`
 	// OCRTimeout caps the call to the OCR service.
 	OCRTimeout time.Duration `envconfig:"OCR_TIMEOUT" default:"20s"`
+	// RecipeScanImportEnabled enables admin recipe-scan uploads and the
+	// import processing pipeline. It is intentionally opt-in because the
+	// pipeline requires the OCR sidecar and a server-side extraction model.
+	RecipeScanImportEnabled bool `envconfig:"RECIPE_SCAN_IMPORT_ENABLED" default:"false"`
+	// NutritionOCREnabled enables nutrition-label photo OCR. It is
+	// intentionally opt-in because every submission invokes the OCR sidecar.
+	NutritionOCREnabled bool `envconfig:"NUTRITION_OCR_ENABLED" default:"false"`
 	// InstacartAPIKey authenticates products_link calls to the Instacart
 	// Developer Platform. Empty disables the shopping integration:
 	// shopperProviders returns an empty list and createShoppingLink
@@ -325,6 +339,36 @@ func (c *Config) ValidateServer() error {
 		return fmt.Errorf("AUTH_AUDIENCES contains the placeholder value 'dummy'; set a real audience or configure a test issuer")
 	}
 
+	switch strings.ToLower(strings.TrimSpace(c.Environment)) {
+	case "development", "test", "production":
+	default:
+		return fmt.Errorf("ENV must be one of development, test, or production")
+	}
+
+	if c.RecipeScanImportEnabled {
+		if strings.TrimSpace(c.OCRServiceURL) == "" {
+			return fmt.Errorf("OCR_SERVICE_URL is required when RECIPE_SCAN_IMPORT_ENABLED=true")
+		}
+		if strings.TrimSpace(c.OllamaURL) == "" {
+			return fmt.Errorf("OLLAMA_URL is required when RECIPE_SCAN_IMPORT_ENABLED=true")
+		}
+	}
+	if c.NutritionOCREnabled && strings.TrimSpace(c.OCRServiceURL) == "" {
+		return fmt.Errorf("OCR_SERVICE_URL is required when NUTRITION_OCR_ENABLED=true")
+	}
+
+	for _, cidr := range splitCSV(c.TrustedProxyCIDRs) {
+		if _, _, err := net.ParseCIDR(cidr); err != nil {
+			return fmt.Errorf("TRUSTED_PROXY_CIDRS contains invalid CIDR %q", cidr)
+		}
+	}
+
+	if strings.EqualFold(strings.TrimSpace(c.Environment), "production") {
+		if err := c.validateProduction(); err != nil {
+			return err
+		}
+	}
+
 	// A weak HS256 key can be brute-forced offline from a single captured
 	// access token, so anything under 32 bytes refuses to boot.
 	if c.SessionSecret != "" && len(c.SessionSecret) < 32 {
@@ -342,4 +386,68 @@ func (c *Config) ValidateServer() error {
 	}
 
 	return nil
+}
+
+// validateProduction enforces the deployment invariants that are too strict
+// for local development but required before real household data is exposed.
+func (c *Config) validateProduction() error {
+	if c.SessionSecret == "" {
+		return fmt.Errorf("SESSION_SECRET is required in production; generate one with 'openssl rand -base64 48'")
+	}
+	if len(splitCSV(c.TrustedProxyCIDRs)) == 0 {
+		return fmt.Errorf("TRUSTED_PROXY_CIDRS is required in production and must name only the deployed proxy addresses")
+	}
+	origins := splitCSV(c.CORSAllowedOrigins)
+	if len(origins) == 0 {
+		return fmt.Errorf("CORS_ALLOWED_ORIGINS is required in production; use the deployed HTTPS origin rather than localhost")
+	}
+	for _, origin := range origins {
+		if origin == "*" {
+			return fmt.Errorf("CORS_ALLOWED_ORIGINS must not use '*' in production")
+		}
+		u, err := url.Parse(origin)
+		if err != nil || u.Scheme != "https" || u.Host == "" {
+			return fmt.Errorf("CORS_ALLOWED_ORIGINS entry %q must be an absolute https origin in production", origin)
+		}
+		host := strings.ToLower(u.Hostname())
+		if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+			return fmt.Errorf("CORS_ALLOWED_ORIGINS must not use localhost in production")
+		}
+	}
+	placeholderValues := []string{
+		c.GoogleClientID,
+		c.AuthIssuers,
+		c.AuthAudiences,
+		c.DiscordClientID,
+		c.MicrosoftClientID,
+		c.FacebookClientID,
+		c.AppleClientID,
+	}
+	for _, value := range placeholderValues {
+		if hasConfigPlaceholder(value) {
+			return fmt.Errorf("production OAuth configuration contains a placeholder value; set real issuer, audience, and client IDs")
+		}
+	}
+	return nil
+}
+
+func splitCSV(s string) []string {
+	parts := strings.Split(s, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
+}
+
+func hasConfigPlaceholder(value string) bool {
+	v := strings.ToLower(value)
+	for _, marker := range []string{"dummy", "your-", "change-me", "placeholder", "testissuer"} {
+		if strings.Contains(v, marker) {
+			return true
+		}
+	}
+	return false
 }

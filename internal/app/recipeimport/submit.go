@@ -19,6 +19,9 @@ import (
 // same component that owns the job record. A failed insert removes the
 // orphaned inbox file.
 func (s *Service) Submit(ctx context.Context, mediaType string, data []byte, submittedByUserID *int64, by string) (*RecipeImport, error) {
+	if s.cfg.Disabled {
+		return nil, ErrDisabled
+	}
 	inbox := strings.TrimSpace(s.cfg.InboxDir)
 	if inbox == "" {
 		return nil, errors.New("import inbox is not configured")

@@ -7,6 +7,16 @@ import (
 	"strings"
 )
 
+// RecipeScanImportAvailable reports whether this deployment accepts and
+// processes admin recipe-scan uploads. It is a capability flag only; no
+// server-side AI provider is implied.
+func (r *Resolver) RecipeScanImportAvailable(ctx context.Context) (bool, error) {
+	if _, err := userFromContext(ctx); err != nil {
+		return false, err
+	}
+	return r.RecipeScanImportEnabled && r.RecipeImportService != nil, nil
+}
+
 // SubmitRecipeScan accepts a base64-encoded recipe scan (PNG/JPG/PDF) from
 // an admin, validates it, and hands the bytes to the import service, which
 // owns the inbox write and job row. It returns the created RecipeImport.
@@ -16,6 +26,9 @@ func (r *Resolver) SubmitRecipeScan(ctx context.Context, args struct {
 	u, err := requireAdmin(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if !r.RecipeScanImportEnabled {
+		return nil, errUnavailablef("recipe scan import is disabled on this deployment")
 	}
 
 	encoded := strings.TrimSpace(args.FileBase64)
@@ -49,6 +62,9 @@ func (r *Resolver) SubmitRecipeScan(ctx context.Context, args struct {
 		return nil, &clientError{msg: "too many uploads; try again later", code: codeBusy}
 	}
 
+	if r.RecipeImportService == nil {
+		return nil, errUnavailablef("recipe scan import is not configured on this deployment")
+	}
 	ri, err := r.RecipeImportService.Submit(ctx, sniffed, decoded, &u.UserID, u.Email)
 	if err != nil {
 		return nil, err

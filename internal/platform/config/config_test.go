@@ -195,3 +195,144 @@ func TestValidateServer_TimeoutInvariants(t *testing.T) {
 		require.NoError(t, cfg.ValidateServer())
 	})
 }
+
+func TestValidateServer_OCRFeatureFlags(t *testing.T) {
+	base := map[string]string{
+		"LENA_DATABASE_URL":   "postgres://x",
+		"LENA_AUTH_AUDIENCES": "aud",
+	}
+	load := func(t *testing.T, extra map[string]string) *Config {
+		t.Helper()
+		for k, v := range base {
+			t.Setenv(k, v)
+		}
+		for k, v := range extra {
+			t.Setenv(k, v)
+		}
+		cfg, err := Load()
+		require.NoError(t, err)
+		return cfg
+	}
+
+	t.Run("ocr features default disabled without service urls", func(t *testing.T) {
+		cfg := load(t, nil)
+		assert.False(t, cfg.RecipeScanImportEnabled)
+		assert.False(t, cfg.NutritionOCREnabled)
+		assert.Empty(t, cfg.OCRServiceURL)
+		require.NoError(t, cfg.ValidateServer())
+	})
+
+	t.Run("nutrition OCR requires explicit service url", func(t *testing.T) {
+		cfg := load(t, map[string]string{"LENA_NUTRITION_OCR_ENABLED": "true"})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "OCR_SERVICE_URL")
+	})
+
+	t.Run("recipe import requires OCR and extraction model urls", func(t *testing.T) {
+		cfg := load(t, map[string]string{"LENA_RECIPE_SCAN_IMPORT_ENABLED": "true"})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "OCR_SERVICE_URL")
+
+		cfg = load(t, map[string]string{
+			"LENA_RECIPE_SCAN_IMPORT_ENABLED": "true",
+			"LENA_OCR_SERVICE_URL":            "http://ocr:8000",
+		})
+		err = cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "OLLAMA_URL")
+	})
+
+	t.Run("enabled OCR features accept explicit dependencies", func(t *testing.T) {
+		cfg := load(t, map[string]string{
+			"LENA_RECIPE_SCAN_IMPORT_ENABLED": "true",
+			"LENA_NUTRITION_OCR_ENABLED":      "true",
+			"LENA_OCR_SERVICE_URL":            "http://ocr:8000",
+			"LENA_OLLAMA_URL":                 "http://ollama:11434",
+		})
+		require.NoError(t, cfg.ValidateServer())
+	})
+}
+
+func TestValidateServer_Production(t *testing.T) {
+	valid := map[string]string{
+		"LENA_ENV":                     "production",
+		"LENA_DATABASE_URL":            "postgres://x",
+		"LENA_AUTH_AUDIENCES":          "real-google-client-id.apps.googleusercontent.com",
+		"LENA_SESSION_SECRET":          "0123456789abcdef0123456789abcdef",
+		"LENA_TRUSTED_PROXY_CIDRS":     "172.31.0.10/32",
+		"LENA_CORS_ALLOWED_ORIGINS":    "https://lenaskitchen.app",
+		"LENA_GRAPHQL_AI_TIMEOUT":      "20s",
+		"LENA_HTTP_WRITE_TIMEOUT":      "30s",
+		"LENA_IDEMPOTENCY_ENABLED":     "false",
+		"LENA_GOOGLE_CLIENT_ID":        "real-google-client-id.apps.googleusercontent.com",
+		"LENA_AUTH_ISSUERS":            "https://accounts.google.com",
+		"LENA_REQUIRE_MEMBER_APPROVAL": "true",
+	}
+	load := func(t *testing.T, override map[string]string) *Config {
+		t.Helper()
+		for k, v := range valid {
+			t.Setenv(k, v)
+		}
+		for k, v := range override {
+			t.Setenv(k, v)
+		}
+		cfg, err := Load()
+		require.NoError(t, err)
+		return cfg
+	}
+
+	t.Run("valid production config passes", func(t *testing.T) {
+		require.NoError(t, load(t, nil).ValidateServer())
+	})
+
+	t.Run("session secret is required", func(t *testing.T) {
+		cfg := load(t, map[string]string{"LENA_SESSION_SECRET": ""})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "SESSION_SECRET")
+	})
+
+	t.Run("trusted proxies are required", func(t *testing.T) {
+		cfg := load(t, map[string]string{"LENA_TRUSTED_PROXY_CIDRS": ""})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "TRUSTED_PROXY_CIDRS")
+	})
+
+	t.Run("invalid proxy cidr rejected", func(t *testing.T) {
+		cfg := load(t, map[string]string{"LENA_TRUSTED_PROXY_CIDRS": "not-a-cidr"})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid CIDR")
+	})
+
+	t.Run("localhost cors rejected", func(t *testing.T) {
+		cfg := load(t, map[string]string{"LENA_CORS_ALLOWED_ORIGINS": "http://localhost,http://localhost:3000"})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "CORS_ALLOWED_ORIGINS")
+	})
+
+	t.Run("wildcard cors rejected", func(t *testing.T) {
+		cfg := load(t, map[string]string{"LENA_CORS_ALLOWED_ORIGINS": "*"})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "CORS_ALLOWED_ORIGINS")
+	})
+
+	t.Run("http cors rejected", func(t *testing.T) {
+		cfg := load(t, map[string]string{"LENA_CORS_ALLOWED_ORIGINS": "http://lenaskitchen.app"})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "absolute https")
+	})
+
+	t.Run("placeholder audience rejected", func(t *testing.T) {
+		cfg := load(t, map[string]string{"LENA_AUTH_AUDIENCES": "your-google-client-id.apps.googleusercontent.com"})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "placeholder")
+	})
+}
