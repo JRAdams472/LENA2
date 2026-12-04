@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Build stage — Node 22 LTS matches CI (node-version: 22 in test.yml).
+# Build stage — pinned Node image used to compile the standalone output.
 FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
 WORKDIR /app
 
@@ -35,28 +35,11 @@ RUN if [ -z "$NEXT_PUBLIC_GOOGLE_CLIENT_ID" ] || [ "$NEXT_PUBLIC_GOOGLE_CLIENT_I
     fi
 RUN npm run build
 
-# Runtime stage — distroless nodejs: no shell, npm, or OS tools for an
-# attacker to pivot with. The image's entrypoint is node itself, and the
-# :nonroot tag runs as uid 65532. This is the production target.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runner
-WORKDIR /app
-
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
-
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
-COPY --from=builder /app/public ./public
-
-EXPOSE 3000
-
-CMD ["server.js"]
-
 # Debug stage — node alpine with a shell so `docker exec` works while
-# testing. Selected via `target: debug` in docker-compose.debug.yml;
-# never ship this target.
+# testing. Selected explicitly via `target: debug` in
+# docker-compose.debug.yml; never ship this target. It intentionally sits
+# before the production runtime so an untargeted build cannot accidentally
+# produce the debug image.
 FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS debug
 WORKDIR /app
 
@@ -74,3 +57,23 @@ USER node
 EXPOSE 3000
 
 CMD ["node", "server.js"]
+
+# Runtime stage — distroless nodejs: no shell, npm, or OS tools for an
+# attacker to pivot with. The image's entrypoint is node itself, and the
+# :nonroot tag runs as uid 65532. This is the production target and
+# intentionally the final stage.
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
+
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
+
+EXPOSE 3000
+
+CMD ["server.js"]

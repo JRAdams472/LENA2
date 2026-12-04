@@ -196,6 +196,28 @@ func TestSessionCreate_SetsRefreshCookie(t *testing.T) {
 	assert.False(t, ck.Secure, "plain-HTTP dev origin must not set Secure")
 }
 
+func TestSessionCreate_SetsSecureRefreshCookieBehindHTTPSProxy(t *testing.T) {
+	exp := time.Now().Add(30 * 24 * time.Hour)
+	fake := &fakeSessionIssuer{
+		enabled: true,
+		issued:  session.Issued{AccessToken: "acc", RefreshToken: "ref", ExpiresAt: exp},
+	}
+	h := NewSessionHandler(fake)
+	c, rec := sessionCtx(t, `{"device":"web"}`)
+	// The production inner Caddy pins X-Forwarded-Proto to https before
+	// proxying to the API, even though the container-to-container hop is HTTP.
+	c.Request().Header.Set("X-Forwarded-Proto", "https")
+	ctx := currentuser.WithUser(c.Request().Context(), currentuser.User{UserID: 1})
+	c.SetRequest(c.Request().WithContext(ctx))
+
+	require.NoError(t, h.Create(c))
+	ck := refreshCookie(t, rec)
+	require.NotNil(t, ck)
+	assert.True(t, ck.Secure)
+	assert.True(t, ck.HttpOnly)
+	assert.Equal(t, http.SameSiteStrictMode, ck.SameSite)
+}
+
 func TestSessionRefresh_Cookie(t *testing.T) {
 	fake := &fakeSessionIssuer{
 		enabled: true,

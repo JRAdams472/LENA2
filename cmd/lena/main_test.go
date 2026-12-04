@@ -197,6 +197,29 @@ func TestCannedMockHandler(t *testing.T) {
 	})
 }
 
+func TestBuildIPExtractorDoubleProxyChain(t *testing.T) {
+	extract := buildIPExtractor([]string{"172.31.1.10/32", "192.168.48.2/32"})
+	newReq := func(xff string) *http.Request {
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil)
+		// The API's direct peer is the inner LENA caddy. The outer VPS-wide
+		// caddy is the right-most XFF entry appended across the double-proxy hop.
+		req.RemoteAddr = "172.31.1.10:1234"
+		req.Header.Set("X-Forwarded-For", xff)
+		return req
+	}
+
+	if ip := extract(newReq("203.0.113.9, 192.168.48.2")); ip != "203.0.113.9" {
+		t.Errorf("double-proxy XFF extract = %q, want visitor IP", ip)
+	}
+
+	// A visitor-controlled left-most entry must not become the limiter key:
+	// walking right-to-left stops at the first untrusted address, which is the
+	// visitor observed by the outer edge.
+	if ip := extract(newReq("198.51.100.99, 203.0.113.9, 192.168.48.2")); ip != "203.0.113.9" {
+		t.Errorf("spoofed left-most XFF extract = %q, want outer-observed visitor IP", ip)
+	}
+}
+
 func TestBuildIPExtractor(t *testing.T) {
 	extract := buildIPExtractor([]string{"10.0.0.0/8"})
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil)

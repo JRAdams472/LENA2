@@ -160,7 +160,7 @@ The model never writes — every suggestion is advisory and applies only through
 
 3. Open the web app at `http://localhost`.
 
-The GraphQL endpoint is available at `http://localhost/graphql` and the `/health` endpoint at `http://localhost/health`.
+The GraphQL endpoint is available at `http://localhost/graphql` and the `/health` endpoint at `http://localhost/health`. The lenaskitchen.app VPS deployment uses the prebuilt-image, no-host-port overlay in `docker-compose.prod.yml`; see `docs/deployment.md` before deploying it.
 
 ### Run the backend locally (no Docker)
 
@@ -317,10 +317,12 @@ PNGs land in `clients/mobile/mobile-shots/` when the walk completes.
 │   ├── web/              # Next.js admin dashboard
 │   └── mobile/           # Flutter mobile client
 ├── docs/                 # Architecture, data model, deployment, and testing guides
-├── docker-compose.yml    # Production-like local stack
+├── docker-compose.yml    # Base local/development stack
+├── docker-compose.prod.yml # lenaskitchen.app production overlay
 ├── docker-compose.e2e.yml # E2E test stack override
 ├── Dockerfile            # Go API image
-├── Caddyfile             # Reverse proxy config
+├── Caddyfile             # Base reverse proxy config
+├── deploy/caddy/         # Production internal-upstream Caddy config
 └── .env.example          # Required environment variables
 ```
 
