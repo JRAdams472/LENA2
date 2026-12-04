@@ -348,14 +348,19 @@ jobs:
             type=sha,prefix=,suffix=
             type=raw,value=latest,enable={{is_default_branch}}
 
-      # The published web image must carry the real Google client id —
-      # silently baking 'e2e-client' (the previous fallback) ships a login
-      # button that can never complete. Fail loudly when the repo variable
-      # is unset instead.
+      # The published web image must carry the real Google and Apple client
+      # ids. Silently baking an empty provider ships a login button that can
+      # never complete, so fail loudly when either repo variable is unset.
       - name: Require NEXT_PUBLIC_GOOGLE_CLIENT_ID
         if: matrix.image == 'lena2-web' && vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID == ''
         run: |
           echo "::error::NEXT_PUBLIC_GOOGLE_CLIENT_ID repo variable is unset — refusing to publish a web image with no usable Google sign-in" >&2
+          exit 1
+
+      - name: Require NEXT_PUBLIC_APPLE_CLIENT_ID
+        if: matrix.image == 'lena2-web' && vars.NEXT_PUBLIC_APPLE_CLIENT_ID == ''
+        run: |
+          echo "::error::NEXT_PUBLIC_APPLE_CLIENT_ID repo variable is unset -- refusing to publish a web image with no usable Apple sign-in" >&2
           exit 1
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -371,6 +376,8 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_BASE_URL=/graphql
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+            NEXT_PUBLIC_APPLE_CLIENT_ID=${{ vars.NEXT_PUBLIC_APPLE_CLIENT_ID }}
+            NEXT_PUBLIC_APPLE_REDIRECT_URI=${{ vars.NEXT_PUBLIC_APPLE_REDIRECT_URI }}
           push: ${{ github.ref == 'refs/heads/main' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

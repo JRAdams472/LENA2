@@ -125,6 +125,7 @@ Caddy preserves the upstream XFF.
 | `docker-compose.debug.yml` | debug images (shell + curl), loopback port forwards | see below |
 | `docker-compose.logging.yml` | Seq/GELF centralized logging (loopback-only) | `-f docker-compose.logging.yml` |
 | `docker-compose.telemetry.yml` | Jaeger/OTLP tracing | `-f docker-compose.telemetry.yml` |
+| `docker-compose.apple.yml` | read-only Docker secret mount for the Apple `.p8` key | `LENA_APPLE_PRIVATE_KEY_SOURCE=/secure/path/AuthKey_<id>.p8` + `-f docker-compose.apple.yml` |
 | `docker-compose.e2e.yml` | Playwright test stack + local OIDC issuer | CI only |
 | `docker-compose.sonarqube.yml` | local SonarQube on `127.0.0.1:9000` | analysis only |
 
@@ -173,6 +174,44 @@ NEXT_PUBLIC_GOOGLE_CLIENT_ID=<same client-id>   # REQUIRED — baked into the
                                               # Google sign-in button
 ```
 
+### Google + Apple-only production sign-in
+
+`lenaskitchen.app` uses Google and Apple only. Start from
+`.env.production.example`; it captures the production variable shape and
+leaves Discord, Microsoft, and Facebook empty. Empty public client IDs mean
+those buttons never render, and empty server credentials mean those verifier
+endpoints stay unregistered.
+
+Configure the provider portals with these exact production values:
+
+- **Google Cloud console:** authorized JavaScript origin
+  `https://lenaskitchen.app`. The same Google client ID is used for
+  `LENA_GOOGLE_CLIENT_ID`, `LENA_AUTH_AUDIENCES`, and
+  `NEXT_PUBLIC_GOOGLE_CLIENT_ID`.
+- **Apple Developer console:** the Sign in with Apple **Services ID** is
+  `LENA_APPLE_CLIENT_ID`/`NEXT_PUBLIC_APPLE_CLIENT_ID`; its return URL must
+  be exactly `https://lenaskitchen.app/auth/apple/callback`, which is also
+  `LENA_APPLE_REDIRECT_URI` and `NEXT_PUBLIC_APPLE_REDIRECT_URI`.
+
+Apple's `.p8` private key is never committed, logged, or copied into the API
+image. Put it on the host outside the checkout and mount it with the
+optional overlay:
+
+```bash
+LENA_APPLE_PRIVATE_KEY_SOURCE=/secure/path/AuthKey_<key-id>.p8 \
+  docker compose -f docker-compose.yml -f docker-compose.apple.yml up -d
+```
+
+The overlay exposes it read-only at `/run/secrets/apple_signin_p8`; only
+that path appears in `LENA_APPLE_PRIVATE_KEY_FILE`. In production the API
+fails startup when a configured Apple key cannot be loaded, and incomplete
+Apple web configuration fails validation. The published web image is also
+fail-closed: CI refuses to publish it unless both
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID` and `NEXT_PUBLIC_APPLE_CLIENT_ID` repository
+variables are set. `NEXT_PUBLIC_APPLE_REDIRECT_URI` may be set as a
+repository variable for explicitness; when omitted the browser uses the
+same-origin `/auth/apple/callback` URL.
+
 Recommended/optional additions:
 
 ```env
@@ -197,15 +236,20 @@ LENA_NUTRITION_OCR_ENABLED=false
 LENA_OCR_SERVICE_URL=
 
 # Extra sign-in providers — each is disabled until its id+secret are set.
-LENA_DISCORD_CLIENT_ID= / LENA_DISCORD_CLIENT_SECRET=
-LENA_MICROSOFT_CLIENT_ID= / LENA_MICROSOFT_CLIENT_SECRET= (+ LENA_MICROSOFT_TENANT=consumers)
-LENA_FACEBOOK_CLIENT_ID= / LENA_FACEBOOK_CLIENT_SECRET=
-LENA_APPLE_CLIENT_ID=<Services ID> + LENA_APPLE_TEAM_ID= + LENA_APPLE_KEY_ID=
-  + LENA_APPLE_PRIVATE_KEY_FILE=<path to .p8> + LENA_APPLE_REDIRECT_URI=
-  + LENA_APPLE_BUNDLE_ID=<iOS bundle id — trusts native tokens>
-# + matching *_REDIRECT_URI values registered in each provider portal,
-#   and LENA_*_MOBILE_REDIRECT_URI=lena://oauth/<provider> for the app's
-#   deep-link sign-in flows (Apple is native — no mobile URI needed).
+# lenaskitchen.app leaves Discord/Microsoft/Facebook empty; see the Google +
+# Apple-only production sign-in subsection above for the launch shape.
+# LENA_DISCORD_CLIENT_ID= / LENA_DISCORD_CLIENT_SECRET=
+# LENA_MICROSOFT_CLIENT_ID= / LENA_MICROSOFT_CLIENT_SECRET= (+ LENA_MICROSOFT_TENANT=consumers)
+# LENA_FACEBOOK_CLIENT_ID= / LENA_FACEBOOK_CLIENT_SECRET=
+# LENA_APPLE_CLIENT_ID=<Services ID>
+# LENA_APPLE_TEAM_ID=<team id>
+# LENA_APPLE_KEY_ID=<key id>
+# LENA_APPLE_PRIVATE_KEY_FILE=/run/secrets/apple_signin_p8
+# LENA_APPLE_REDIRECT_URI=https://lenaskitchen.app/auth/apple/callback
+# LENA_APPLE_BUNDLE_ID=<iOS bundle id — trusts native tokens>
+# Matching *_REDIRECT_URI values must be registered in each provider portal,
+# and LENA_*_MOBILE_REDIRECT_URI=lena://oauth/<provider> is the app's
+# deep-link sign-in flow (Apple is native — no mobile URI needed).
 
 # AI assistant + semantic recipe search — each disabled until set.
 # The `ai` compose profile starts a bundled Ollama and pre-pulls both models.

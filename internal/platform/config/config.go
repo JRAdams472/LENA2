@@ -428,6 +428,42 @@ func (c *Config) validateProduction() error {
 			return fmt.Errorf("production OAuth configuration contains a placeholder value; set real issuer, audience, and client IDs")
 		}
 	}
+
+	// Apple web sign-in is all-or-nothing in production: a partially
+	// configured provider otherwise degrades to a missing button or a 503
+	// only after deploy. APPLE_BUNDLE_ID is deliberately outside this set —
+	// native-only Apple sign-in is a valid configuration.
+	appleWeb := []struct {
+		name  string
+		value string
+	}{
+		{"APPLE_CLIENT_ID", c.AppleClientID},
+		{"APPLE_TEAM_ID", c.AppleTeamID},
+		{"APPLE_KEY_ID", c.AppleKeyID},
+		{"APPLE_PRIVATE_KEY_FILE", c.ApplePrivateKeyFile},
+		{"APPLE_REDIRECT_URI", c.AppleRedirectURI},
+	}
+	configured := 0
+	for _, field := range appleWeb {
+		if strings.TrimSpace(field.value) != "" {
+			configured++
+		}
+	}
+	if configured > 0 && configured < len(appleWeb) {
+		missing := make([]string, 0, len(appleWeb))
+		for _, field := range appleWeb {
+			if strings.TrimSpace(field.value) == "" {
+				missing = append(missing, field.name)
+			}
+		}
+		return fmt.Errorf("incomplete Apple web configuration in production; missing %s", strings.Join(missing, ", "))
+	}
+	if configured == len(appleWeb) {
+		u, err := url.Parse(c.AppleRedirectURI)
+		if err != nil || u.Scheme != "https" || u.Host == "" {
+			return fmt.Errorf("APPLE_REDIRECT_URI must be an absolute https URL in production")
+		}
+	}
 	return nil
 }
 

@@ -157,6 +157,7 @@ func TestNewAppleVerifier_Unconfigured(t *testing.T) {
 	assert.Nil(t, NewAppleVerifier("", "TEAM1", "KEY123", "cb", key, tokens))
 	assert.Nil(t, NewAppleVerifier("id", "", "KEY123", "cb", key, tokens))
 	assert.Nil(t, NewAppleVerifier("id", "TEAM1", "", "cb", key, tokens))
+	assert.Nil(t, NewAppleVerifier("id", "TEAM1", "KEY123", "", key, tokens))
 	assert.Nil(t, NewAppleVerifier("id", "TEAM1", "KEY123", "cb", nil, tokens))
 	assert.Nil(t, NewAppleVerifier("id", "TEAM1", "KEY123", "cb", key, nil))
 	assert.NotNil(t, NewAppleVerifier("id", "TEAM1", "KEY123", "cb", key, tokens))

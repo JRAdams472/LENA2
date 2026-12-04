@@ -98,7 +98,7 @@ func appleClientSecret(teamID, keyID, clientID string, key *ecdsa.PrivateKey, no
 // requests then answer 503 like any unconfigured provider. Apple echoes
 // the authorize-request nonce in the id_token, so it is required.
 func NewAppleVerifier(clientID, teamID, keyID, redirectURI string, privateKey *ecdsa.PrivateKey, tokens oidcTokenVerifier, extraRedirectURIs ...string) *OAuthOIDCVerifier {
-	if clientID == "" || teamID == "" || keyID == "" || privateKey == nil || tokens == nil {
+	if clientID == "" || teamID == "" || keyID == "" || redirectURI == "" || privateKey == nil || tokens == nil {
 		return nil
 	}
 	return &OAuthOIDCVerifier{

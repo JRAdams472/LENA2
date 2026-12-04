@@ -335,4 +335,46 @@ func TestValidateServer_Production(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "placeholder")
 	})
+
+	t.Run("partial apple web configuration rejected", func(t *testing.T) {
+		cfg := load(t, map[string]string{
+			"LENA_APPLE_CLIENT_ID": "com.example.lena.web",
+			"LENA_APPLE_TEAM_ID":   "TEAM123456",
+		})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "incomplete Apple web configuration")
+		assert.Contains(t, err.Error(), "APPLE_KEY_ID")
+		assert.Contains(t, err.Error(), "APPLE_PRIVATE_KEY_FILE")
+		assert.Contains(t, err.Error(), "APPLE_REDIRECT_URI")
+	})
+
+	t.Run("complete apple web configuration passes", func(t *testing.T) {
+		cfg := load(t, map[string]string{
+			"LENA_APPLE_CLIENT_ID":        "com.example.lena.web",
+			"LENA_APPLE_TEAM_ID":          "TEAM123456",
+			"LENA_APPLE_KEY_ID":           "KEY1234567",
+			"LENA_APPLE_PRIVATE_KEY_FILE": "/run/secrets/apple_signin_p8",
+			"LENA_APPLE_REDIRECT_URI":     "https://lenaskitchen.app/auth/apple/callback",
+		})
+		require.NoError(t, cfg.ValidateServer())
+	})
+
+	t.Run("apple native bundle id alone remains valid", func(t *testing.T) {
+		cfg := load(t, map[string]string{"LENA_APPLE_BUNDLE_ID": "com.example.lena"})
+		require.NoError(t, cfg.ValidateServer())
+	})
+
+	t.Run("non https apple redirect rejected", func(t *testing.T) {
+		cfg := load(t, map[string]string{
+			"LENA_APPLE_CLIENT_ID":        "com.example.lena.web",
+			"LENA_APPLE_TEAM_ID":          "TEAM123456",
+			"LENA_APPLE_KEY_ID":           "KEY1234567",
+			"LENA_APPLE_PRIVATE_KEY_FILE": "/run/secrets/apple_signin_p8",
+			"LENA_APPLE_REDIRECT_URI":     "http://lenaskitchen.app/auth/apple/callback",
+		})
+		err := cfg.ValidateServer()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "APPLE_REDIRECT_URI")
+	})
 }

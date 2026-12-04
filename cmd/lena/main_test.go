@@ -471,7 +471,9 @@ func TestRegisterAuthRoutes(t *testing.T) {
 		FacebookClientID: "f", FacebookClientSecret: "fs", FacebookRedirectURI: "http://x/fb",
 	}
 	e := echo.New()
-	registerAuthRoutes(e, cfg, s)
+	if err := registerAuthRoutes(e, cfg, s); err != nil {
+		t.Fatalf("registerAuthRoutes: %v", err)
+	}
 
 	var paths []string
 	for _, r := range e.Router().Routes() {
@@ -489,5 +491,17 @@ func TestRegisterAuthRoutes(t *testing.T) {
 		if !found {
 			t.Errorf("route %q not registered; got %v", want, paths)
 		}
+	}
+
+	appleCfg := config.Config{
+		AppleClientID:       "com.example.lena.web",
+		ApplePrivateKeyFile: "missing-test-key.p8",
+	}
+	if err := registerAuthRoutes(echo.New(), appleCfg, s); err != nil {
+		t.Fatalf("development Apple key failure should warn and disable, got %v", err)
+	}
+	appleCfg.Environment = "production"
+	if err := registerAuthRoutes(echo.New(), appleCfg, s); err == nil {
+		t.Fatal("production Apple key failure should fail closed")
 	}
 }
