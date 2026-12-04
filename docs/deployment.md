@@ -21,7 +21,7 @@ can't drift.
 launch shape is:
 
 ```bash
-docker compose --env-file .env \
+docker compose -p lena2 --env-file .env \
   -f docker-compose.yml \
   -f docker-compose.prod.yml \
   -f docker-compose.apple.yml up -d
@@ -291,7 +291,7 @@ optional overlay:
 
 ```bash
 LENA_APPLE_PRIVATE_KEY_SOURCE=/secure/path/AuthKey_<key-id>.p8 \
-  docker compose --env-file .env \
+  docker compose -p lena2 --env-file .env \
     -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.apple.yml \
     up -d
 ```
@@ -406,7 +406,7 @@ Deploy with prebuilt immutable images — never build on the VPS:
 cp .env.production.example .env
 # edit .env: passwords, session secret, provider values, exact GHCR image
 # commit tags/digests, fixed proxy addresses, and the host path to the Apple .p8
-docker compose --env-file .env \
+docker compose -p lena2 --env-file .env \
   -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.apple.yml \
   up -d
 ```
@@ -423,7 +423,7 @@ opt-in and runs once — tracked in `public.schema_seed`. Use the same compose
 file set when seeding production:
 
 ```bash
-docker compose --env-file .env \
+docker compose -p lena2 --env-file .env \
   -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.apple.yml \
   --profile seed up db-seed
 ```
@@ -446,13 +446,34 @@ go run ./cmd/lena
 
 See `docs/migration-runbook.md` for migration and seeding details.
 
-## 9. Backup
+## 9. Backup, restore, and rollback
 
-Use `pg_dump` on a schedule:
+Production backups are encrypted custom-format `pg_dump` artifacts. The VPS
+stores only ciphertext and the age public key; the private key stays offline.
+Plaintext dump data is streamed through memory rather than written to the
+host filesystem.
 
 ```bash
-docker compose exec db pg_dump -U lena_app -d lena > lena-backup-$(date +%F).sql
+LENA_COMPOSE_PROJECT=lena2 \
+LENA_BACKUP_PUBLIC_KEY_FILE=/opt/lena2/backup-public-key.txt \
+LENA_BACKUP_DIR=/opt/lena2/backups \
+  bash scripts/backup-db.sh
 ```
+
+Every production deployment or rollback requires a successful pre-change
+backup. Restore drills are mandatory. They always target an isolated scratch
+Postgres container/volume, never the live database:
+
+```bash
+LENA_BACKUP_PRIVATE_KEY_FILE=/secure/offline/path/lena2-backup-key.txt \
+  bash scripts/restore-db.sh /opt/lena2/backups/lena2-YYYYMMDD-HHMMSS.dump.age
+```
+
+Retention keeps the newest artifact for the 7 most recent backup dates and
+the newest artifact for the 12 most recent backup months. See
+`docs/backup-restore.md` for key generation, copy-pasteable commands,
+retention, off-site copies, exact rollback image pinning, and the database
+promotion warning.
 
 ## 10. Health & Monitoring
 
