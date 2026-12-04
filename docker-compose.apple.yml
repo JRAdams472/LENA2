@@ -1,0 +1,23 @@
+# Optional Sign in with Apple secret wiring. The .p8 private key is a
+# host-side Docker secret: it is never copied into the API image, never
+# written to the repository, and is exposed to the api container read-only
+# at /run/secrets/apple_signin_p8.
+#
+# Usage:
+#   LENA_APPLE_PRIVATE_KEY_SOURCE=/secure/path/AuthKey_ABC123.p8 \
+#     docker compose -f docker-compose.yml -f docker-compose.apple.yml up -d
+services:
+  api:
+    secrets:
+      # Production api images run as distroless uid/gid 65532.
+      - source: apple_signin_p8
+        target: /run/secrets/apple_signin_p8
+        uid: "65532"
+        gid: "65532"
+        mode: 0400
+    environment:
+      LENA_APPLE_PRIVATE_KEY_FILE: /run/secrets/apple_signin_p8
+
+secrets:
+  apple_signin_p8:
+    file: ${LENA_APPLE_PRIVATE_KEY_SOURCE:?LENA_APPLE_PRIVATE_KEY_SOURCE must point at the Apple .p8 key on the host}

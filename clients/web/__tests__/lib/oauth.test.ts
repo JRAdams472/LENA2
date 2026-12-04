@@ -75,6 +75,16 @@ describe("oauth providers", () => {
     expect(url.searchParams.get("code_challenge")).toBe("ch");
   });
 
+  it("uses the explicit apple production redirect when configured", () => {
+    process.env.NEXT_PUBLIC_APPLE_CLIENT_ID = "com.example.lena.web";
+    process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI =
+      "https://lenaskitchen.app/auth/apple/callback";
+    const url = new URL(authorizeUrl("apple", "st", "nn", "ch"));
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      "https://lenaskitchen.app/auth/apple/callback"
+    );
+  });
+
   it("builds the discord authorize url", () => {
     process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID = "d-id";
     const url = new URL(authorizeUrl("discord", "st", "nn", "ch"));

@@ -630,13 +630,15 @@ func registerAPIRoutes(e *echo.Echo, cfg config.Config, pool *pgxpool.Pool, s *s
 	bff.NewSessionHandler(s.SessionSvc).RegisterRoutes(e,
 		s.Authenticator.Middleware(),
 		bff.IPRateLimiter(cfg.IPRateLimitPerMinute, cfg.IPRateLimitBurst))
-	registerAuthRoutes(e, cfg, s)
+	if err := registerAuthRoutes(e, cfg, s); err != nil {
+		return nil, err
+	}
 	return resolver, nil
 }
 
 // registerAuthRoutes mounts the provider code-exchange sign-in and the
 // account link/unlink endpoints.
-func registerAuthRoutes(e *echo.Echo, cfg config.Config, s *serverServices) {
+func registerAuthRoutes(e *echo.Echo, cfg config.Config, s *serverServices) error {
 	// Code-exchange providers: the authorization code is the credential,
 	// exchanged server-side (client_secret never leaves the server).
 	// Discord is plain OAuth2; Microsoft and Facebook return an OIDC
@@ -660,12 +662,15 @@ func registerAuthRoutes(e *echo.Echo, cfg config.Config, s *serverServices) {
 		codeVerifiers[bff.FacebookProvider] = v
 	}
 	// Apple's client_secret is a short-lived ES256 JWT minted from the
-	// .p8 developer key — the key file being unreadable disables the
-	// provider rather than crashing startup, matching the warn-and-
-	// disable convention for bad MICROSOFT_TENANT.
+	// .p8 developer key. Development keeps the warn-and-disable convention
+	// for partial local setup, but production fails closed: a configured
+	// provider silently disappearing after deploy is a launch incident.
 	if cfg.AppleClientID != "" || cfg.AppleTeamID != "" || cfg.AppleKeyID != "" || cfg.ApplePrivateKeyFile != "" {
 		key, err := bff.LoadApplePrivateKey(cfg.ApplePrivateKeyFile)
 		if err != nil {
+			if strings.EqualFold(strings.TrimSpace(cfg.Environment), "production") {
+				return fmt.Errorf("apple private key failed to load: %w", err)
+			}
 			slog.Error("apple sign-in disabled: private key failed to load", "err", err)
 		} else if v := bff.NewAppleVerifier(cfg.AppleClientID, cfg.AppleTeamID,
 			cfg.AppleKeyID, cfg.AppleRedirectURI, key, s.Authenticator); v != nil {
@@ -689,6 +694,7 @@ func registerAuthRoutes(e *echo.Echo, cfg config.Config, s *serverServices) {
 	bff.NewProviderSessionHandler(codeVerifiers, s.Authenticator, s.SessionSvc).RegisterRoutes(e,
 		bff.IPRateLimiter(cfg.IPRateLimitPerMinute, cfg.IPRateLimitBurst),
 		bff.GlobalRateLimiter(cfg.AuthCodeExchangeRateLimitPerMinute, cfg.AuthCodeExchangeRateLimitBurst))
+	return nil
 }
 
 // buildCORSConfig builds the CORS middleware config. When origins are

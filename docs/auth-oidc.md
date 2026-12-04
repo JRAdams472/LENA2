@@ -100,9 +100,11 @@ its own session on top of the provider credential:
 - `POST /auth/session/revoke` — `{refreshToken}` → sign out.
 - `POST /auth/session/{provider}` — OAuth2 code-exchange sign-in for
   providers whose credential can't be a bearer token: `discord`
-  (`code` → `users/@me`), `microsoft` and `facebook` (`code` → OIDC
-  `id_token`, verified by the §3 machinery; `nonce` binds the authorize
-  request to the token and is required for Facebook). The request must
+  (`code` → `users/@me`), `microsoft`, `facebook`, and `apple` (`code` →
+  OIDC `id_token`, verified by the §3 machinery; `nonce` binds the
+  authorize request to the token and is required for Facebook and Apple).
+  Apple's exchange secret is a short-lived ES256 JWT minted server-side
+  from the mounted `.p8` key. The request must
   also carry `codeVerifier` — the browser sends an S256 `code_challenge`
   on the authorize redirect and the server forwards the verifier to the
   token exchange, so an intercepted code alone cannot be redeemed

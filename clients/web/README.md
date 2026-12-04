@@ -104,17 +104,15 @@ Run it with `npx playwright test --project=mobile`.
 
 ## Sign-in providers
 
-Google sign-in uses the OIDC ID token as the bearer directly. Discord,
-Microsoft, and Facebook are OAuth2 redirect flows with PKCE (S256): the
-browser collects a `code` at `/auth/{provider}/callback` and the server
-exchanges it (server-side `client_secret` + `code_verifier`) for a LENA
-session. Apple follows the same code-redirect pattern
-(`appleid.apple.com/auth/authorize`) but its server-side exchange lands
-with LEN-136's OAuth phase — until then the button stays hidden. Each
-button renders only
-when its `NEXT_PUBLIC_*_CLIENT_ID` build-time env is set; see
-`.env.example` and `lib/oauth.ts`. Facebook additionally requires the
-`nonce` round-trip — handled automatically.
+Google sign-in uses the OIDC ID token as the bearer directly. Apple,
+Discord, Microsoft, and Facebook are OAuth2 redirect flows with PKCE
+(S256): the browser collects a `code` at `/auth/{provider}/callback` and
+the server exchanges it (server-side `client_secret` + `code_verifier`)
+for a LENA session. Apple uses `appleid.apple.com/auth/authorize`; its
+exchange secret is minted server-side from the configured `.p8` key. Each
+button renders only when its `NEXT_PUBLIC_*_CLIENT_ID` build-time env is
+set; see `.env.example` and `lib/oauth.ts`. Apple and Facebook additionally
+require the `nonce` round-trip — handled automatically.
 
 ## Sessions
 
