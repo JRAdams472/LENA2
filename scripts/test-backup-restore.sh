@@ -41,8 +41,8 @@ docker run --rm \
   --network none \
   --read-only \
   --cap-drop ALL \
-  --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges \
+  --user "$(id -u):$(id -g)" \
   -v "$AGE_VOLUME:/opt/age:ro" \
   -v "$(hostpath "$TMP"):/out" \
   "$AGE_ALPINE_IMAGE" \
@@ -51,8 +51,8 @@ docker run --rm \
   --network none \
   --read-only \
   --cap-drop ALL \
-  --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges \
+  --user "$(id -u):$(id -g)" \
   -v "$AGE_VOLUME:/opt/age:ro" \
   -v "$(hostpath "$TMP"):/out" \
   "$AGE_ALPINE_IMAGE" \
@@ -120,6 +120,7 @@ if docker run --rm -i \
   --read-only \
   --cap-drop ALL \
   --security-opt no-new-privileges \
+  --user "$(id -u):$(id -g)" \
   -v "$AGE_VOLUME:/opt/age:ro" \
   -v "$(hostpath "$ARTIFACT"):/in/artifact.dump.age:ro" \
   -v "$(hostpath "$TMP/wrong-key.txt"):/in/key.txt:ro" \

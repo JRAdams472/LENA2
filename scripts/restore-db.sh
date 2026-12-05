@@ -98,6 +98,7 @@ docker run --rm -i \
   --read-only \
   --cap-drop ALL \
   --security-opt no-new-privileges \
+  --user "$(id -u):$(id -g)" \
   -v "$AGE_VOLUME:/opt/age:ro" \
   -v "$(hostpath "$ARTIFACT"):/in/artifact.dump.age:ro" \
   -v "$(hostpath "$KEY_FILE"):/in/key.txt:ro" \
