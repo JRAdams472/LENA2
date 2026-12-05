@@ -1,7 +1,7 @@
 # docker-compose.prod.yml — VPS production overlay for lenaskitchen.app.
 #
 # Usage:
-#   docker compose --env-file .env \
+#   docker compose -p lena2 --env-file .env \
 #     -f docker-compose.yml -f docker-compose.prod.yml \
 #     -f docker-compose.apple.yml up -d
 #

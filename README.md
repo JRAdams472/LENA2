@@ -346,6 +346,7 @@ PNGs land in `clients/mobile/mobile-shots/` when the walk completes.
 ## Documentation
 
 - `docs/deployment.md` — full Docker Compose and environment setup.
+- `docs/backup-restore.md` — encrypted backup, isolated restore drill, retention, off-site copies, and rollback.
 - `docs/testing.md` — test suite details.
 - `docs/auth-oidc.md` — authentication flow.
 - `docs/graphql-schema.md` — GraphQL API reference.

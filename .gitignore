@@ -36,6 +36,13 @@ Thumbs.db
 # Docker volumes
 /postgres-data/
 
+# Encrypted backup artifacts and operator key files
+/backups/
+*.dump.age
+lena2-backup-key.txt
+backup-private-key.txt
+backup-public-key.txt
+
 # Temp
 /tmp/
 *.tmp
