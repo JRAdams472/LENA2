@@ -309,12 +309,12 @@ jobs:
           echo '{"registry-mirrors": ["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
           sudo systemctl restart docker
 
-      - name: Validate backup shell scripts
+      - name: Validate operations shell scripts
         run: |
-          bash -n scripts/backup-age.sh scripts/backup-db.sh scripts/restore-db.sh scripts/prune-backups.sh scripts/test-backup-restore.sh
+          bash -n scripts/backup-age.sh scripts/backup-db.sh scripts/restore-db.sh scripts/prune-backups.sh scripts/test-backup-restore.sh scripts/vps-verify-production.sh scripts/measure-production-resources.sh
           docker run --rm -v "$PWD:/mnt" \
             koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
-            /mnt/scripts/backup-age.sh /mnt/scripts/backup-db.sh /mnt/scripts/restore-db.sh /mnt/scripts/prune-backups.sh /mnt/scripts/test-backup-restore.sh
+            /mnt/scripts/backup-age.sh /mnt/scripts/backup-db.sh /mnt/scripts/restore-db.sh /mnt/scripts/prune-backups.sh /mnt/scripts/test-backup-restore.sh /mnt/scripts/vps-verify-production.sh /mnt/scripts/measure-production-resources.sh
 
       - name: Run encrypted backup and isolated restore drill
         run: bash scripts/test-backup-restore.sh

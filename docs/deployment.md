@@ -428,6 +428,11 @@ docker compose -p lena2 --env-file .env \
   --profile seed up db-seed
 ```
 
+The first VPS launch must follow `docs/production-rehearsal.md`: it pins the
+exact rehearsal image digests, verifies network isolation and runtime state,
+measures the resource envelope, and proves backup behavior under concurrent
+availability probes before launch sign-off.
+
 Centralized Seq/GELF logging is opt-in and binds to loopback only. It is not
 part of the initial 2 GiB production envelope:
 

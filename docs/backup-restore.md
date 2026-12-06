@@ -245,12 +245,12 @@ docker inspect lena2-api-1 --format '{{.Image}}'
 docker inspect lena2-web-1 --format '{{.Image}}'
 ```
 
-Prefer digest-pinned references in `.env`. The first verified production
-runtime targets published for commit `891097b` are:
+Prefer digest-pinned references in `.env`. The first production rehearsal
+runtime targets published for commit `8844acf` are:
 
 ```env
-LENA_API_IMAGE=ghcr.io/jradams472/lena2-api@sha256:3397b1521dcca0145d9a71e46e4d2065e30adac31d2c0ca87b819b1c7047400e
-LENA_WEB_IMAGE=ghcr.io/jradams472/lena2-web@sha256:aa9024e5a7f04a5ee3767eab636dab4dca2f89e9b4bfbfb8a2b69fed1f33802c
+LENA_API_IMAGE=ghcr.io/jradams472/lena2-api@sha256:a21a3de26932e9e402b539f12be8756402dac83e2fb656a97569552a54a09c9b
+LENA_WEB_IMAGE=ghcr.io/jradams472/lena2-web@sha256:b7526f38c5174ebba411ac8a65ca59d446bef0c37eea89eb0fb4a614320d8851
 ```
 
 For a later deployment, replace those values with the exact digests that were
