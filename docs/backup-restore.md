@@ -166,12 +166,18 @@ command for that mode.
 
 Retention policy:
 
-- newest artifact for each of the 7 most recent UTC dates present;
-- newest artifact for each of the 12 most recent UTC months present;
-- unparsable filenames are kept and reported rather than automatically
-  deleted;
+- newest artifact for each UTC date in the 7-day daily window — the
+  current date plus the preceding six dates;
+- newest artifact taken on the first day of each UTC month in the 12-month
+  monthly window — the current month plus the preceding eleven months;
+- future-dated or unparsable filenames are kept and reported for manual
+  review rather than automatically deleted;
 - everything else in the explicit backup directory matching
   `lena2-*.dump.age` is deleted.
+
+With one backup per day, the steady state is at most 7 daily plus 12 monthly
+artifacts. A first-of-month backup can count toward both windows while it is
+still inside the daily window, so the total can be lower, never higher.
 
 Preview first:
 
