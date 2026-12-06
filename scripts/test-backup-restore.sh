@@ -142,31 +142,59 @@ mkdir -p "$PRUNE_DIR"
 fixture() {
   printf 'ciphertext-fixture\n' > "$PRUNE_DIR/lena2-$1.dump.age"
 }
-# Thirteen monthly artifacts prove that the monthly tier keeps the 12 most
-# recent backup months rather than merely every month older than the daily tier.
-for month in 202301 202302 202303 202304 202305 202306 202307 202308 202309 202310 202311 202312; do
-  fixture "$month"01-000000
+# Dynamic UTC fixtures prove the calendar-window policy regardless of when
+# the drill runs. Thirteen first-of-month artifacts span one more month than
+# the monthly window; daily fixtures span beyond the 7-day daily window.
+month_first() {
+  date -u -d "$(date -u +%Y-%m-01) -$1 months" +%Y%m%d
+}
+day_ago() {
+  date -u -d "$1 days ago" +%Y%m%d
+}
+for offset in 0 1 2 3 4 5 6 7 8 9 10 11 12; do
+  fixture "$(month_first "$offset")-000000"
 done
-# January 2024 supplies more than seven distinct backup dates. Multiple
-# artifacts on January 10 prove only the newest artifact for that date survives.
-for day in 01 02 03 04 05 06 07 08 09 10; do
-  fixture 202401"$day"-000000
+# A second artifact on the first of the previous month proves only the
+# newest first-of-month artifact for that month survives.
+fixture "$(month_first 1)-010000"
+# Multiple artifacts today prove only the newest artifact for that date
+# survives in the daily tier.
+fixture "$(day_ago 0)-000000"
+fixture "$(day_ago 0)-010000"
+fixture "$(day_ago 0)-020000"
+fixture "$(day_ago 6)-000000"
+# Find an aged-out non-first-of-month date. This is the regression that the
+# old count-of-months implementation missed: a mid-month artifact must not
+# survive merely because it is the newest artifact in its month.
+old_daily=''
+for offset in 7 8 9 10; do
+  candidate=$(day_ago "$offset")
+  if [ "${candidate:6:2}" != "01" ]; then
+    old_daily="$candidate"
+    break
+  fi
 done
-fixture 20240110-010000
-fixture 20240110-020000
-printf 'ciphertext-fixture\n' > "$PRUNE_DIR/unparseable.dump.age"
+[ -n "$old_daily" ] || { echo "drill: could not choose aged-out daily fixture" >&2; exit 1; }
+fixture "$old_daily-000000"
+printf 'ciphertext-fixture\n' > "$PRUNE_DIR/lena2-not-a-date.dump.age"
 LENA_BACKUP_DIR="$PRUNE_DIR" bash scripts/prune-backups.sh >/dev/null
 
-[ ! -e "$PRUNE_DIR/lena2-20230101-000000.dump.age" ] || { echo "drill: retention kept thirteenth monthly artifact" >&2; exit 1; }
-[ -e "$PRUNE_DIR/lena2-20230201-000000.dump.age" ] || { echo "drill: retention deleted twelfth monthly artifact" >&2; exit 1; }
-[ ! -e "$PRUNE_DIR/lena2-20240101-000000.dump.age" ] || { echo "drill: retention kept aged-out daily artifact" >&2; exit 1; }
-[ ! -e "$PRUNE_DIR/lena2-20240103-000000.dump.age" ] || { echo "drill: retention kept eighth daily artifact" >&2; exit 1; }
-[ -e "$PRUNE_DIR/lena2-20240104-000000.dump.age" ] || { echo "drill: retention deleted seventh daily artifact" >&2; exit 1; }
-[ ! -e "$PRUNE_DIR/lena2-20240110-000000.dump.age" ] || { echo "drill: retention kept older same-day artifact" >&2; exit 1; }
-[ ! -e "$PRUNE_DIR/lena2-20240110-010000.dump.age" ] || { echo "drill: retention kept middle same-day artifact" >&2; exit 1; }
-[ -e "$PRUNE_DIR/lena2-20240110-020000.dump.age" ] || { echo "drill: retention deleted newest same-day artifact" >&2; exit 1; }
-[ -e "$PRUNE_DIR/lena2-20231201-000000.dump.age" ] || { echo "drill: retention deleted prior-month artifact" >&2; exit 1; }
-[ -e "$PRUNE_DIR/unparseable.dump.age" ] || { echo "drill: retention deleted unparsable artifact" >&2; exit 1; }
+month13=$(month_first 12)
+month12=$(month_first 11)
+month1=$(month_first 1)
+today=$(day_ago 0)
+day6=$(day_ago 6)
+
+[ ! -e "$PRUNE_DIR/lena2-$month13-000000.dump.age" ] || { echo "drill: retention kept thirteenth monthly artifact" >&2; exit 1; }
+[ -e "$PRUNE_DIR/lena2-$month12-000000.dump.age" ] || { echo "drill: retention deleted twelfth monthly artifact" >&2; exit 1; }
+[ -e "$PRUNE_DIR/lena2-$month1-010000.dump.age" ] || { echo "drill: retention deleted newest first-of-month artifact" >&2; exit 1; }
+[ ! -e "$PRUNE_DIR/lena2-$month1-000000.dump.age" ] || { echo "drill: retention kept older same-month first-day artifact" >&2; exit 1; }
+[ ! -e "$PRUNE_DIR/lena2-$old_daily-000000.dump.age" ] || { echo "drill: retention kept aged-out mid-month artifact as a monthly artifact" >&2; exit 1; }
+[ -e "$PRUNE_DIR/lena2-$day6-000000.dump.age" ] || { echo "drill: retention deleted seventh daily artifact" >&2; exit 1; }
+[ ! -e "$PRUNE_DIR/lena2-$today-000000.dump.age" ] || { echo "drill: retention kept older same-day artifact" >&2; exit 1; }
+[ ! -e "$PRUNE_DIR/lena2-$today-010000.dump.age" ] || { echo "drill: retention kept middle same-day artifact" >&2; exit 1; }
+[ -e "$PRUNE_DIR/lena2-$today-020000.dump.age" ] || { echo "drill: retention deleted newest same-day artifact" >&2; exit 1; }
+[ -e "$PRUNE_DIR/lena2-not-a-date.dump.age" ] || { echo "drill: retention deleted unparsable artifact" >&2; exit 1; }
 echo "drill: retention policy passed fixture assertions"
 
 echo "backup/restore drill passed"
