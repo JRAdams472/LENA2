@@ -346,6 +346,7 @@ PNGs land in `clients/mobile/mobile-shots/` when the walk completes.
 ## Documentation
 
 - `docs/deployment.md` — full Docker Compose and environment setup.
+- `docs/production-rehearsal.md` — owner-executed VPS rehearsal, verification, resource measurement, and launch evidence runbook.
 - `docs/backup-restore.md` — encrypted backup, isolated restore drill, retention, off-site copies, and rollback.
 - `docs/testing.md` — test suite details.
 - `docs/auth-oidc.md` — authentication flow.
