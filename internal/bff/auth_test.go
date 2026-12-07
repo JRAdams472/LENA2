@@ -183,6 +183,16 @@ func newJWKSIssuer(t *testing.T, initial jwk.Set) *jwksIssuer {
 
 func signToken(t *testing.T, priv *rsa.PrivateKey, kid, issuer, audience, subject, email string, extraClaims map[string]any) string {
 	t.Helper()
+	return signTokenWithOptionalName(t, priv, kid, issuer, audience, subject, email, true, extraClaims)
+}
+
+func signTokenWithoutName(t *testing.T, priv *rsa.PrivateKey, kid, issuer, audience, subject, email string, extraClaims map[string]any) string {
+	t.Helper()
+	return signTokenWithOptionalName(t, priv, kid, issuer, audience, subject, email, false, extraClaims)
+}
+
+func signTokenWithOptionalName(t *testing.T, priv *rsa.PrivateKey, kid, issuer, audience, subject, email string, includeName bool, extraClaims map[string]any) string {
+	t.Helper()
 	key, err := jwk.Import(priv)
 	if err != nil {
 		t.Fatalf("import private key: %v", err)
@@ -195,8 +205,10 @@ func signToken(t *testing.T, priv *rsa.PrivateKey, kid, issuer, audience, subjec
 		Subject(subject).
 		IssuedAt(now).
 		Expiration(now.Add(time.Hour)).
-		Claim("email", email).
-		Claim("name", "Test User")
+		Claim("email", email)
+	if includeName {
+		b = b.Claim("name", "Test User")
+	}
 	for k, v := range extraClaims {
 		b = b.Claim(k, v)
 	}
@@ -228,6 +240,59 @@ func TestAuthenticateValidToken(t *testing.T) {
 	if u.UserID != 7 || u.Email != "user@example.com" || u.IsAdmin {
 		t.Fatalf("unexpected user: %+v", u)
 	}
+}
+
+func TestVerifyOIDCTokenAllowsMissingName(t *testing.T) {
+	priv, set := newJWKSKey(t, "key-a")
+	iss := newJWKSIssuer(t, set)
+	a := mustNewAuthenticator(t, AuthConfig{
+		Issuers:   []string{iss.server.URL},
+		Audiences: []string{"lena-client"},
+	}, &fakeIdentityStore{})
+
+	raw := signTokenWithoutName(t, priv, "key-a", iss.server.URL, "lena-client", "sub-no-name", "apple@example.com", nil)
+	claims, err := a.verifyOIDCToken(context.Background(), raw)
+	require.NoError(t, err)
+	assert.Equal(t, "sub-no-name", claims.subject)
+	assert.Equal(t, "apple@example.com", claims.email)
+	assert.Empty(t, claims.name)
+}
+
+func TestVerifyOIDCTokenAcceptsStringEmailVerified(t *testing.T) {
+	priv, set := newJWKSKey(t, "key-a")
+	iss := newJWKSIssuer(t, set)
+	a := mustNewAuthenticator(t, AuthConfig{
+		Issuers:   []string{iss.server.URL},
+		Audiences: []string{"lena-client"},
+	}, &fakeIdentityStore{})
+
+	for _, tc := range []struct {
+		value any
+		want  bool
+	}{
+		{value: "true", want: true},
+		{value: "false", want: false},
+		{value: true, want: true},
+	} {
+		raw := signToken(t, priv, "key-a", iss.server.URL, "lena-client", "sub-verified", "u@example.com", map[string]any{"email_verified": tc.value})
+		claims, err := a.verifyOIDCToken(context.Background(), raw)
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, claims.emailVerified)
+	}
+}
+
+func TestVerifyOIDCTokenRejectsMalformedName(t *testing.T) {
+	priv, set := newJWKSKey(t, "key-a")
+	iss := newJWKSIssuer(t, set)
+	a := mustNewAuthenticator(t, AuthConfig{
+		Issuers:   []string{iss.server.URL},
+		Audiences: []string{"lena-client"},
+	}, &fakeIdentityStore{})
+
+	raw := signTokenWithoutName(t, priv, "key-a", iss.server.URL, "lena-client", "sub-bad-name", "u@example.com", map[string]any{"name": 42})
+	_, err := a.verifyOIDCToken(context.Background(), raw)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "token name claim")
 }
 
 func TestAuthenticateKeyRotation(t *testing.T) {

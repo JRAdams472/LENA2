@@ -498,13 +498,21 @@ func (a *Authenticator) verifyOIDCToken(ctx context.Context, raw string) (oidcCl
 	if err := token.Get("email", &email); err != nil {
 		return oidcClaims{}, fmt.Errorf("%w: token email claim: %w", errTokenInvalid, err)
 	}
-	if err := token.Get("name", &name); err != nil {
-		return oidcClaims{}, fmt.Errorf("%w: token name claim: %w", errTokenInvalid, err)
+	if token.Has("name") {
+		if err := token.Get("name", &name); err != nil {
+			return oidcClaims{}, fmt.Errorf("%w: token name claim: %w", errTokenInvalid, err)
+		}
 	}
 
-	// A missing or non-boolean claim simply means "not verified".
+	// A missing or malformed claim simply means "not verified". Apple
+	// returns this as either a boolean or the string "true"/"false".
 	var emailVerified bool
-	_ = token.Get("email_verified", &emailVerified)
+	if err := token.Get("email_verified", &emailVerified); err != nil {
+		var verified string
+		if err := token.Get("email_verified", &verified); err == nil {
+			emailVerified = verified == "true"
+		}
+	}
 
 	// nonce is echoed from the authorize request when the flow supplies
 	// one (server-side code exchange); absent on plain bearer tokens.
