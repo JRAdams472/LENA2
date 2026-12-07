@@ -25,11 +25,11 @@ export async function proxy(request: NextRequest) {
   }
   const cspHeader = `
     default-src 'self';
-    script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""};
+    script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""};
     style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/;
     img-src 'self' data: blob:;
     font-src 'self' data:;
-    connect-src 'self' https://accounts.google.com/gsi/${apiOrigin ? ` ${apiOrigin}` : ""};
+    connect-src 'self' https://accounts.google.com/gsi/ https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com${apiOrigin ? ` ${apiOrigin}` : ""};
     frame-src https://accounts.google.com/gsi/;
     object-src 'none';
     base-uri 'none';
