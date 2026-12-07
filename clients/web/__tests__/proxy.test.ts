@@ -32,6 +32,7 @@ describe("proxy CSP", () => {
       .find((d) => d.startsWith("script-src"));
     expect(scriptSrc).toContain("'self'");
     expect(scriptSrc).toContain("'strict-dynamic'");
+    expect(scriptSrc).toContain("'wasm-unsafe-eval'");
     expect(scriptSrc).not.toContain("'unsafe-inline'");
   });
 
@@ -49,7 +50,7 @@ describe("proxy CSP", () => {
       "default-src 'self'",
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
-      "connect-src 'self' https://accounts.google.com/gsi/",
+      "connect-src 'self' https://accounts.google.com/gsi/ https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com",
       "frame-src https://accounts.google.com/gsi/",
       "object-src 'none'",
       "base-uri 'none'",
