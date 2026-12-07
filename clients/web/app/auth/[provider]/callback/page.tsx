@@ -40,8 +40,23 @@ function OAuthCallback() {
     if (ranRef.current || provider === null) return;
     ranRef.current = true;
 
-    const code = params.get("code");
-    const state = params.get("state");
+    const fragmentParams = new URLSearchParams(window.location.hash.slice(1));
+    const responseParams =
+      params.has("code") || params.has("error") ? params : fragmentParams;
+    if (
+      fragmentParams.has("code") ||
+      fragmentParams.has("state") ||
+      fragmentParams.has("error")
+    ) {
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search
+      );
+    }
+
+    const code = responseParams.get("code");
+    const state = responseParams.get("state");
     const expected = window.sessionStorage.getItem(oauthStateKey(provider));
     const nonce =
       window.sessionStorage.getItem(oauthNonceKey(provider)) ?? undefined;
@@ -50,7 +65,7 @@ function OAuthCallback() {
     window.sessionStorage.removeItem(oauthNonceKey(provider));
     window.sessionStorage.removeItem(oauthVerifierKey(provider));
 
-    if (params.get("error")) {
+    if (responseParams.get("error")) {
       fail("Sign-in was cancelled or denied.");
       return;
     }

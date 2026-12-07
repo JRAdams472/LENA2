@@ -58,7 +58,7 @@ describe("oauth providers", () => {
     expect(isOAuthProvider("../evil")).toBe(false);
   });
 
-  it("builds the apple authorize url with code + query response mode", () => {
+  it("builds the apple authorize url with code + form_post response mode", () => {
     process.env.NEXT_PUBLIC_APPLE_CLIENT_ID = "a-id";
     const url = new URL(authorizeUrl("apple", "st", "nn", "ch"));
     expect(url.origin + url.pathname).toBe(
@@ -66,7 +66,7 @@ describe("oauth providers", () => {
     );
     expect(url.searchParams.get("client_id")).toBe("a-id");
     expect(url.searchParams.get("response_type")).toBe("code");
-    expect(url.searchParams.get("response_mode")).toBe("query");
+    expect(url.searchParams.get("response_mode")).toBe("form_post");
     expect(url.searchParams.get("scope")).toBe("name email");
     expect(url.searchParams.get("nonce")).toBe("nn");
     expect(url.searchParams.get("redirect_uri")).toBe(

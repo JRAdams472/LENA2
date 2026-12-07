@@ -108,14 +108,13 @@ export function authorizeUrl(
   };
   switch (provider) {
     case "apple":
-      // response_type=code with response_mode=query returns the
-      // authorization code on the callback URL like the other providers;
-      // the Services ID must enable the same return URL in the Apple
-      // developer console.
+      // Apple requires form_post whenever name/email scope is requested.
+      // The proxy converts that POST back into a fragment-only callback
+      // for this page, keeping the code out of request URLs and logs.
       return `https://appleid.apple.com/auth/authorize?${new URLSearchParams({
         client_id: process.env.NEXT_PUBLIC_APPLE_CLIENT_ID ?? "",
         response_type: "code",
-        response_mode: "query",
+        response_mode: "form_post",
         redirect_uri: redirectUri(
           process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI,
           provider

@@ -68,6 +68,14 @@ Domain: lenaskitchen.app
 Return URL: https://lenaskitchen.app/auth/apple/callback
 ```
 
+The Services ID must have Sign in with Apple enabled and be grouped to a
+primary App ID that also has the capability enabled. Authorization-stage
+`invalid_client` means Apple does not recognize that chain (or a newly saved
+configuration has not propagated); it is not a `.p8`/Team ID/Key ID failure.
+The web flow deliberately uses Apple's required `form_post` response mode
+for the requested email/name scopes; LENA's web proxy converts that form
+post back into a fragment-only browser callback.
+
 Google's authorized JavaScript origin must be exactly:
 
 ```text

@@ -283,7 +283,14 @@ Configure the provider portals with these exact production values:
 - **Apple Developer console:** the Sign in with Apple **Services ID** is
   `LENA_APPLE_CLIENT_ID`/`NEXT_PUBLIC_APPLE_CLIENT_ID`; its return URL must
   be exactly `https://lenaskitchen.app/auth/apple/callback`, which is also
-  `LENA_APPLE_REDIRECT_URI` and `NEXT_PUBLIC_APPLE_REDIRECT_URI`.
+  `LENA_APPLE_REDIRECT_URI` and `NEXT_PUBLIC_APPLE_REDIRECT_URI`. The
+  identifier must be a Services ID, not the app/bundle ID. Enable Sign in
+  with Apple on the primary App ID, group the Services ID to that primary,
+  register domain `lenaskitchen.app`, and save the full configuration. If
+  Apple answers `invalid_client` while the browser is sending the exact
+  Services ID, that chain is incomplete or still propagating; the `.p8`,
+  Team ID, and Key ID are not used until after Apple returns an
+  authorization code.
 
 Apple's `.p8` private key is never committed, logged, or copied into the API
 image. Put it on the host outside the checkout and mount it with the
