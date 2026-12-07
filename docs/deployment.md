@@ -297,7 +297,10 @@ LENA_APPLE_PRIVATE_KEY_SOURCE=/secure/path/AuthKey_<key-id>.p8 \
 ```
 
 The overlay exposes it read-only at `/run/secrets/apple_signin_p8`; only
-that path appears in `LENA_APPLE_PRIVATE_KEY_FILE`. In production the API
+that path appears in `LENA_APPLE_PRIVATE_KEY_FILE`. Compose ignores secret
+`uid`/`gid`/`mode` outside Swarm, so ownership must be set on the host file;
+for the distroless production API user use `root:65532` with mode `0440` or a
+stricter equivalent. In production the API
 fails startup when a configured Apple key cannot be loaded, and incomplete
 Apple web configuration fails validation. The published web image is also
 fail-closed: CI refuses to publish it unless both

@@ -426,11 +426,18 @@ func validateAppleSecretWiring(cfg composeConfig, api serviceConfig, errs *[]str
 		*errs = append(*errs, "apple_signin_p8 must be file-backed from the host")
 	}
 	for _, mount := range api.Secrets {
-		if mount.Source == "apple_signin_p8" && mount.Target == keyFile && mount.UID == "65532" && mount.GID == "65532" && mount.Mode == "0400" {
-			return
+		if mount.Source != "apple_signin_p8" {
+			continue
 		}
+		if mount.Target != keyFile {
+			*errs = append(*errs, "apple_signin_p8 must mount at LENA_APPLE_PRIVATE_KEY_FILE")
+		}
+		if mount.UID != "" || mount.GID != "" || mount.Mode != "" {
+			*errs = append(*errs, "apple_signin_p8 must not set uid/gid/mode; Compose ignores them outside Swarm and host-file ownership is authoritative")
+		}
+		return
 	}
-	*errs = append(*errs, "apple_signin_p8 must mount read-only at LENA_APPLE_PRIVATE_KEY_FILE with uid/gid 65532 and mode 0400")
+	*errs = append(*errs, "apple_signin_p8 must mount at LENA_APPLE_PRIVATE_KEY_FILE")
 }
 
 func hasVolumeTarget(volumes []volumeMount, target string) bool {

@@ -159,8 +159,19 @@ configuration record and for compose validation, but editing them on the VPS
 does not rebuild or alter the already-published web bundle.
 
 Place the Apple `.p8` at the `LENA_APPLE_PRIVATE_KEY_SOURCE` path, outside
-the checkout, with restrictive permissions. The file is mounted into the
-container as a Docker secret; do not copy it into the repository.
+the checkout. The file is mounted into the container as a Docker secret; do
+not copy it into the repository. Compose ignores secret `uid`/`gid`/`mode`
+outside Swarm, so the host file itself must be readable by the production API
+user without becoming world-readable:
+
+```bash
+sudo chown root:65532 /opt/lena2/secrets/apple-signin.p8
+sudo chmod 0440 /opt/lena2/secrets/apple-signin.p8
+```
+
+Adjust the path if `LENA_APPLE_PRIVATE_KEY_SOURCE` differs. The numeric group
+matches the distroless production API user; the group does not need to exist
+as a named host group.
 
 ## 7. Prepare backup encryption
 

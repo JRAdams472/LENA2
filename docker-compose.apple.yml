@@ -3,18 +3,18 @@
 # written to the repository, and is exposed to the api container read-only
 # at /run/secrets/apple_signin_p8.
 #
+# Outside Swarm, Compose implements file-backed secrets as bind mounts and
+# ignores uid/gid/mode. The host file must therefore be readable by the
+# production api user: root:65532 with mode 0440 (or stricter equivalent).
+#
 # Usage:
 #   LENA_APPLE_PRIVATE_KEY_SOURCE=/secure/path/AuthKey_ABC123.p8 \
 #     docker compose -f docker-compose.yml -f docker-compose.apple.yml up -d
 services:
   api:
     secrets:
-      # Production api images run as distroless uid/gid 65532.
       - source: apple_signin_p8
         target: /run/secrets/apple_signin_p8
-        uid: "65532"
-        gid: "65532"
-        mode: 0400
     environment:
       LENA_APPLE_PRIVATE_KEY_FILE: /run/secrets/apple_signin_p8
 
