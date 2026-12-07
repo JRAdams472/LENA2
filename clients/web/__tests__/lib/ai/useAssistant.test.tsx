@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useAssistant } from "../../../lib/ai/useAssistant";
 import { api } from "../../../lib/api";
-import { detectLocalCapability, nanoAvailability } from "../../../lib/ai/capabilities";
+import { detectLocalCapability, hasWebGPU, nanoAvailability } from "../../../lib/ai/capabilities";
 import { NanoEngine } from "../../../lib/ai/engines/nano";
 import { WebLLMEngine } from "../../../lib/ai/engines/webllm";
 import type { LocalEngine } from "../../../lib/ai/types";
@@ -20,6 +20,7 @@ jest.mock("../../../lib/api", () => ({
 
 jest.mock("../../../lib/ai/capabilities", () => ({
   detectLocalCapability: jest.fn(),
+  hasWebGPU: jest.fn(),
   nanoAvailability: jest.fn(),
 }));
 
@@ -37,6 +38,7 @@ jest.mock("../../../lib/ai/engines/webllm", () => ({
 
 const mockedApi = api as jest.Mocked<typeof api>;
 const mockCap = detectLocalCapability as jest.Mock;
+const mockGpu = hasWebGPU as jest.Mock;
 const mockNanoAvail = nanoAvailability as jest.Mock;
 const mockNanoCreate = NanoEngine.create as jest.Mock;
 const mockWebllmCreate = WebLLMEngine.create as jest.Mock;
@@ -74,6 +76,7 @@ describe("useAssistant", () => {
       toolCalls: [{ name: "get_expiring_items" }],
     });
     mockCap.mockReturnValue("none");
+    mockGpu.mockReturnValue(false);
   });
 
   it("uses the server when no local capability exists", async () => {
@@ -152,6 +155,7 @@ describe("useAssistant", () => {
 
   it("enables webllm with download progress via opt-in", async () => {
     mockCap.mockReturnValue("webllm");
+    mockGpu.mockReturnValue(true);
     const engine = fakeEngine([`{"answer":"local hi"}`], "webllm");
     mockWebllmCreate.mockImplementation(
       async (_model: string, onProgress?: (p: { fraction: number; text: string }) => void) => {
@@ -174,5 +178,27 @@ describe("useAssistant", () => {
     const out = await result.current.ask("hi");
     expect(out.engine).toBe("webllm");
     expect(out.answer).toBe("local hi");
+  });
+
+  it("falls back to webllm when Chrome exposes nano but it is unavailable", async () => {
+    mockCap.mockReturnValue("nano");
+    mockGpu.mockReturnValue(true);
+    mockNanoAvail.mockResolvedValue("unavailable");
+    const engine = fakeEngine([`{"answer":"webgpu fallback"}`], "webllm");
+    mockWebllmCreate.mockResolvedValue(engine);
+
+    const { result } = renderHook(() => useAssistant(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("opt-in"));
+    expect(result.current.available).toBe(true);
+
+    await act(async () => {
+      await result.current.enableLocal();
+    });
+    expect(mockWebllmCreate).toHaveBeenCalled();
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    const out = await result.current.ask("hi");
+    expect(out.engine).toBe("webllm");
+    expect(out.answer).toBe("webgpu fallback");
   });
 });

@@ -93,12 +93,19 @@ docker exec -e PGPASSWORD="$SCRATCH_PW" "$CID" \
 ensure_backup_age_volume
 
 echo "restore: decrypting artifact in memory and restoring into scratch database"
+age_user=(--user "$(id -u):$(id -g)")
+if [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* ]]; then
+  # Docker Desktop maps an ACL-restricted Windows key into the container as
+  # root-owned mode 0600, so the intended nonroot numeric uid cannot read it.
+  # The decryptor remains networkless, read-only, and capabilityless.
+  age_user=()
+fi
 docker run --rm -i \
   --network none \
   --read-only \
   --cap-drop ALL \
   --security-opt no-new-privileges \
-  --user "$(id -u):$(id -g)" \
+  "${age_user[@]}" \
   -v "$AGE_VOLUME:/opt/age:ro" \
   -v "$(hostpath "$ARTIFACT"):/in/artifact.dump.age:ro" \
   -v "$(hostpath "$KEY_FILE"):/in/key.txt:ro" \

@@ -48,16 +48,22 @@ function setup({
 
 // The effect clears these keys before validating, so a fixture helper
 // writes them per test.
-function seedSession(state = "st", nonce = "nc", verifier = "ver") {
-  window.sessionStorage.setItem(oauthStateKey("discord"), state);
-  window.sessionStorage.setItem(oauthNonceKey("discord"), nonce);
-  window.sessionStorage.setItem(oauthVerifierKey("discord"), verifier);
+function seedSession(
+  state = "st",
+  nonce = "nc",
+  verifier = "ver",
+  provider: "apple" | "discord" = "discord"
+) {
+  window.sessionStorage.setItem(oauthStateKey(provider), state);
+  window.sessionStorage.setItem(oauthNonceKey(provider), nonce);
+  window.sessionStorage.setItem(oauthVerifierKey(provider), verifier);
 }
 
 describe("OAuth callback page", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     window.sessionStorage.clear();
+    window.history.replaceState(null, "", "/");
     mockSignIn.mockResolvedValue(undefined);
   });
 
@@ -110,6 +116,21 @@ describe("OAuth callback page", () => {
     // The one-shot PKCE artifacts are cleared from session storage.
     expect(window.sessionStorage.getItem(oauthStateKey("discord"))).toBeNull();
     expect(window.sessionStorage.getItem(oauthVerifierKey("discord"))).toBeNull();
+  });
+
+  it("exchanges a fragment-carried apple code and clears it from the URL", async () => {
+    seedSession("st", "nc", "ver", "apple");
+    window.history.replaceState(
+      null,
+      "",
+      "/auth/apple/callback#code=abc&state=st"
+    );
+    setup({ provider: "apple", search: "" });
+    await waitFor(() =>
+      expect(mockSignIn).toHaveBeenCalledWith("apple", "abc", "nc", "ver")
+    );
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/member"));
+    expect(window.location.hash).toBe("");
   });
 
   it("surfaces an exchange failure", async () => {

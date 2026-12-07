@@ -337,17 +337,19 @@ func TestImmutableImageReferenceAcceptsCommitTagsAndDigests(t *testing.T) {
 	}
 }
 
-func TestAppleSecretWiringMustMatchDistrolessRuntimeUser(t *testing.T) {
+func TestAppleSecretWiringRejectsSwarmOnlyOwnershipFields(t *testing.T) {
 	cfg := validConfig(t)
 	appSubnet(&cfg, "172.31.1.0/24")
 	api := cfg.Services["api"]
 	api.Environment["LENA_APPLE_PRIVATE_KEY_FILE"] = "/run/secrets/apple_signin_p8"
-	api.Secrets = []secretMount{{Source: "apple_signin_p8", Target: "/run/secrets/apple_signin_p8", UID: "65532", GID: "65532", Mode: "0444"}}
+	api.Secrets = []secretMount{{Source: "apple_signin_p8", Target: "/run/secrets/apple_signin_p8", UID: "65532", GID: "65532", Mode: "0400"}}
 	cfg.Services["api"] = api
 	cfg.Secrets = map[string]secretConfig{"apple_signin_p8": {File: "/secure/AuthKey.p8"}}
-	requireErrorContaining(t, validate(cfg), "mode 0400")
+	requireErrorContaining(t, validate(cfg), "ignores them outside Swarm")
 
-	api.Secrets[0].Mode = "0400"
+	api.Secrets[0].UID = ""
+	api.Secrets[0].GID = ""
+	api.Secrets[0].Mode = ""
 	cfg.Services["api"] = api
 	if errs := validate(cfg); len(errs) != 0 {
 		t.Fatalf("valid Apple secret wiring failed validation:\n%s", strings.Join(errs, "\n"))

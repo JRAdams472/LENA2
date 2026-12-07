@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { runAgent } from "./agent";
 import { setLocalEngine } from "./engineStore";
-import { detectLocalCapability, nanoAvailability, type LocalCapability } from "./capabilities";
+import { detectLocalCapability, hasWebGPU, nanoAvailability, type LocalCapability } from "./capabilities";
 import { NanoEngine } from "./engines/nano";
 import { DEFAULT_WEBLLM_MODEL, WebLLMEngine, WEBLLM_MODELS, type DownloadProgress, type WebLLMModelKey } from "./engines/webllm";
 import type { AssistantResult, LocalEngine } from "./types";
@@ -109,14 +109,15 @@ export function useAssistant(): AssistantController {
     persistMode("auto");
     const cap = capability ?? detectLocalCapability();
     try {
-      if (cap === "nano") {
+      if (cap === "nano" && nanoReady !== false) {
         const e = await NanoEngine.create();
-        if (!e) throw new Error("the built-in model isn't ready on this browser");
-        setEngine(e);
-        setLocalEngine(e);
-        return;
+        if (e) {
+          setEngine(e);
+          setLocalEngine(e);
+          return;
+        }
       }
-      if (cap === "webllm") {
+      if (hasWebGPU()) {
         const key = loadModel();
         setDownload({ fraction: 0, text: "Preparing…" });
         const e = await WebLLMEngine.create(key, setDownload);
@@ -130,7 +131,7 @@ export function useAssistant(): AssistantController {
       setDownload(null);
       setDownloadError(err instanceof Error ? err.message : "Local setup failed");
     }
-  }, [capability]);
+  }, [capability, nanoReady]);
 
   const ask = useCallback(
     async (question: string): Promise<AssistantResult> => {
@@ -183,7 +184,8 @@ export function useAssistant(): AssistantController {
   );
 
   const toolsReady = !!tools && tools.length > 0;
-  const localPossible = toolsReady && (capability === "nano" ? nanoReady !== false : capability === "webllm");
+  const localPossible =
+    toolsReady && ((capability === "nano" && nanoReady !== false) || hasWebGPU());
 
   const status = resolveStatus(capability, download, engine, localPossible);
 

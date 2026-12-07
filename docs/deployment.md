@@ -283,7 +283,14 @@ Configure the provider portals with these exact production values:
 - **Apple Developer console:** the Sign in with Apple **Services ID** is
   `LENA_APPLE_CLIENT_ID`/`NEXT_PUBLIC_APPLE_CLIENT_ID`; its return URL must
   be exactly `https://lenaskitchen.app/auth/apple/callback`, which is also
-  `LENA_APPLE_REDIRECT_URI` and `NEXT_PUBLIC_APPLE_REDIRECT_URI`.
+  `LENA_APPLE_REDIRECT_URI` and `NEXT_PUBLIC_APPLE_REDIRECT_URI`. The
+  identifier must be a Services ID, not the app/bundle ID. Enable Sign in
+  with Apple on the primary App ID, group the Services ID to that primary,
+  register domain `lenaskitchen.app`, and save the full configuration. If
+  Apple answers `invalid_client` while the browser is sending the exact
+  Services ID, that chain is incomplete or still propagating; the `.p8`,
+  Team ID, and Key ID are not used until after Apple returns an
+  authorization code.
 
 Apple's `.p8` private key is never committed, logged, or copied into the API
 image. Put it on the host outside the checkout and mount it with the
@@ -297,7 +304,10 @@ LENA_APPLE_PRIVATE_KEY_SOURCE=/secure/path/AuthKey_<key-id>.p8 \
 ```
 
 The overlay exposes it read-only at `/run/secrets/apple_signin_p8`; only
-that path appears in `LENA_APPLE_PRIVATE_KEY_FILE`. In production the API
+that path appears in `LENA_APPLE_PRIVATE_KEY_FILE`. Compose ignores secret
+`uid`/`gid`/`mode` outside Swarm, so ownership must be set on the host file;
+for the distroless production API user use `root:65532` with mode `0440` or a
+stricter equivalent. In production the API
 fails startup when a configured Apple key cannot be loaded, and incomplete
 Apple web configuration fails validation. The published web image is also
 fail-closed: CI refuses to publish it unless both

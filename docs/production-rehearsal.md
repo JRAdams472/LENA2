@@ -68,6 +68,14 @@ Domain: lenaskitchen.app
 Return URL: https://lenaskitchen.app/auth/apple/callback
 ```
 
+The Services ID must have Sign in with Apple enabled and be grouped to a
+primary App ID that also has the capability enabled. Authorization-stage
+`invalid_client` means Apple does not recognize that chain (or a newly saved
+configuration has not propagated); it is not a `.p8`/Team ID/Key ID failure.
+The web flow deliberately uses Apple's required `form_post` response mode
+for the requested email/name scopes; LENA's web proxy converts that form
+post back into a fragment-only browser callback.
+
 Google's authorized JavaScript origin must be exactly:
 
 ```text
@@ -159,8 +167,19 @@ configuration record and for compose validation, but editing them on the VPS
 does not rebuild or alter the already-published web bundle.
 
 Place the Apple `.p8` at the `LENA_APPLE_PRIVATE_KEY_SOURCE` path, outside
-the checkout, with restrictive permissions. The file is mounted into the
-container as a Docker secret; do not copy it into the repository.
+the checkout. The file is mounted into the container as a Docker secret; do
+not copy it into the repository. Compose ignores secret `uid`/`gid`/`mode`
+outside Swarm, so the host file itself must be readable by the production API
+user without becoming world-readable:
+
+```bash
+sudo chown root:65532 /opt/lena2/secrets/apple-signin.p8
+sudo chmod 0440 /opt/lena2/secrets/apple-signin.p8
+```
+
+Adjust the path if `LENA_APPLE_PRIVATE_KEY_SOURCE` differs. The numeric group
+matches the distroless production API user; the group does not need to exist
+as a named host group.
 
 ## 7. Prepare backup encryption
 

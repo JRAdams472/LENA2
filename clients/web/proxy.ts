@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 // 'strict-dynamic' trusts because the inserting script is nonced.
 // style-src keeps 'unsafe-inline': Emotion (MUI) injects style tags and
 // inline styles are a far weaker injection surface than script.
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
   // connect-src must allow the GraphQL/session origin — same-origin
@@ -40,6 +40,48 @@ export function proxy(request: NextRequest) {
     .replace(/\s{2,}/g, " ")
     .trim();
 
+  const withCsp = (response: NextResponse) => {
+    response.headers.set(
+      "Content-Security-Policy",
+      contentSecurityPolicyHeaderValue
+    );
+    return response;
+  };
+
+  // Apple's web authorization response is a cross-site form POST whenever
+  // name/email scope is requested. Browsers cannot read POSTed form fields
+  // from a page navigation, so convert them to a fragment-only GET callback
+  // here. Fragments are not sent back to this server, keeping the one-shot
+  // authorization code out of request URLs and access logs. Apple's `user`
+  // field is deliberately not copied: LENA reads the verified identity from
+  // the exchanged id_token, and putting personal data in a URL fragment is
+  // unnecessary.
+  if (
+    request.method === "POST" &&
+    request.nextUrl.pathname === "/auth/apple/callback"
+  ) {
+    const callback = new URL(request.url);
+    callback.search = "";
+    callback.hash = "";
+    const forwarded = new URLSearchParams();
+    try {
+      const form = await request.formData();
+      for (const key of ["code", "state", "error"] as const) {
+        const value = form.get(key);
+        if (typeof value === "string" && value !== "") {
+          forwarded.set(key, value);
+        }
+      }
+    } catch {
+      // Malformed form bodies become an invalid-response error below.
+    }
+    if (!forwarded.has("code") && !forwarded.has("error")) {
+      forwarded.set("error", "invalid_response");
+    }
+    callback.hash = forwarded.toString();
+    return withCsp(NextResponse.redirect(callback, 303));
+  }
+
   // Next parses the nonce out of the *request* CSP header to stamp it on
   // framework scripts; x-nonce exposes it to Server Components that need
   // to nonce a <Script> manually.
@@ -53,11 +95,7 @@ export function proxy(request: NextRequest) {
   const response = NextResponse.next({
     request: { headers: requestHeaders },
   });
-  response.headers.set(
-    "Content-Security-Policy",
-    contentSecurityPolicyHeaderValue
-  );
-  return response;
+  return withCsp(response);
 }
 
 export const config = {
