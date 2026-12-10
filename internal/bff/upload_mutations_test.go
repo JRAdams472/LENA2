@@ -16,6 +16,7 @@ import (
 	"github.com/JRAdams472/LENA2/internal/bff/mock"
 	"github.com/JRAdams472/LENA2/internal/inventory"
 	"github.com/JRAdams472/LENA2/internal/platform/async"
+	"github.com/JRAdams472/LENA2/internal/platform/currentuser"
 	"github.com/JRAdams472/LENA2/internal/testutil"
 )
 
@@ -102,7 +103,7 @@ func TestSubmitRecipeScan_Validation(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		imports := mock.NewMockRecipeImportService(ctrl)
 		imports.EXPECT().
-			Submit(gomock.Any(), "image/png", gomock.Not(gomock.Nil()), gomock.Not(gomock.Nil()), "admin@example.com").
+			Submit(gomock.Any(), "image/png", gomock.Not(gomock.Nil()), gomock.Not(gomock.Nil()), gomock.Nil(), "admin@example.com").
 			Return(&recipeimport.RecipeImport{ID: 42}, nil)
 
 		r := &Resolver{RecipeImportService: imports, RecipeScanImportEnabled: true}
@@ -116,7 +117,7 @@ func TestSubmitRecipeScan_Validation(t *testing.T) {
 	t.Run("per-user upload rate limit returns busy", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		imports := mock.NewMockRecipeImportService(ctrl)
-		imports.EXPECT().Submit(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		imports.EXPECT().Submit(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&recipeimport.RecipeImport{ID: 1}, nil).Times(1)
 
 		r := &Resolver{RecipeImportService: imports, RecipeScanImportEnabled: true, uploads: newUserRateLimiter(1)}
@@ -129,6 +130,77 @@ func TestSubmitRecipeScan_Validation(t *testing.T) {
 		var ce *clientError
 		require.ErrorAs(t, err, &ce)
 		assert.Equal(t, codeBusy, ce.code)
+	})
+}
+
+// Quota enforcement: active non-terminal imports occupy per-household
+// slots; terminal ones (persisted/rejected/failed) free them.
+func TestSubmitRecipeScan_HouseholdQuota(t *testing.T) {
+	png := b64PNG(t)
+	householdAdminCtx := func() context.Context {
+		return currentuser.WithUser(context.Background(), currentuser.User{
+			UserID: 1, Email: "admin@example.com", IsAdmin: true, HouseholdID: 9,
+		})
+	}
+
+	t.Run("household at capacity is rejected as busy", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		imports := mock.NewMockRecipeImportService(ctrl)
+		// Count is at the cap; no Submit call may follow.
+		imports.EXPECT().CountActiveByHousehold(gomock.Any(), int64(9)).Return(int64(5), nil)
+
+		// Zero-valued max exercises the documented fallback of 5.
+		r := &Resolver{RecipeImportService: imports, RecipeScanImportEnabled: true}
+		_, err := r.SubmitRecipeScan(householdAdminCtx(), struct{ FileBase64 string }{FileBase64: png})
+		require.Error(t, err)
+		var ce *clientError
+		require.ErrorAs(t, err, &ce)
+		assert.Equal(t, codeBusy, ce.code)
+		assert.Contains(t, ce.msg, "maximum of 5 pending recipe uploads")
+	})
+
+	t.Run("under quota submits with the household recorded", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		imports := mock.NewMockRecipeImportService(ctrl)
+		imports.EXPECT().CountActiveByHousehold(gomock.Any(), int64(9)).Return(int64(4), nil)
+		imports.EXPECT().
+			Submit(gomock.Any(), "image/png", gomock.Not(gomock.Nil()), gomock.Not(gomock.Nil()),
+				gomock.Cond(func(h *int64) bool { return h != nil && *h == 9 }), "admin@example.com").
+			Return(&recipeimport.RecipeImport{ID: 43}, nil)
+
+		r := &Resolver{RecipeImportService: imports, RecipeScanImportEnabled: true, RecipeImportHouseholdActiveMax: 5}
+		got, err := r.SubmitRecipeScan(householdAdminCtx(), struct{ FileBase64 string }{FileBase64: png})
+		require.NoError(t, err)
+		require.NotNil(t, got)
+	})
+
+	t.Run("approving one frees the slot", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		imports := mock.NewMockRecipeImportService(ctrl)
+		// Count drops below the cap — the freed-slot path is simply the
+		// count query re-evaluated, which is why approval needs no quota
+		// bookkeeping of its own.
+		imports.EXPECT().CountActiveByHousehold(gomock.Any(), int64(9)).Return(int64(4), nil)
+		imports.EXPECT().
+			Submit(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(&recipeimport.RecipeImport{ID: 44}, nil)
+
+		r := &Resolver{RecipeImportService: imports, RecipeScanImportEnabled: true}
+		_, err := r.SubmitRecipeScan(householdAdminCtx(), struct{ FileBase64 string }{FileBase64: png})
+		require.NoError(t, err)
+	})
+
+	t.Run("householdless admin skips the quota check", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		// Strict mock: any CountActiveByHousehold call fails the test.
+		imports := mock.NewMockRecipeImportService(ctrl)
+		imports.EXPECT().
+			Submit(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Nil(), gomock.Any()).
+			Return(&recipeimport.RecipeImport{ID: 45}, nil)
+
+		r := &Resolver{RecipeImportService: imports, RecipeScanImportEnabled: true}
+		_, err := r.SubmitRecipeScan(adminCtx(), struct{ FileBase64 string }{FileBase64: png})
+		require.NoError(t, err)
 	})
 }
 

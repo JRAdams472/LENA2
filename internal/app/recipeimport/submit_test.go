@@ -39,7 +39,7 @@ func TestSubmit_WritesGeneratedFileInInbox(t *testing.T) {
 	submitter := int64(7)
 
 	data := []byte("fake-png-bytes")
-	ri, err := svc.Submit(context.Background(), "image/png", data, &submitter, "test")
+	ri, err := svc.Submit(context.Background(), "image/png", data, &submitter, nil, "test")
 	require.NoError(t, err)
 	assert.Equal(t, StatusPending, ri.Status)
 	require.NotNil(t, ri.SubmittedByUserID)
@@ -61,7 +61,7 @@ func TestSubmit_DisabledWritesNoFileOrRow(t *testing.T) {
 	store := newMemoryStore()
 	svc := &Service{store: store, cfg: Config{InboxDir: inbox, Disabled: true}}
 
-	_, err := svc.Submit(context.Background(), "image/png", []byte("fake-png-bytes"), nil, "test")
+	_, err := svc.Submit(context.Background(), "image/png", []byte("fake-png-bytes"), nil, nil, "test")
 	require.ErrorIs(t, err, ErrDisabled)
 
 	entries, readErr := os.ReadDir(inbox)
@@ -74,13 +74,13 @@ func TestSubmit_DisabledWritesNoFileOrRow(t *testing.T) {
 
 func TestSubmit_RejectsUnsupportedMediaType(t *testing.T) {
 	svc := &Service{store: newMemoryStore(), cfg: Config{InboxDir: t.TempDir()}}
-	_, err := svc.Submit(context.Background(), "text/html", []byte("<html>"), nil, "test")
+	_, err := svc.Submit(context.Background(), "text/html", []byte("<html>"), nil, nil, "test")
 	assert.ErrorContains(t, err, "unsupported media type")
 }
 
 func TestSubmit_RequiresInbox(t *testing.T) {
 	svc := &Service{store: newMemoryStore()}
-	_, err := svc.Submit(context.Background(), "image/png", []byte("x"), nil, "test")
+	_, err := svc.Submit(context.Background(), "image/png", []byte("x"), nil, nil, "test")
 	assert.ErrorContains(t, err, "inbox")
 }
 
@@ -108,7 +108,7 @@ func TestSubmit_InsertFailureRemovesOrphanFile(t *testing.T) {
 		store: failCreateStore{Store: newMemoryStore(), err: errors.New("db down")},
 		cfg:   Config{InboxDir: inbox},
 	}
-	_, err := svc.Submit(context.Background(), "image/png", []byte("x"), nil, "test")
+	_, err := svc.Submit(context.Background(), "image/png", []byte("x"), nil, nil, "test")
 	assert.ErrorContains(t, err, "create recipe import")
 
 	entries, rerr := os.ReadDir(inbox)

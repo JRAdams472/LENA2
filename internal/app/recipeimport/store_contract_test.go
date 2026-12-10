@@ -15,10 +15,10 @@ import (
 	"github.com/JRAdams472/LENA2/internal/testutil"
 )
 
-// storeFixture builds a fresh Store plus FK-valid recipe and user ids — the
-// SQL store enforces those FKs on SetPersisted; the memory double ignores
-// them.
-type storeFixture func(t *testing.T) (Store, int64, int64)
+// storeFixture builds a fresh Store plus FK-valid recipe, user, and
+// household ids — the SQL store enforces those FKs; the memory double
+// ignores them.
+type storeFixture func(t *testing.T) (Store, int64, int64, int64)
 
 // runStoreContract pins the behavior every Store implementation must
 // satisfy: the transition table, single-claim semantics, terminal states,
@@ -30,13 +30,13 @@ func runStoreContract(t *testing.T, fixture storeFixture) {
 	ctx := context.Background()
 
 	t.Run("get missing is not found", func(t *testing.T) {
-		store, _, _ := fixture(t)
+		store, _, _, _ := fixture(t)
 		_, err := store.Get(ctx, 424242)
 		assert.ErrorIs(t, err, domainerr.ErrNotFound)
 	})
 
 	t.Run("claim is single-winner", func(t *testing.T) {
-		store, _, _ := fixture(t)
+		store, _, _, _ := fixture(t)
 		ri := mustCreateImport(t, ctx, store)
 		claimed, err := store.Claim(ctx, ri.ID)
 		require.NoError(t, err)
@@ -46,10 +46,47 @@ func runStoreContract(t *testing.T, fixture storeFixture) {
 	})
 
 	t.Run("claim missing is not claimable", func(t *testing.T) {
-		store, _, _ := fixture(t)
+		store, _, _, _ := fixture(t)
 		_, err := store.Claim(ctx, 424242)
 		assert.True(t, errors.Is(err, domainerr.ErrConflict) || errors.Is(err, domainerr.ErrNotFound),
 			"missing row must not be claimable, got %v", err)
+	})
+
+	t.Run("count active by household", func(t *testing.T) {
+		store, _, _, householdID := fixture(t)
+		mk := func(household *int64) *RecipeImport {
+			ri, err := store.Create(ctx, RecipeImport{
+				SourceFilename: "contract.pdf",
+				SourcePath:     "/inbox/contract.pdf",
+				HouseholdID:    household,
+				Status:         StatusPending,
+				CreatedBy:      "contract",
+				UpdatedBy:      "contract",
+			})
+			require.NoError(t, err)
+			return ri
+		}
+		hh := householdID
+		pending := mk(&hh)
+		mk(&hh) // second active row
+		mk(nil) // householdless rows never count
+
+		active, err := store.CountActiveByHousehold(ctx, householdID)
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), active)
+
+		// Terminal rows free their slots.
+		err = store.SetRejected(ctx, pending.ID)
+		require.NoError(t, err)
+		active, err = store.CountActiveByHousehold(ctx, householdID)
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), active)
+
+		// A household with no imports counts zero — rows are scoped to
+		// their own household and never leak into another's count.
+		active, err = store.CountActiveByHousehold(ctx, householdID+100000)
+		require.NoError(t, err)
+		assert.Equal(t, int64(0), active)
 	})
 
 	// Full transition matrix: for every source status, every mutator must
@@ -104,7 +141,7 @@ func runStoreContract(t *testing.T, fixture storeFixture) {
 		for _, m := range mutators {
 			from, m := from, m
 			t.Run(fmt.Sprintf("transition %s via %s", from, m.name), func(t *testing.T) {
-				store, recipeID, userID := fixture(t)
+				store, recipeID, userID, _ := fixture(t)
 				ri := mustCreateImport(t, ctx, store)
 				walkImportTo(t, ctx, store, ri.ID, from, recipeID, userID)
 
@@ -134,7 +171,7 @@ func runStoreContract(t *testing.T, fixture storeFixture) {
 	}
 
 	t.Run("claimable ids exclude terminal and in-flight", func(t *testing.T) {
-		store, recipeID, userID := fixture(t)
+		store, recipeID, userID, _ := fixture(t)
 		pending := mustCreateImport(t, ctx, store)
 		ocred := mustCreateImport(t, ctx, store)
 		walkImportTo(t, ctx, store, ocred.ID, StatusOCRED, recipeID, userID)
@@ -158,7 +195,7 @@ func runStoreContract(t *testing.T, fixture storeFixture) {
 	})
 
 	t.Run("reset processing returns stale rows to pending", func(t *testing.T) {
-		store, recipeID, userID := fixture(t)
+		store, recipeID, userID, _ := fixture(t)
 		processing := mustCreateImport(t, ctx, store)
 		walkImportTo(t, ctx, store, processing.ID, StatusProcessing, recipeID, userID)
 		ready := mustCreateImport(t, ctx, store)
@@ -177,7 +214,7 @@ func runStoreContract(t *testing.T, fixture storeFixture) {
 	})
 
 	t.Run("reset processing leaves fresh claims alone", func(t *testing.T) {
-		store, recipeID, userID := fixture(t)
+		store, recipeID, userID, _ := fixture(t)
 		processing := mustCreateImport(t, ctx, store)
 		walkImportTo(t, ctx, store, processing.ID, StatusProcessing, recipeID, userID)
 
@@ -191,7 +228,7 @@ func runStoreContract(t *testing.T, fixture storeFixture) {
 	})
 
 	t.Run("list by statuses filters and paginates", func(t *testing.T) {
-		store, recipeID, userID := fixture(t)
+		store, recipeID, userID, _ := fixture(t)
 		a := mustCreateImport(t, ctx, store)
 		b := mustCreateImport(t, ctx, store)
 		walkImportTo(t, ctx, store, b.ID, StatusProcessing, recipeID, userID)
@@ -274,8 +311,8 @@ func walkImportTo(t *testing.T, ctx context.Context, store Store, id int64, to S
 }
 
 func TestStoreContract_Memory(t *testing.T) {
-	runStoreContract(t, func(*testing.T) (Store, int64, int64) {
-		return newMemoryStore(), 1, 1
+	runStoreContract(t, func(*testing.T) (Store, int64, int64, int64) {
+		return newMemoryStore(), 1, 1, 1
 	})
 }
 
@@ -293,7 +330,9 @@ func TestIntegrationStoreContract_SQL(t *testing.T) {
 	require.NoError(t, err)
 	userID := testutil.MustUser(ctx, t, pool, "store-contract@example.com")
 
-	runStoreContract(t, func(*testing.T) (Store, int64, int64) {
-		return NewStore(pool), rcp.RecipeID, userID
+	householdID := testutil.MustHousehold(ctx, t, pool)
+
+	runStoreContract(t, func(*testing.T) (Store, int64, int64, int64) {
+		return NewStore(pool), rcp.RecipeID, userID, householdID
 	})
 }

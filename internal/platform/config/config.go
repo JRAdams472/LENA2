@@ -136,6 +136,10 @@ type Config struct {
 	// RecipeScanMaxBytes is the maximum decoded recipe scan (image or PDF)
 	// accepted by submitRecipeScan.
 	RecipeScanMaxBytes int `envconfig:"RECIPE_SCAN_MAX_BYTES" default:"20971520"`
+	// RecipeImportHouseholdActiveMax caps how many non-terminal recipe-scan
+	// imports one household can hold at once; approving or rejecting an
+	// import frees a slot.
+	RecipeImportHouseholdActiveMax int `envconfig:"RECIPE_IMPORT_HOUSEHOLD_ACTIVE_MAX" default:"5"`
 	// OllamaURL is the base URL of the local Ollama API. Empty disables the
 	// recipe OCR import feature entirely.
 	OllamaURL string `envconfig:"OLLAMA_URL" default:""`

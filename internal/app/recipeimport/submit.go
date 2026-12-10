@@ -18,7 +18,7 @@ import (
 // the pending import row, so the file write and its cleanup live with the
 // same component that owns the job record. A failed insert removes the
 // orphaned inbox file.
-func (s *Service) Submit(ctx context.Context, mediaType string, data []byte, submittedByUserID *int64, by string) (*RecipeImport, error) {
+func (s *Service) Submit(ctx context.Context, mediaType string, data []byte, submittedByUserID, householdID *int64, by string) (*RecipeImport, error) {
 	if s.cfg.Disabled {
 		return nil, ErrDisabled
 	}
@@ -47,7 +47,7 @@ func (s *Service) Submit(ctx context.Context, mediaType string, data []byte, sub
 		return nil, fmt.Errorf("write recipe scan: %w", err)
 	}
 
-	ri, err := s.Create(ctx, filename, path, hashBytes(data), submittedByUserID, by)
+	ri, err := s.Create(ctx, filename, path, hashBytes(data), submittedByUserID, householdID, by)
 	if err != nil {
 		if rmErr := os.Remove(path); rmErr != nil {
 			slog.Default().Warn("remove orphaned recipe scan failed", "path", path, "error", rmErr)

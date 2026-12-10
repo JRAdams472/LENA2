@@ -235,12 +235,13 @@ func (s *Service) unitOfWork() dbtx.UnitOfWork {
 }
 
 // Create inserts a pending import job and enqueues it for processing.
-func (s *Service) Create(ctx context.Context, sourceFilename, sourcePath, sourceHash string, submittedByUserID *int64, createdBy string) (*RecipeImport, error) {
+func (s *Service) Create(ctx context.Context, sourceFilename, sourcePath, sourceHash string, submittedByUserID, householdID *int64, createdBy string) (*RecipeImport, error) {
 	if s.cfg.Disabled {
 		return nil, ErrDisabled
 	}
 	ri := RecipeImport{
 		SubmittedByUserID: submittedByUserID,
+		HouseholdID:       householdID,
 		SourceFilename:    sourceFilename,
 		SourcePath:        sourcePath,
 		SourceHash:        sourceHash,
@@ -254,6 +255,13 @@ func (s *Service) Create(ctx context.Context, sourceFilename, sourcePath, source
 	}
 	s.EnqueueProcess(created.ID)
 	return created, nil
+}
+
+// CountActiveByHousehold reports how many of a household's imports are
+// still in a non-terminal status — the rows counting against the
+// per-household active-upload quota.
+func (s *Service) CountActiveByHousehold(ctx context.Context, householdID int64) (int64, error) {
+	return s.store.CountActiveByHousehold(ctx, householdID)
 }
 
 // Get returns a recipe import by id.

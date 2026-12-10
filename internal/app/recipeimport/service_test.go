@@ -49,6 +49,25 @@ func (m *memoryStore) transition(id int64, to Status) (*RecipeImport, error) {
 	return r, nil
 }
 
+// countActiveByHousehold mirrors CountActiveRecipeImportsByHousehold:
+// non-terminal means not persisted, rejected, or failed.
+func (m *memoryStore) CountActiveByHousehold(_ context.Context, householdID int64) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var n int64
+	for _, r := range m.rows {
+		if r.HouseholdID == nil || *r.HouseholdID != householdID {
+			continue
+		}
+		switch r.Status {
+		case StatusPersisted, StatusRejected, StatusFailed:
+		default:
+			n++
+		}
+	}
+	return n, nil
+}
+
 func (m *memoryStore) Create(_ context.Context, ri RecipeImport) (*RecipeImport, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -752,7 +771,7 @@ func TestServiceDisabledDoesNotCreateRetryOrRecoverWork(t *testing.T) {
 	store := newMemoryStore()
 	svc := &Service{store: store, cfg: Config{Disabled: true}}
 
-	_, err := svc.Create(context.Background(), "scan.png", "/inbox/scan.png", "hash", nil, "test")
+	_, err := svc.Create(context.Background(), "scan.png", "/inbox/scan.png", "hash", nil, nil, "test")
 	require.ErrorIs(t, err, ErrDisabled)
 	require.ErrorIs(t, svc.Retry(context.Background(), 1), ErrDisabled)
 	require.NoError(t, svc.Start(context.Background()))
