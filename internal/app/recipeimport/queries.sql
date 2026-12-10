@@ -1,6 +1,7 @@
 -- name: CreateRecipeImport :one
 INSERT INTO recipe.recipe_import (
     submitted_by_user_id,
+    household_id,
     source_filename,
     source_path,
     source_hash,
@@ -8,7 +9,7 @@ INSERT INTO recipe.recipe_import (
     created_by,
     updated_by,
     created_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
 RETURNING *;
 
 -- name: GetRecipeImport :one
@@ -132,3 +133,11 @@ SET status         = 'pending',
     updated_at     = now()
 WHERE recipe_import_id = $1
   AND status = ANY($2::varchar[]);
+
+-- name: CountActiveRecipeImportsByHousehold :one
+-- Active means non-terminal: the row frees its quota slot when it reaches
+-- persisted, rejected, or failed.
+SELECT COUNT(*)
+FROM recipe.recipe_import
+WHERE household_id = $1
+  AND status NOT IN ('persisted', 'rejected', 'failed');

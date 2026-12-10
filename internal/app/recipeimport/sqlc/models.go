@@ -673,6 +673,7 @@ type RecipeRecipeImport struct {
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 	ApprovedByUserID  pgtype.Int8        `json:"approved_by_user_id"`
 	ApprovedAt        pgtype.Timestamptz `json:"approved_at"`
+	HouseholdID       pgtype.Int8        `json:"household_id"`
 }
 
 type RecipeRecipeItem struct {

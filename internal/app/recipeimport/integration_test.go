@@ -261,7 +261,7 @@ func TestIntegrationPipelineEndToEnd(t *testing.T) {
 		},
 	}
 
-	ri, err := svc.Create(ctx, "scan.png", path, "hash", nil, itBy)
+	ri, err := svc.Create(ctx, "scan.png", path, "hash", nil, nil, itBy)
 	require.NoError(t, err)
 	// Create enqueues via the nil jobs channel (no workers in this literal);
 	// drive the pipeline synchronously instead.

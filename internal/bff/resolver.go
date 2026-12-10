@@ -66,7 +66,10 @@ type Resolver struct {
 	NutritionPhotoMaxBytes  int
 	RecipeScanMaxBytes      int
 	RecipeScanImportEnabled bool
-	NutritionOCREnabled     bool
+	// RecipeImportHouseholdActiveMax caps non-terminal imports per
+	// household; zero falls back to the default of 5.
+	RecipeImportHouseholdActiveMax int
+	NutritionOCREnabled            bool
 
 	// bg carries detached analytics/recommendation work on a bounded
 	// runner that Shutdown drains. Lazily initialized so tests can keep
@@ -121,7 +124,10 @@ type Options struct {
 	NutritionPhotoMaxBytes  int
 	RecipeScanMaxBytes      int
 	RecipeScanImportEnabled bool
-	NutritionOCREnabled     bool
+	// RecipeImportHouseholdActiveMax caps non-terminal imports per
+	// household; zero falls back to the default of 5.
+	RecipeImportHouseholdActiveMax int
+	NutritionOCREnabled            bool
 	// UploadRatePerMinute bounds upload mutations per user; <=0 uses the
 	// built-in default.
 	UploadRatePerMinute int
@@ -136,32 +142,33 @@ func NewResolver(pool dbtx.Pool, svc Services, opts Options) *Resolver {
 		uploadRate = 12
 	}
 	return &Resolver{
-		UOW:                     dbtx.NewUnitOfWork(pool),
-		AnalyticsService:        svc.Analytics,
-		GroceryService:          svc.Grocery,
-		InventoryService:        svc.Inventory,
-		MealPlanService:         svc.MealPlan,
-		EventService:            svc.Event,
-		RecipeService:           svc.Recipe,
-		UserPrefsService:        svc.UserPrefs,
-		WineService:             svc.Wine,
-		IdentityService:         svc.Identity,
-		RecipeImportService:     svc.RecipeImport,
-		HouseholdService:        svc.Household,
-		NotifierService:         svc.Notifier,
-		AuthInvalidator:         svc.Auth,
-		AIService:               svc.AI,
-		OCRClient:               svc.OCR,
-		ShoppingClient:          svc.Shopping,
-		RecipeEmbedder:          svc.RecipeEmbedder,
-		NutritionPhotoMaxBytes:  opts.NutritionPhotoMaxBytes,
-		RecipeScanMaxBytes:      opts.RecipeScanMaxBytes,
-		RecipeScanImportEnabled: opts.RecipeScanImportEnabled,
-		NutritionOCREnabled:     opts.NutritionOCREnabled,
-		IdemStore:               opts.Idempotency,
-		uploads:                 newUserRateLimiter(uploadRate),
-		invites:                 newUserRateLimiter(10),
-		shoppingLinks:           newUserRateLimiter(10),
+		UOW:                            dbtx.NewUnitOfWork(pool),
+		AnalyticsService:               svc.Analytics,
+		GroceryService:                 svc.Grocery,
+		InventoryService:               svc.Inventory,
+		MealPlanService:                svc.MealPlan,
+		EventService:                   svc.Event,
+		RecipeService:                  svc.Recipe,
+		UserPrefsService:               svc.UserPrefs,
+		WineService:                    svc.Wine,
+		IdentityService:                svc.Identity,
+		RecipeImportService:            svc.RecipeImport,
+		HouseholdService:               svc.Household,
+		NotifierService:                svc.Notifier,
+		AuthInvalidator:                svc.Auth,
+		AIService:                      svc.AI,
+		OCRClient:                      svc.OCR,
+		ShoppingClient:                 svc.Shopping,
+		RecipeEmbedder:                 svc.RecipeEmbedder,
+		NutritionPhotoMaxBytes:         opts.NutritionPhotoMaxBytes,
+		RecipeScanMaxBytes:             opts.RecipeScanMaxBytes,
+		RecipeScanImportEnabled:        opts.RecipeScanImportEnabled,
+		RecipeImportHouseholdActiveMax: opts.RecipeImportHouseholdActiveMax,
+		NutritionOCREnabled:            opts.NutritionOCREnabled,
+		IdemStore:                      opts.Idempotency,
+		uploads:                        newUserRateLimiter(uploadRate),
+		invites:                        newUserRateLimiter(10),
+		shoppingLinks:                  newUserRateLimiter(10),
 	}
 }
 

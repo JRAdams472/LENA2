@@ -17,6 +17,9 @@ import (
 // Store is the persistence interface for recipe import jobs.
 type Store interface {
 	Create(ctx context.Context, ri RecipeImport) (*RecipeImport, error)
+	// CountActiveByHousehold counts a household's non-terminal imports —
+	// the rows still occupying per-household quota slots.
+	CountActiveByHousehold(ctx context.Context, householdID int64) (int64, error)
 	Get(ctx context.Context, id int64) (*RecipeImport, error)
 	List(ctx context.Context, status string, limit, offset int32) ([]RecipeImport, error)
 	Count(ctx context.Context, status string) (int64, error)
@@ -91,6 +94,10 @@ func toRecipeImport(row sqlc.RecipeRecipeImport) *RecipeImport {
 		v := row.SubmittedByUserID.Int64
 		ri.SubmittedByUserID = &v
 	}
+	if row.HouseholdID.Valid {
+		v := row.HouseholdID.Int64
+		ri.HouseholdID = &v
+	}
 	if row.RecipeID.Valid {
 		v := row.RecipeID.Int64
 		ri.RecipeID = &v
@@ -118,8 +125,13 @@ func (s *SQLStore) Create(ctx context.Context, ri RecipeImport) (*RecipeImport, 
 	if ri.UpdatedBy != "" {
 		updatedBy = pgtype.Text{String: ri.UpdatedBy, Valid: true}
 	}
+	household := pgtype.Int8{Valid: false}
+	if ri.HouseholdID != nil {
+		household = pgtype.Int8{Int64: *ri.HouseholdID, Valid: true}
+	}
 	row, err := s.q.CreateRecipeImport(ctx, sqlc.CreateRecipeImportParams{
 		SubmittedByUserID: submitted,
+		HouseholdID:       household,
 		SourceFilename:    ri.SourceFilename,
 		SourcePath:        ri.SourcePath,
 		SourceHash:        pgtype.Text{String: ri.SourceHash, Valid: ri.SourceHash != ""},
@@ -131,6 +143,11 @@ func (s *SQLStore) Create(ctx context.Context, ri RecipeImport) (*RecipeImport, 
 		return nil, fmt.Errorf("create recipe import: %w", err)
 	}
 	return toRecipeImport(row), nil
+}
+
+// CountActiveByHousehold counts non-terminal imports for one household.
+func (s *SQLStore) CountActiveByHousehold(ctx context.Context, householdID int64) (int64, error) {
+	return s.q.CountActiveRecipeImportsByHousehold(ctx, pgtype.Int8{Int64: householdID, Valid: true})
 }
 
 // Get returns a recipe import by id.

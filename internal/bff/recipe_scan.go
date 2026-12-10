@@ -65,7 +65,29 @@ func (r *Resolver) SubmitRecipeScan(ctx context.Context, args struct {
 	if r.RecipeImportService == nil {
 		return nil, errUnavailablef("recipe scan import is not configured on this deployment")
 	}
-	ri, err := r.RecipeImportService.Submit(ctx, sniffed, decoded, &u.UserID, u.Email)
+	// Per-household quota: non-terminal imports occupy slots until they are
+	// approved, rejected, or failed. Householdless admins skip the check —
+	// their rows record no household and can never fill one.
+	var householdID *int64
+	if u.HouseholdID != 0 {
+		maxActive := r.RecipeImportHouseholdActiveMax
+		if maxActive <= 0 {
+			maxActive = 5
+		}
+		active, err := r.RecipeImportService.CountActiveByHousehold(ctx, u.HouseholdID)
+		if err != nil {
+			return nil, err
+		}
+		if active >= int64(maxActive) {
+			return nil, &clientError{
+				msg:  fmt.Sprintf("household has reached the maximum of %d pending recipe uploads; approve or reject existing ones first", maxActive),
+				code: codeBusy,
+			}
+		}
+		hh := u.HouseholdID
+		householdID = &hh
+	}
+	ri, err := r.RecipeImportService.Submit(ctx, sniffed, decoded, &u.UserID, householdID, u.Email)
 	if err != nil {
 		return nil, err
 	}

@@ -13,6 +13,7 @@ import (
 type RecipeImport struct {
 	ID                int64
 	SubmittedByUserID *int64
+	HouseholdID       *int64
 	SourceFilename    string
 	SourcePath        string
 	SourceHash        string

@@ -75,7 +75,7 @@ func TestIntegrationService_CreateGetRejectRetry(t *testing.T) {
 	ctx := context.Background()
 	svc, _ := newIntegrationService(t, ctx)
 
-	created, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, itBy)
+	created, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, nil, itBy)
 	require.NoError(t, err)
 	assert.Equal(t, StatusPending, created.Status)
 
@@ -114,7 +114,7 @@ func TestIntegrationService_UpdateReview(t *testing.T) {
 	invSvc := svc.inv.(*inventory.Service)
 	itemID, unitID := mustImportItem(t, ctx, invSvc, "IT Review Item")
 
-	ri, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, itBy)
+	ri, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, nil, itBy)
 	require.NoError(t, err)
 	_, err = svc.store.Claim(ctx, ri.ID)
 	require.NoError(t, err)
@@ -150,7 +150,7 @@ func TestIntegrationService_UpdateReview_SuggestedIsNotReady(t *testing.T) {
 	invSvc := svc.inv.(*inventory.Service)
 	itemID, unitID := mustImportItem(t, ctx, invSvc, "IT Suggested Item")
 
-	ri, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, itBy)
+	ri, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, nil, itBy)
 	require.NoError(t, err)
 	_, err = svc.store.Claim(ctx, ri.ID)
 	require.NoError(t, err)
@@ -187,7 +187,7 @@ func TestIntegrationService_Approve(t *testing.T) {
 	adminID := testutil.MustUser(ctx, t, pool, "approve-admin@example.com")
 	admin := currentuser.User{UserID: adminID, Email: "approve-admin@example.com", IsAdmin: true}
 
-	ri, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, itBy)
+	ri, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, nil, itBy)
 	require.NoError(t, err)
 	walkToReady(t, ctx, svc, ri.ID, itemID, unitID, "IT Recipe")
 
@@ -215,7 +215,7 @@ func TestIntegrationService_Approve_NegativeStates(t *testing.T) {
 	admin := currentuser.User{UserID: adminID, Email: "neg-admin@example.com", IsAdmin: true}
 
 	newImport := func() *RecipeImport {
-		ri, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, itBy)
+		ri, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, nil, itBy)
 		require.NoError(t, err)
 		return ri
 	}
@@ -292,7 +292,7 @@ func TestIntegrationService_Approve_RollbackOnPersistFailure(t *testing.T) {
 	adminID := testutil.MustUser(ctx, t, pool, "rollback-admin@example.com")
 	admin := currentuser.User{UserID: adminID, Email: "rollback-admin@example.com", IsAdmin: true}
 
-	ri, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, itBy)
+	ri, err := svc.Create(ctx, "scan.pdf", "/inbox/scan.pdf", "abc", nil, nil, itBy)
 	require.NoError(t, err)
 	walkToReady(t, ctx, svc, ri.ID, itemID, unitID, "IT Rollback Recipe")
 

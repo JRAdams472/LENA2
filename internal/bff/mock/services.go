@@ -6709,6 +6709,21 @@ func (m *MockImportSubmitter) EXPECT() *MockImportSubmitterMockRecorder {
 	return m.recorder
 }
 
+// CountActiveByHousehold mocks base method.
+func (m *MockImportSubmitter) CountActiveByHousehold(ctx context.Context, householdID int64) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountActiveByHousehold", ctx, householdID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountActiveByHousehold indicates an expected call of CountActiveByHousehold.
+func (mr *MockImportSubmitterMockRecorder) CountActiveByHousehold(ctx, householdID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountActiveByHousehold", reflect.TypeOf((*MockImportSubmitter)(nil).CountActiveByHousehold), ctx, householdID)
+}
+
 // Get mocks base method.
 func (m *MockImportSubmitter) Get(ctx context.Context, id int64) (*recipeimport.RecipeImport, error) {
 	m.ctrl.T.Helper()
@@ -6725,18 +6740,18 @@ func (mr *MockImportSubmitterMockRecorder) Get(ctx, id any) *gomock.Call {
 }
 
 // Submit mocks base method.
-func (m *MockImportSubmitter) Submit(ctx context.Context, mediaType string, data []byte, submittedByUserID *int64, by string) (*recipeimport.RecipeImport, error) {
+func (m *MockImportSubmitter) Submit(ctx context.Context, mediaType string, data []byte, submittedByUserID, householdID *int64, by string) (*recipeimport.RecipeImport, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Submit", ctx, mediaType, data, submittedByUserID, by)
+	ret := m.ctrl.Call(m, "Submit", ctx, mediaType, data, submittedByUserID, householdID, by)
 	ret0, _ := ret[0].(*recipeimport.RecipeImport)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Submit indicates an expected call of Submit.
-func (mr *MockImportSubmitterMockRecorder) Submit(ctx, mediaType, data, submittedByUserID, by any) *gomock.Call {
+func (mr *MockImportSubmitterMockRecorder) Submit(ctx, mediaType, data, submittedByUserID, householdID, by any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Submit", reflect.TypeOf((*MockImportSubmitter)(nil).Submit), ctx, mediaType, data, submittedByUserID, by)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Submit", reflect.TypeOf((*MockImportSubmitter)(nil).Submit), ctx, mediaType, data, submittedByUserID, householdID, by)
 }
 
 // MockImportReviewer is a mock of ImportReviewer interface.
@@ -6937,6 +6952,21 @@ func (mr *MockRecipeImportServiceMockRecorder) Count(ctx, status any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Count", reflect.TypeOf((*MockRecipeImportService)(nil).Count), ctx, status)
 }
 
+// CountActiveByHousehold mocks base method.
+func (m *MockRecipeImportService) CountActiveByHousehold(ctx context.Context, householdID int64) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountActiveByHousehold", ctx, householdID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountActiveByHousehold indicates an expected call of CountActiveByHousehold.
+func (mr *MockRecipeImportServiceMockRecorder) CountActiveByHousehold(ctx, householdID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountActiveByHousehold", reflect.TypeOf((*MockRecipeImportService)(nil).CountActiveByHousehold), ctx, householdID)
+}
+
 // CountPending mocks base method.
 func (m *MockRecipeImportService) CountPending(ctx context.Context) (int64, error) {
 	m.ctrl.T.Helper()
@@ -7040,18 +7070,18 @@ func (mr *MockRecipeImportServiceMockRecorder) Shutdown(ctx any) *gomock.Call {
 }
 
 // Submit mocks base method.
-func (m *MockRecipeImportService) Submit(ctx context.Context, mediaType string, data []byte, submittedByUserID *int64, by string) (*recipeimport.RecipeImport, error) {
+func (m *MockRecipeImportService) Submit(ctx context.Context, mediaType string, data []byte, submittedByUserID, householdID *int64, by string) (*recipeimport.RecipeImport, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Submit", ctx, mediaType, data, submittedByUserID, by)
+	ret := m.ctrl.Call(m, "Submit", ctx, mediaType, data, submittedByUserID, householdID, by)
 	ret0, _ := ret[0].(*recipeimport.RecipeImport)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Submit indicates an expected call of Submit.
-func (mr *MockRecipeImportServiceMockRecorder) Submit(ctx, mediaType, data, submittedByUserID, by any) *gomock.Call {
+func (mr *MockRecipeImportServiceMockRecorder) Submit(ctx, mediaType, data, submittedByUserID, householdID, by any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Submit", reflect.TypeOf((*MockRecipeImportService)(nil).Submit), ctx, mediaType, data, submittedByUserID, by)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Submit", reflect.TypeOf((*MockRecipeImportService)(nil).Submit), ctx, mediaType, data, submittedByUserID, householdID, by)
 }
 
 // UpdateReview mocks base method.

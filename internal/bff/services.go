@@ -387,8 +387,11 @@ var _ RecipeService = (*recipe.Service)(nil)
 
 // ImportSubmitter is the member-facing recipe import surface.
 type ImportSubmitter interface {
-	Submit(ctx context.Context, mediaType string, data []byte, submittedByUserID *int64, by string) (*recipeimport.RecipeImport, error)
+	Submit(ctx context.Context, mediaType string, data []byte, submittedByUserID, householdID *int64, by string) (*recipeimport.RecipeImport, error)
 	Get(ctx context.Context, id int64) (*recipeimport.RecipeImport, error)
+	// CountActiveByHousehold counts non-terminal imports — the rows still
+	// occupying the household's active-upload quota slots.
+	CountActiveByHousehold(ctx context.Context, householdID int64) (int64, error)
 }
 
 // ImportReviewer is the admin review surface of recipe imports.

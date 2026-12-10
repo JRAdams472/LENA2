@@ -6,10 +6,15 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
 	ClaimRecipeImport(ctx context.Context, arg ClaimRecipeImportParams) (RecipeRecipeImport, error)
+	// Active means non-terminal: the row frees its quota slot when it reaches
+	// persisted, rejected, or failed.
+	CountActiveRecipeImportsByHousehold(ctx context.Context, householdID pgtype.Int8) (int64, error)
 	CountRecipeImports(ctx context.Context, dollar_1 string) (int64, error)
 	CountRecipeImportsByStatuses(ctx context.Context, dollar_1 []string) (int64, error)
 	CreateRecipeImport(ctx context.Context, arg CreateRecipeImportParams) (RecipeRecipeImport, error)

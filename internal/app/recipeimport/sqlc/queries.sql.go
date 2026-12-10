@@ -17,7 +17,7 @@ SET status     = 'processing',
     updated_at = now()
 WHERE recipe_import_id = $1
   AND status = ANY($2::varchar[])
-RETURNING recipe_import_id, submitted_by_user_id, source_filename, source_path, source_hash, ocr_text, ocr_json, draft_json, review_json, profanity_flag, profanity_reason, status, recipe_id, error_message, created_by, updated_by, created_at, updated_at, approved_by_user_id, approved_at
+RETURNING recipe_import_id, submitted_by_user_id, source_filename, source_path, source_hash, ocr_text, ocr_json, draft_json, review_json, profanity_flag, profanity_reason, status, recipe_id, error_message, created_by, updated_by, created_at, updated_at, approved_by_user_id, approved_at, household_id
 `
 
 type ClaimRecipeImportParams struct {
@@ -49,8 +49,25 @@ func (q *Queries) ClaimRecipeImport(ctx context.Context, arg ClaimRecipeImportPa
 		&i.UpdatedAt,
 		&i.ApprovedByUserID,
 		&i.ApprovedAt,
+		&i.HouseholdID,
 	)
 	return i, err
+}
+
+const countActiveRecipeImportsByHousehold = `-- name: CountActiveRecipeImportsByHousehold :one
+SELECT COUNT(*)
+FROM recipe.recipe_import
+WHERE household_id = $1
+  AND status NOT IN ('persisted', 'rejected', 'failed')
+`
+
+// Active means non-terminal: the row frees its quota slot when it reaches
+// persisted, rejected, or failed.
+func (q *Queries) CountActiveRecipeImportsByHousehold(ctx context.Context, householdID pgtype.Int8) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveRecipeImportsByHousehold, householdID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const countRecipeImports = `-- name: CountRecipeImports :one
@@ -82,6 +99,7 @@ func (q *Queries) CountRecipeImportsByStatuses(ctx context.Context, dollar_1 []s
 const createRecipeImport = `-- name: CreateRecipeImport :one
 INSERT INTO recipe.recipe_import (
     submitted_by_user_id,
+    household_id,
     source_filename,
     source_path,
     source_hash,
@@ -89,12 +107,13 @@ INSERT INTO recipe.recipe_import (
     created_by,
     updated_by,
     created_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, now())
-RETURNING recipe_import_id, submitted_by_user_id, source_filename, source_path, source_hash, ocr_text, ocr_json, draft_json, review_json, profanity_flag, profanity_reason, status, recipe_id, error_message, created_by, updated_by, created_at, updated_at, approved_by_user_id, approved_at
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+RETURNING recipe_import_id, submitted_by_user_id, source_filename, source_path, source_hash, ocr_text, ocr_json, draft_json, review_json, profanity_flag, profanity_reason, status, recipe_id, error_message, created_by, updated_by, created_at, updated_at, approved_by_user_id, approved_at, household_id
 `
 
 type CreateRecipeImportParams struct {
 	SubmittedByUserID pgtype.Int8 `json:"submitted_by_user_id"`
+	HouseholdID       pgtype.Int8 `json:"household_id"`
 	SourceFilename    string      `json:"source_filename"`
 	SourcePath        string      `json:"source_path"`
 	SourceHash        pgtype.Text `json:"source_hash"`
@@ -106,6 +125,7 @@ type CreateRecipeImportParams struct {
 func (q *Queries) CreateRecipeImport(ctx context.Context, arg CreateRecipeImportParams) (RecipeRecipeImport, error) {
 	row := q.db.QueryRow(ctx, createRecipeImport,
 		arg.SubmittedByUserID,
+		arg.HouseholdID,
 		arg.SourceFilename,
 		arg.SourcePath,
 		arg.SourceHash,
@@ -135,12 +155,13 @@ func (q *Queries) CreateRecipeImport(ctx context.Context, arg CreateRecipeImport
 		&i.UpdatedAt,
 		&i.ApprovedByUserID,
 		&i.ApprovedAt,
+		&i.HouseholdID,
 	)
 	return i, err
 }
 
 const getRecipeImport = `-- name: GetRecipeImport :one
-SELECT recipe_import_id, submitted_by_user_id, source_filename, source_path, source_hash, ocr_text, ocr_json, draft_json, review_json, profanity_flag, profanity_reason, status, recipe_id, error_message, created_by, updated_by, created_at, updated_at, approved_by_user_id, approved_at
+SELECT recipe_import_id, submitted_by_user_id, source_filename, source_path, source_hash, ocr_text, ocr_json, draft_json, review_json, profanity_flag, profanity_reason, status, recipe_id, error_message, created_by, updated_by, created_at, updated_at, approved_by_user_id, approved_at, household_id
 FROM recipe.recipe_import
 WHERE recipe_import_id = $1
 `
@@ -169,6 +190,7 @@ func (q *Queries) GetRecipeImport(ctx context.Context, recipeImportID int64) (Re
 		&i.UpdatedAt,
 		&i.ApprovedByUserID,
 		&i.ApprovedAt,
+		&i.HouseholdID,
 	)
 	return i, err
 }
@@ -201,7 +223,7 @@ func (q *Queries) ListClaimableRecipeImportIDs(ctx context.Context, dollar_1 []s
 }
 
 const listRecipeImports = `-- name: ListRecipeImports :many
-SELECT recipe_import_id, submitted_by_user_id, source_filename, source_path, source_hash, ocr_text, ocr_json, draft_json, review_json, profanity_flag, profanity_reason, status, recipe_id, error_message, created_by, updated_by, created_at, updated_at, approved_by_user_id, approved_at
+SELECT recipe_import_id, submitted_by_user_id, source_filename, source_path, source_hash, ocr_text, ocr_json, draft_json, review_json, profanity_flag, profanity_reason, status, recipe_id, error_message, created_by, updated_by, created_at, updated_at, approved_by_user_id, approved_at, household_id
 FROM recipe.recipe_import
 WHERE ($1::varchar = '' OR status = $1)
 ORDER BY created_at DESC
@@ -244,6 +266,7 @@ func (q *Queries) ListRecipeImports(ctx context.Context, arg ListRecipeImportsPa
 			&i.UpdatedAt,
 			&i.ApprovedByUserID,
 			&i.ApprovedAt,
+			&i.HouseholdID,
 		); err != nil {
 			return nil, err
 		}
@@ -256,7 +279,7 @@ func (q *Queries) ListRecipeImports(ctx context.Context, arg ListRecipeImportsPa
 }
 
 const listRecipeImportsByStatuses = `-- name: ListRecipeImportsByStatuses :many
-SELECT recipe_import_id, submitted_by_user_id, source_filename, source_path, source_hash, ocr_text, ocr_json, draft_json, review_json, profanity_flag, profanity_reason, status, recipe_id, error_message, created_by, updated_by, created_at, updated_at, approved_by_user_id, approved_at
+SELECT recipe_import_id, submitted_by_user_id, source_filename, source_path, source_hash, ocr_text, ocr_json, draft_json, review_json, profanity_flag, profanity_reason, status, recipe_id, error_message, created_by, updated_by, created_at, updated_at, approved_by_user_id, approved_at, household_id
 FROM recipe.recipe_import
 WHERE status = ANY($1::varchar[])
 ORDER BY created_at DESC
@@ -299,6 +322,7 @@ func (q *Queries) ListRecipeImportsByStatuses(ctx context.Context, arg ListRecip
 			&i.UpdatedAt,
 			&i.ApprovedByUserID,
 			&i.ApprovedAt,
+			&i.HouseholdID,
 		); err != nil {
 			return nil, err
 		}
