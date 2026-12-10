@@ -37,6 +37,9 @@ type Service struct {
 	// built as literals in tests lazily allocate on first use — those are
 	// never shared across goroutines before wiring.
 	hook *catalogHookState
+	// allergenCache is a pointer for the same reason as hook: the WithTx
+	// copy must share the cached registry with the parent service.
+	allergenCache *allergenCacheState
 }
 
 // catalogHookState holds the catalog-change hook behind a lock. fn is
@@ -53,6 +56,57 @@ func (s *Service) hookState() *catalogHookState {
 		s.hook = &catalogHookState{}
 	}
 	return s.hook
+}
+
+// allergenCacheTTL bounds registry staleness for readers. The registry is
+// admin-curated and changes rarely; admin writes invalidate explicitly, so
+// the TTL is only a backstop. A var so tests can shrink it.
+var allergenCacheTTL = time.Minute
+
+// allergenCacheState memoizes the allergen registry behind a lock. The
+// cached slice is never mutated in place — readers receive copies — so a
+// caller cannot corrupt the shared entry.
+type allergenCacheState struct {
+	mu      sync.RWMutex
+	entries []Allergen
+	expiry  time.Time
+}
+
+func (s *Service) allergenCacheState() *allergenCacheState {
+	if s.allergenCache == nil {
+		s.allergenCache = &allergenCacheState{}
+	}
+	return s.allergenCache
+}
+
+func (c *allergenCacheState) fresh() ([]Allergen, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	// Expire at the boundary, not just past it: on coarse-grained clocks
+	// consecutive reads can share one instant, so After() alone would keep
+	// a zero-length TTL valid.
+	if c.entries == nil || !time.Now().Before(c.expiry) {
+		return nil, false
+	}
+	out := make([]Allergen, len(c.entries))
+	copy(out, c.entries)
+	return out, true
+}
+
+func (c *allergenCacheState) store(entries []Allergen) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	cp := make([]Allergen, len(entries))
+	copy(cp, entries)
+	c.entries = cp
+	c.expiry = time.Now().Add(allergenCacheTTL)
+}
+
+func (c *allergenCacheState) invalidate() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.entries = nil
+	c.expiry = time.Time{}
 }
 
 // SetCatalogChangeHook registers fn to run after any write that can change
@@ -1801,8 +1855,18 @@ func validAllergenFlagKind(kind string) bool {
 }
 
 // ListAllergens returns every registry entry, including inactive ones so
-// admin tooling can reactivate them.
+// admin tooling can reactivate them. Outside a transaction the registry is
+// served from a short-TTL cache — it is read on nearly every page load but
+// written only by admin mutations. In-transaction reads bypass the cache:
+// an in-tx read could observe uncommitted writes, and caching those would
+// leak them to other readers after a rollback.
 func (s *Service) ListAllergens(ctx context.Context) ([]Allergen, error) {
+	cache := s.allergenCacheState()
+	if s.tx == nil {
+		if cached, ok := cache.fresh(); ok {
+			return cached, nil
+		}
+	}
 	rows, err := s.q.ListAllergens(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list allergens: %w", err)
@@ -1810,6 +1874,9 @@ func (s *Service) ListAllergens(ctx context.Context) ([]Allergen, error) {
 	out := make([]Allergen, len(rows))
 	for i := range rows {
 		out[i] = toAllergen(rows[i])
+	}
+	if s.tx == nil {
+		cache.store(out)
 	}
 	return out, nil
 }
@@ -1852,6 +1919,11 @@ func (s *Service) CreateAllergen(ctx context.Context, name, description, by stri
 	if err != nil {
 		return Allergen{}, fmt.Errorf("create allergen: %w", domainerr.FromStorage(err))
 	}
+	// Invalidating even when a surrounding transaction rolls back is safe —
+	// worst case is one extra registry read. A concurrent reader can
+	// repopulate between invalidation and commit, but staleness stays
+	// bounded by the TTL backstop.
+	s.allergenCacheState().invalidate()
 	return toAllergen(row), nil
 }
 
@@ -1868,6 +1940,7 @@ func (s *Service) UpdateAllergen(ctx context.Context, allergenID int64, name, de
 	if err != nil {
 		return Allergen{}, fmt.Errorf("update allergen: %w", domainerr.FromStorage(err))
 	}
+	s.allergenCacheState().invalidate()
 	return toAllergen(row), nil
 }
 

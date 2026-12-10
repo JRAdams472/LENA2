@@ -1908,3 +1908,104 @@ func TestCatalogChangeHook(t *testing.T) {
 		})
 	}
 }
+
+func allergenRows() []sqlc.InventoryAllergen {
+	return []sqlc.InventoryAllergen{
+		{AllergenID: 1, Name: "Peanuts", IsActive: true},
+		{AllergenID: 2, Name: "Dairy", IsActive: true},
+	}
+}
+
+func TestListAllergens_CacheHit(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	// Two reads inside the TTL issue a single DB round-trip.
+	q.EXPECT().ListAllergens(ctx).Return(allergenRows(), nil).Times(1)
+
+	first, err := s.ListAllergens(ctx)
+	require.NoError(t, err)
+	second, err := s.ListAllergens(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, first, second)
+	assert.Len(t, first, 2)
+}
+
+func TestListAllergens_CacheReturnsCopy(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	q.EXPECT().ListAllergens(ctx).Return(allergenRows(), nil).Times(1)
+
+	first, err := s.ListAllergens(ctx)
+	require.NoError(t, err)
+	// Mutating the caller's slice must not corrupt the shared cache entry.
+	first[0].Name = "vandalized"
+	second, err := s.ListAllergens(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "Peanuts", second[0].Name)
+}
+
+func TestListAllergens_CacheExpiry(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	// A zero TTL expires entries immediately, so every read hits the DB.
+	orig := allergenCacheTTL
+	allergenCacheTTL = 0
+	t.Cleanup(func() { allergenCacheTTL = orig })
+	q.EXPECT().ListAllergens(ctx).Return(allergenRows(), nil).Times(2)
+
+	_, err := s.ListAllergens(ctx)
+	require.NoError(t, err)
+	_, err = s.ListAllergens(ctx)
+	require.NoError(t, err)
+}
+
+func TestCreateAllergen_InvalidatesCache(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	q.EXPECT().ListAllergens(ctx).Return(allergenRows(), nil).Times(2)
+	q.EXPECT().CreateAllergen(ctx, gomock.Any()).
+		Return(sqlc.InventoryAllergen{AllergenID: 3, Name: "Sesame", IsActive: true}, nil)
+
+	_, err := s.ListAllergens(ctx)
+	require.NoError(t, err)
+	_, err = s.CreateAllergen(ctx, "Sesame", "", "admin@example.com")
+	require.NoError(t, err)
+	// The write invalidated the cache, so the next read goes to the DB.
+	_, err = s.ListAllergens(ctx)
+	require.NoError(t, err)
+}
+
+func TestUpdateAllergen_InvalidatesCache(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	q.EXPECT().ListAllergens(ctx).Return(allergenRows(), nil).Times(2)
+	q.EXPECT().UpdateAllergen(ctx, gomock.Any()).
+		Return(sqlc.InventoryAllergen{AllergenID: 1, Name: "Peanuts", IsActive: false}, nil)
+
+	_, err := s.ListAllergens(ctx)
+	require.NoError(t, err)
+	_, err = s.UpdateAllergen(ctx, 1, "Peanuts", "", false, "admin@example.com")
+	require.NoError(t, err)
+	_, err = s.ListAllergens(ctx)
+	require.NoError(t, err)
+}
+
+func TestListAllergens_InTxBypassesCache(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	// In-transaction reads never touch the shared cache: they could observe
+	// uncommitted writes that must not leak to other readers on rollback.
+	q.EXPECT().ListAllergens(ctx).Return(allergenRows(), nil).Times(3)
+
+	txSvc := s.WithTx(&dbtxtest.Tx{})
+	_, err := txSvc.ListAllergens(ctx)
+	require.NoError(t, err)
+	_, err = txSvc.ListAllergens(ctx)
+	require.NoError(t, err)
+
+	// The in-tx reads also must not have populated the parent cache.
+	_, err = s.ListAllergens(ctx)
+	require.NoError(t, err)
+	_, err = s.ListAllergens(ctx)
+	require.NoError(t, err)
+}
