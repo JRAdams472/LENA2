@@ -36,6 +36,11 @@ cleanup() {
 trap cleanup EXIT
 
 echo "drill: generating throwaway age keypair"
+# age-keygen writes 0600, and the decrypt step on Docker Desktop runs as
+# container root with all capabilities dropped - root without DAC_OVERRIDE
+# fails permission checks on a file owned by the host numeric uid. These
+# are throwaway drill keys in a private temp dir, so opening the mode is
+# safe and keeps the drill runnable on Windows hosts.
 ensure_backup_age_volume
 docker run --rm \
   --network none \
@@ -46,7 +51,7 @@ docker run --rm \
   -v "$AGE_VOLUME:/opt/age:ro" \
   -v "$(hostpath "$TMP"):/out" \
   "$AGE_ALPINE_IMAGE" \
-  /opt/age/age-keygen -o /out/backup-key.txt
+  sh -c '/opt/age/age-keygen -o /out/backup-key.txt && chmod 644 /out/backup-key.txt'
 docker run --rm \
   --network none \
   --read-only \
@@ -56,7 +61,7 @@ docker run --rm \
   -v "$AGE_VOLUME:/opt/age:ro" \
   -v "$(hostpath "$TMP"):/out" \
   "$AGE_ALPINE_IMAGE" \
-  /opt/age/age-keygen -o /out/wrong-key.txt
+  sh -c '/opt/age/age-keygen -o /out/wrong-key.txt && chmod 644 /out/wrong-key.txt'
 PUBKEY="$(sed -n 's/^# public key: //p' "$TMP/backup-key.txt")"
 [ -n "$PUBKEY" ] || { echo "drill: failed to parse age public key" >&2; exit 1; }
 printf '%s\n' "$PUBKEY" > "$TMP/backup-public-key.txt"
@@ -73,9 +78,13 @@ docker run -d \
   -e PGDATA=/var/lib/postgresql/data \
   "$POSTGRES_IMAGE" >/dev/null
 
+# Probe over TCP with authentication, not pg_isready over the unix socket:
+# the image's temporary init server serves the socket with
+# listen_addresses='' seconds before TCP comes up, and the migrate/sentinel
+# steps below both connect over TCP (see restore-db.sh for the same race).
 ready=0
 for _ in $(seq 1 45); do
-  if docker exec "$SOURCE" pg_isready -U lena -d lena >/dev/null 2>&1; then
+  if docker exec -e PGPASSWORD="$SOURCE_PW" "$SOURCE"     psql -h 127.0.0.1 -U lena -d lena -Atc 'SELECT 1' >/dev/null 2>&1; then
     ready=1
     break
   fi

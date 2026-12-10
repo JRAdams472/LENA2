@@ -73,9 +73,16 @@ docker run -d \
   -v "$VOLUME:/var/lib/postgresql/data" \
   "$POSTGRES_IMAGE" >/dev/null
 
+# The probe must use the same TCP path as the restore commands below.
+# pg_isready without -h connects over the unix socket, which the image's
+# temporary init server serves with listen_addresses='' — so a socket probe
+# can pass seconds before postgres starts accepting TCP, and the first
+# psql -h 127.0.0.1 then hits connection refused. An authenticated TCP
+# SELECT is the strictest probe: it also covers the pg_hba/password path
+# the real commands depend on.
 ready=0
 for _ in $(seq 1 45); do
-  if docker exec "$CID" pg_isready -U lena -d lena >/dev/null 2>&1; then
+  if docker exec -e PGPASSWORD="$SCRATCH_PW" "$CID"     psql -h 127.0.0.1 -U lena -d lena -Atc 'SELECT 1' >/dev/null 2>&1; then
     ready=1
     break
   fi
