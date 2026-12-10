@@ -554,7 +554,7 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
                   'categoryIds': _selectedCategoryIds.toList(),
                 },
               ));
-      if (result.hasException) {
+      if (mutationFailed(result)) {
         throw result.exception ?? Exception('setRecipeCategories failed');
       }
     } catch (_) {
@@ -624,7 +624,7 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
       variables: {'recipeId': widget.recipeId},
     ));
     if (!mounted) return;
-    if (result.hasException) {
+    if (mutationFailed(result)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('Could not acknowledge changes: ${result.exception}')));
       return;
@@ -644,7 +644,7 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
           'steps': _stepDrafts.map(toDeltaStepInput).toList(),
         },
       ));
-      if (result.hasException) {
+      if (mutationFailed(result)) {
         throw result.exception ?? Exception('setRecipeDelta failed');
       }
       final data = await _loadRecipe('effective');
@@ -667,7 +667,7 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
       variables: {'recipeId': widget.recipeId},
     ));
     if (!mounted) return;
-    if (result.hasException) {
+    if (mutationFailed(result)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('Could not discard tweaks: ${result.exception}')));
       return;

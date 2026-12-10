@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../notification_links.dart';
 import '../screens/household_screen.dart';
 import 'permission_rationale.dart';
+import '../graphql_utils.dart';
 
 /// One push envelope, decoupled from firebase_messaging types so tests and
 /// the heads-up notifier share one shape.
@@ -316,8 +317,8 @@ class PushService {
     final result = await client.mutate(
       MutationOptions(document: gql(doc), variables: vars),
     );
-    if (result.hasException) {
-      throw result.exception!;
+    if (mutationFailed(result)) {
+      throw result.exception ?? Exception('mutation failed');
     }
     return result.data?.values.first == true;
   }

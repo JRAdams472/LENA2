@@ -12,6 +12,7 @@ import '../notification_links.dart';
 import '../responsive.dart';
 import 'grocery_lists_screen.dart';
 import 'notification_settings_screen.dart';
+import '../graphql_utils.dart';
 
 const int maxHouseholdMembers = 10;
 
@@ -310,11 +311,9 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
       MutationOptions(document: gql(doc), variables: vars),
     );
     if (!mounted) return;
-    if (result.hasException) {
+    if (mutationFailed(result)) {
       setState(() {
-        _error = result.exception?.graphqlErrors.isNotEmpty == true
-            ? result.exception!.graphqlErrors.first.message
-            : 'Request failed';
+        _error = mutationErrorMessage(result);
       });
     } else {
       setState(() => _error = null);
@@ -360,11 +359,9 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
         needsConsent = true;
         continue;
       }
-      if (result.hasException) {
+      if (mutationFailed(result)) {
         setState(() {
-          _error = result.exception?.graphqlErrors.isNotEmpty == true
-              ? result.exception!.graphqlErrors.first.message
-              : 'Request failed';
+          _error = mutationErrorMessage(result);
         });
         return;
       }
@@ -396,11 +393,9 @@ class _HouseholdScreenState extends State<HouseholdScreen> {
       ),
     );
     if (!mounted) return;
-    if (result.hasException) {
+    if (mutationFailed(result)) {
       setState(() {
-        _error = result.exception?.graphqlErrors.isNotEmpty == true
-            ? result.exception!.graphqlErrors.first.message
-            : 'Request failed';
+        _error = mutationErrorMessage(result);
       });
       return;
     }

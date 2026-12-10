@@ -392,6 +392,33 @@ void main() {
     expect(calls.single.variables['name'], 'Cabin');
   });
 
+  // LEN-149 regression: the generic mutation path must judge success by the
+  // payload, not hasException. Mock responses carry no __typename, so cache
+  // normalization reproduces production's benign partial-data artifact —
+  // pre-fix this surfaced a spurious 'Request failed' error card.
+  testWidgets(
+    'mutation success without __typename shows no error (LEN-149)',
+    (tester) async {
+      _bigSurface(tester);
+      final link = _link(extra: {
+        'RenameHousehold': const {
+          'renameHousehold': {'id': '3', 'name': 'Cabin'},
+        },
+      });
+      await tester.pumpWidget(_app(link));
+      await _settle(tester);
+
+      await tester.enterText(find.byType(TextField).first, 'Cabin');
+      await tester.tap(find.byTooltip('Save household name'));
+      await _settle(tester);
+
+      final calls = link.byName('RenameHousehold');
+      expect(calls, hasLength(1));
+      expect(find.text('Request failed'), findsNothing);
+      expect(find.text('mutation failed'), findsNothing);
+    },
+  );
+
   testWidgets('member menu makes a member an admin', (tester) async {
     _bigSurface(tester);
     final link = _link(extra: {

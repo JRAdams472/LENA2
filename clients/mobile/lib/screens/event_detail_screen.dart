@@ -440,7 +440,9 @@ class _SlotDialogState extends State<_SlotDialog> {
             }
           },
         ));
-        if (result.hasException) throw result.exception!;
+        if (mutationFailed(result)) {
+          throw result.exception ?? Exception('mutation failed');
+        }
         final recipeId = _selectedRecipe?['id'] as String?;
         if (recipeId != null) {
           recordSelection(client, 'recipe', recipeId);
@@ -459,7 +461,9 @@ class _SlotDialogState extends State<_SlotDialog> {
             }
           },
         ));
-        if (result.hasException) throw result.exception!;
+        if (mutationFailed(result)) {
+          throw result.exception ?? Exception('mutation failed');
+        }
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
