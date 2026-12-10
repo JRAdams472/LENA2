@@ -62,6 +62,8 @@ const Main = styled("main")(({ theme }) => ({
   minWidth: 0,
   padding: theme.spacing(3),
   paddingTop: APPBAR_HEIGHT + 16,
+  // Print is paper, not the app shell — no chrome offsets.
+  "@media print": { padding: 0 },
 }));
 
 interface NavItem {
@@ -512,6 +514,7 @@ export default function AdminLayout({
         sx={{
           width: "100%",
           zIndex: theme.zIndex.drawer + 1,
+          "@media print": { display: "none" },
         }}
       >
         <Toolbar sx={{ minHeight: APPBAR_HEIGHT, alignItems: "stretch" }}>
@@ -621,7 +624,11 @@ export default function AdminLayout({
 
       <Box
         component="nav"
-        sx={{ width: { md: DRAWER_WIDTH }, flexShrink: { md: 0 } }}
+        sx={{
+          width: { md: DRAWER_WIDTH },
+          flexShrink: { md: 0 },
+          "@media print": { display: "none" },
+        }}
       >
         <Drawer
           variant="temporary"
