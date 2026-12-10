@@ -297,7 +297,7 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
       ));
       if (!context.mounted) return;
       final link = result.data?['createShoppingLink'] as Map<String, dynamic>?;
-      if (result.hasException || link == null) {
+      if (mutationFailed(result) || link == null) {
         // Server messages are already sanitized for clients.
         final msg = result.exception?.graphqlErrors.isNotEmpty == true
             ? result.exception!.graphqlErrors.first.message

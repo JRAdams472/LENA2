@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
 import '../widgets/skeleton.dart';
+import '../graphql_utils.dart';
 
 const String createFoodEventMutation = r'''
   mutation CreateFoodEvent($input: CreateFoodEventInput!) {
@@ -90,7 +91,9 @@ class _EditEventScreenState extends State<EditEventScreen> {
             }
           },
         ));
-        if (result.hasException) throw result.exception!;
+        if (mutationFailed(result)) {
+          throw result.exception ?? Exception('mutation failed');
+        }
       } else {
         final result = await client.mutate(MutationOptions(
           document: gql(updateFoodEventMutation),
@@ -103,7 +106,9 @@ class _EditEventScreenState extends State<EditEventScreen> {
             }
           },
         ));
-        if (result.hasException) throw result.exception!;
+        if (mutationFailed(result)) {
+          throw result.exception ?? Exception('mutation failed');
+        }
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {

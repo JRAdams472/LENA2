@@ -6,6 +6,7 @@ import 'package:graphql_flutter/graphql_flutter.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../scan/upc_utils.dart';
 import '../widgets/search_picker.dart';
+import '../graphql_utils.dart';
 
 const String itemByUpcQuery = r'''
   query ItemByUpc($code: String!) {
@@ -272,8 +273,8 @@ class _ScanScreenState extends State<ScanScreen> {
     if (!mounted) return;
     setState(() => _isLoading = false);
 
-    if (result.hasException) {
-      setState(() => _error = result.exception.toString());
+    if (mutationFailed(result)) {
+      setState(() => _error = mutationErrorMessage(result));
     } else {
       final action = add ? 'added' : 'removed';
       setState(() {
@@ -321,8 +322,8 @@ class _ScanScreenState extends State<ScanScreen> {
     if (!mounted) return;
     setState(() => _isLoading = false);
 
-    if (result.hasException) {
-      setState(() => _error = result.exception.toString());
+    if (mutationFailed(result)) {
+      setState(() => _error = mutationErrorMessage(result));
       return;
     }
 
@@ -352,7 +353,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
       if (!mounted) return;
 
-      if (nutrientResult.hasException) {
+      if (mutationFailed(nutrientResult)) {
         setState(() => _error = nutrientResult.exception.toString());
         return;
       }
@@ -636,8 +637,8 @@ class _ScanScreenState extends State<ScanScreen> {
       variables: {'itemId': itemId, 'ingredientId': picked['id']},
     ));
     if (!mounted) return;
-    if (result.hasException) {
-      setState(() => _error = result.exception.toString());
+    if (mutationFailed(result)) {
+      setState(() => _error = mutationErrorMessage(result));
       return;
     }
     setState(() {

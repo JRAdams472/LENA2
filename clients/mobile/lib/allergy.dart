@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
 import 'screens/disclaimer_screen.dart';
+import 'graphql_utils.dart';
 
 // The GraphQL field block for entity allergen flags + household-member
 // conflicts. Paste inside an entity's selection set — screens use raw
@@ -91,7 +92,7 @@ class _DisclaimerConsentSheetState extends State<_DisclaimerConsentSheet> {
           MutationOptions(document: gql(acceptDisclaimerMutation)),
         );
     if (!mounted) return;
-    if (result.hasException && result.data?['acceptDisclaimer'] != true) {
+    if (mutationFailed(result) || result.data?['acceptDisclaimer'] != true) {
       setState(() {
         _busy = false;
         _error = result.exception?.graphqlErrors.isNotEmpty == true

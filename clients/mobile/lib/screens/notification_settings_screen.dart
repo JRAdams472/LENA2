@@ -3,6 +3,7 @@ import 'package:graphql_flutter/graphql_flutter.dart';
 import '../push/push_service.dart';
 import '../responsive.dart';
 import '../widgets/skeleton.dart';
+import '../graphql_utils.dart';
 
 const String notificationPrefsQuery = r'''
   query NotificationPrefs {
@@ -94,11 +95,9 @@ class _NotificationSettingsScreenState
       MutationOptions(document: gql(doc), variables: vars),
     );
     if (!mounted) return;
-    if (result.hasException) {
+    if (mutationFailed(result)) {
       setState(() {
-        _error = result.exception?.graphqlErrors.isNotEmpty == true
-            ? result.exception!.graphqlErrors.first.message
-            : 'Request failed';
+        _error = mutationErrorMessage(result);
       });
     } else {
       setState(() => _error = null);
