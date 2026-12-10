@@ -94,7 +94,7 @@ test.describe("meal plans", () => {
     await expect(
       dialog.getByLabel("Meal plan")
     ).toContainText("Manual list (no meal plan)");
-    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByRole("button", { name: "Generate" }).click();
 
     // Success navigates to the new (empty) list's detail page.
     await expect(page).toHaveURL(/\/grocery-lists\/\d+/);
@@ -122,7 +122,7 @@ test.describe("meal plans", () => {
     const row = page.getByRole("row", { name: new RegExp(planName) });
     await expect(row).toBeVisible();
 
-    await row.locator("button").first().click();
+    await row.getByRole("button", { name: "Details" }).click();
     dialog = page.getByRole("dialog");
     const renamed = `${planName} v2`;
     await dialog.getByLabel("Plan Name").fill(renamed);

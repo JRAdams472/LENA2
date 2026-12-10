@@ -90,8 +90,9 @@ test.describe("food events", () => {
       const dish = page.getByRole("dialog");
       await dish.getByLabel("Recipe").fill(roastName);
       await page.getByRole("option", { name: roastName }).click();
-      await dish.getByLabel("Serve At").click();
-      await page.getByRole("option", { name: "18:00", exact: true }).click();
+      // Serve At is a time input snapping to the event's slot
+      // granularity (18:00 is exactly on a slot).
+      await dish.getByLabel("Serve At").fill("18:00");
       await dish.getByLabel("Servings").fill("6");
       await dish.getByRole("button", { name: "Save" }).click();
       await expect(dish).toBeHidden();
