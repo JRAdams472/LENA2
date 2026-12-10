@@ -129,9 +129,12 @@ test.describe("meal plans", () => {
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText(renamed)).toBeVisible();
 
-    page.once("dialog", (d) => d.accept());
     const row2 = page.getByRole("row", { name: new RegExp(renamed) });
-    await row2.locator("button").nth(1).click();
+    await row2.getByTestId("row-delete-button").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
     await expect(page.getByText(renamed)).toHaveCount(0);
   });
 });
