@@ -2009,3 +2009,102 @@ func TestListAllergens_InTxBypassesCache(t *testing.T) {
 	_, err = s.ListAllergens(ctx)
 	require.NoError(t, err)
 }
+
+func unitRow(id int64, name, abbr string) sqlc.InventoryUnit {
+	return sqlc.InventoryUnit{
+		UnitID:       id,
+		Name:         name,
+		Abbreviation: pgtype.Text{String: abbr, Valid: abbr != ""},
+		Kind:         "volume",
+		IsActive:     true,
+	}
+}
+
+func TestGetUnitByName_CacheHit(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	// Repeated resolution of one unit — the per-line write-path pattern —
+	// issues a single DB round-trip.
+	q.EXPECT().GetUnitByName(ctx, "cup").Return(unitRow(1, "cup", "c"), nil).Times(1)
+
+	first, err := s.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+	second, err := s.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+	assert.Equal(t, first, second)
+	assert.Equal(t, int64(1), first.UnitID)
+}
+
+func TestGetUnitByName_CaseInsensitiveCoalescing(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	// The SQL match is case-insensitive, so differently-cased inputs share
+	// one cache entry.
+	q.EXPECT().GetUnitByName(ctx, "Cup").Return(unitRow(1, "cup", "c"), nil).Times(1)
+
+	_, err := s.GetUnitByName(ctx, "Cup")
+	require.NoError(t, err)
+	_, err = s.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+	_, err = s.GetUnitByName(ctx, "CUP")
+	require.NoError(t, err)
+}
+
+func TestGetUnitByName_ErrorsNotCached(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	// Unknown units must keep hitting the DB — negative caching would
+	// wrongly reject a unit created moments later.
+	q.EXPECT().GetUnitByName(ctx, "furlong").Return(sqlc.InventoryUnit{}, errBoom).Times(2)
+
+	_, err := s.GetUnitByName(ctx, "furlong")
+	assert.ErrorIs(t, err, errBoom)
+	_, err = s.GetUnitByName(ctx, "furlong")
+	assert.ErrorIs(t, err, errBoom)
+}
+
+func TestGetUnitByName_CacheExpiry(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	orig := unitCacheTTL
+	unitCacheTTL = 0
+	t.Cleanup(func() { unitCacheTTL = orig })
+	q.EXPECT().GetUnitByName(ctx, "cup").Return(unitRow(1, "cup", "c"), nil).Times(2)
+
+	_, err := s.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+	_, err = s.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+}
+
+func TestCreateUnit_InvalidatesCache(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	q.EXPECT().GetUnitByName(ctx, "cup").Return(unitRow(1, "cup", "c"), nil).Times(2)
+	q.EXPECT().CreateUnit(ctx, gomock.Any()).Return(unitRow(2, "pinch", ""), nil)
+
+	_, err := s.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+	_, err = s.CreateUnit(ctx, Unit{Name: "pinch", Kind: "volume"}, "admin@example.com")
+	require.NoError(t, err)
+	_, err = s.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+}
+
+func TestGetUnitByName_InTxBypassesCache(t *testing.T) {
+	ctx := context.Background()
+	s, q := newTestService(t)
+	q.EXPECT().GetUnitByName(ctx, "cup").Return(unitRow(1, "cup", "c"), nil).Times(3)
+
+	txSvc := s.WithTx(&dbtxtest.Tx{})
+	_, err := txSvc.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+	_, err = txSvc.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+
+	// In-tx reads must not populate the parent cache either.
+	_, err = s.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+	_, err = s.GetUnitByName(ctx, "cup")
+	require.NoError(t, err)
+}

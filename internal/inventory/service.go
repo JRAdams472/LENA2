@@ -40,6 +40,10 @@ type Service struct {
 	// allergenCache is a pointer for the same reason as hook: the WithTx
 	// copy must share the cached registry with the parent service.
 	allergenCache *allergenCacheState
+	// unitCache memoizes name/abbreviation resolution. It is a pointer so
+	// the WithTx copy shares the cache with the parent service, same as
+	// hook.
+	unitCache *unitCacheState
 }
 
 // catalogHookState holds the catalog-change hook behind a lock. fn is
@@ -107,6 +111,61 @@ func (c *allergenCacheState) invalidate() {
 	defer c.mu.Unlock()
 	c.entries = nil
 	c.expiry = time.Time{}
+}
+
+// unitCacheTTL bounds staleness of name→unit resolution. Units are seeded
+// reference data; CreateUnit invalidates explicitly, so the TTL is only a
+// backstop. A var so tests can shrink it.
+var unitCacheTTL = time.Minute
+
+// unitCacheState memoizes successful GetUnitByName lookups keyed by the
+// lowercased input (the SQL match is case-insensitive on both name and
+// abbreviation). Only positive hits are cached — unknown units must keep
+// hitting the DB so a newly created unit resolves immediately, and negative
+// caching would buy nothing for one-off bad input.
+type unitCacheState struct {
+	mu      sync.RWMutex
+	entries map[string]unitCacheEntry
+}
+
+type unitCacheEntry struct {
+	unit   Unit
+	expiry time.Time
+}
+
+func (s *Service) unitCacheState() *unitCacheState {
+	if s.unitCache == nil {
+		s.unitCache = &unitCacheState{entries: map[string]unitCacheEntry{}}
+	}
+	return s.unitCache
+}
+
+func (c *unitCacheState) fresh(key string) (Unit, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	e, ok := c.entries[key]
+	// Expire at the boundary, not just past it: on coarse-grained clocks
+	// consecutive reads can share one instant, so a strict After() check
+	// would keep a zero-length TTL valid.
+	if !ok || !time.Now().Before(e.expiry) {
+		return Unit{}, false
+	}
+	return e.unit, true
+}
+
+func (c *unitCacheState) store(key string, u Unit) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.entries == nil {
+		c.entries = map[string]unitCacheEntry{}
+	}
+	c.entries[key] = unitCacheEntry{unit: u, expiry: time.Now().Add(unitCacheTTL)}
+}
+
+func (c *unitCacheState) invalidate() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.entries = map[string]unitCacheEntry{}
 }
 
 // SetCatalogChangeHook registers fn to run after any write that can change
@@ -1698,6 +1757,9 @@ func (s *Service) CreateUnit(ctx context.Context, arg Unit, by string) (Unit, er
 	if err != nil {
 		return Unit{}, fmt.Errorf("create unit: %w", err)
 	}
+	// Flush rather than update: one row can be reachable by both its name
+	// and its abbreviation under several keys.
+	s.unitCacheState().invalidate()
 	s.noteCatalogChange()
 	return toUnit(row), nil
 }
@@ -1712,13 +1774,30 @@ func (s *Service) GetUnitByID(ctx context.Context, unitID int64) (Unit, error) {
 }
 
 // GetUnitByName returns a unit matching a name or abbreviation,
-// case-insensitively. Callers should trim the input first.
+// case-insensitively. Callers should trim the input first. Outside a
+// transaction, positive hits are memoized — write paths resolve the same
+// few units per line, and the table is seeded reference data. The cache
+// key is the lowercased input exactly as passed (no trimming) so cache
+// semantics match the SQL comparison. In-transaction reads bypass the
+// cache: an in-tx read could observe uncommitted writes, which must not
+// leak to other readers after a rollback.
 func (s *Service) GetUnitByName(ctx context.Context, name string) (Unit, error) {
+	cache := s.unitCacheState()
+	key := strings.ToLower(name)
+	if s.tx == nil {
+		if cached, ok := cache.fresh(key); ok {
+			return cached, nil
+		}
+	}
 	row, err := s.q.GetUnitByName(ctx, name)
 	if err != nil {
 		return Unit{}, fmt.Errorf("get unit by name: %w", domainerr.FromStorage(err))
 	}
-	return toUnit(row), nil
+	u := toUnit(row)
+	if s.tx == nil {
+		cache.store(key, u)
+	}
+	return u, nil
 }
 
 // GetUnitsByIDs returns a set of units in a single query.
