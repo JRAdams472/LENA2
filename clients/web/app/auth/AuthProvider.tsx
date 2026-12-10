@@ -296,6 +296,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setJustSignedIn(false);
     tokenRef.current = null;
     tokenStore.setToken(null);
+    // Leave member chrome immediately — staying mounted flashes a stale
+    // member page while guards re-run. Scoped to /member so an automatic
+    // sign-out (401) can never interrupt the OAuth callback or marketing
+    // pages. Hard navigation because every member page must re-guard.
+    if (window.location.pathname.startsWith("/member")) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- deliberate: sign-out wants a fresh document, not SPA nav with cached member state
+      window.location.assign("/");
+    }
   }, []);
 
   useEffect(() => {

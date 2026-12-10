@@ -7,6 +7,7 @@ import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import IconButton from "@mui/material/IconButton";
 import FormControl from "@mui/material/FormControl";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import InputLabel from "@mui/material/InputLabel";
@@ -20,6 +21,9 @@ import DataTable from "@/app/components/DataTable";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
 import CrudDialog, { FieldDef } from "@/app/components/CrudDialog";
 import QuantityDialog from "@/app/components/QuantityDialog";
+import FavoriteToggle from "@/app/components/FavoriteToggle";
+import AddIcon from "@mui/icons-material/Add";
+import RemoveIcon from "@mui/icons-material/Remove";
 import { Bottle, PagedResult } from "@/lib/types";
 import { useMe } from "@/app/auth/useMe";
 
@@ -48,7 +52,6 @@ const cellarFields = [
   { key: "storageTemp", label: "Storage Temp", type: "number" as const },
   { key: "location", label: "Location" },
   { key: "notes", label: "Notes" },
-  { key: "isFavorite", label: "Favorite", type: "boolean" as const },
 ];
 
 const numOrUndef = (v: unknown): number | undefined =>
@@ -83,9 +86,12 @@ export default function BottlesPage() {
   }, [searchTerm]);
 
   useEffect(() => {
-    if (debouncedSearch.trim()) {
-      void api.recordSearch("bottle", debouncedSearch);
-    }
+    const term = debouncedSearch.trim();
+    if (!term) return;
+    // Same rule as the pantry: only settled searches are recorded —
+    // never prefixes mid-typing. See items/page.tsx.
+    const timer = setTimeout(() => void api.recordSearch("bottle", term), 1500);
+    return () => clearTimeout(timer);
   }, [debouncedSearch]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -213,9 +219,6 @@ export default function BottlesPage() {
       }
 
       jobs.push(api.updateUserBottle(bottleID, cellarInput));
-      if (Boolean(values.isFavorite) !== Boolean(dialogData.isFavorite)) {
-        jobs.push(api.setBottleFavorite(bottleID, Boolean(values.isFavorite)));
-      }
       await Promise.all(jobs);
     },
     onSuccess: invalidateBottles,
@@ -321,14 +324,40 @@ export default function BottlesPage() {
       label: "Qty",
       sortable: true,
       render: (r) => (
-        <Chip
-          size="small"
-          variant="outlined"
-          clickable
-          label={r.quantity}
-          onClick={() => setQtyBottle(r)}
-          title="Set cellar quantity"
-        />
+        // Same stepper model as the pantry: +/-1 for the daily reality
+        // ("drank one"), chip opens the dialog for exact counts.
+        <Box sx={{ display: "inline-flex", alignItems: "center" }}>
+          <IconButton
+            size="small"
+            aria-label={`Decrease ${r.vineyard ?? "bottle"} quantity`}
+            disabled={r.quantity <= 0 || adjustQtyMutation.isPending}
+            onClick={(e) => {
+              e.stopPropagation();
+              adjustQtyMutation.mutate({ id: r.bottleID, quantity: r.quantity - 1 });
+            }}
+          >
+            <RemoveIcon fontSize="small" />
+          </IconButton>
+          <Chip
+            size="small"
+            variant="outlined"
+            clickable
+            label={r.quantity}
+            onClick={() => setQtyBottle(r)}
+            title="Set cellar quantity"
+          />
+          <IconButton
+            size="small"
+            aria-label={`Increase ${r.vineyard ?? "bottle"} quantity`}
+            disabled={adjustQtyMutation.isPending}
+            onClick={(e) => {
+              e.stopPropagation();
+              adjustQtyMutation.mutate({ id: r.bottleID, quantity: r.quantity + 1 });
+            }}
+          >
+            <AddIcon fontSize="small" />
+          </IconButton>
+        </Box>
       ),
     },
     { key: "location", label: "Location", sortable: false, render: (r) => r.location ?? "—" },
@@ -337,15 +366,12 @@ export default function BottlesPage() {
       label: "Favorite",
       sortable: false,
       render: (r) => (
-        <Chip
-          size="small"
-          variant="outlined"
-          clickable
-          label={r.isFavorite ? "Yes" : "No"}
-          onClick={() =>
-            setFavoriteMutation.mutate({ id: r.bottleID, isFavorite: !r.isFavorite })
+        <FavoriteToggle
+          favorite={r.isFavorite}
+          pending={setFavoriteMutation.isPending}
+          onToggle={(fav) =>
+            setFavoriteMutation.mutate({ id: r.bottleID, isFavorite: fav })
           }
-          title="Toggle favorite"
         />
       ),
     },
@@ -584,16 +610,7 @@ export default function BottlesPage() {
           label="Search"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") listQuery.refetch();
-          }}
         />
-        <Button
-          variant="outlined"
-          onClick={() => listQuery.refetch()}
-        >
-          Search
-        </Button>
 
         {countQuery.data !== undefined && (
           <Typography variant="body1" sx={{ ml: "auto" }}>

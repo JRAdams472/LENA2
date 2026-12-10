@@ -12,7 +12,11 @@ import Chip from "@mui/material/Chip";
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import IconButton from "@mui/material/IconButton";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import AddIcon from "@mui/icons-material/Add";
+import RemoveIcon from "@mui/icons-material/Remove";
+import FavoriteToggle from "@/app/components/FavoriteToggle";
 import Switch from "@mui/material/Switch";
 import FormControl from "@mui/material/FormControl";
 import FormControlLabel from "@mui/material/FormControlLabel";
@@ -90,15 +94,20 @@ export default function ItemsPage() {
   }, [brandInput]);
 
   useEffect(() => {
-    if (debouncedSearch.trim()) {
-      void api.recordSearch("item", debouncedSearch);
-    }
+    const term = debouncedSearch.trim();
+    if (!term) return;
+    // Record only searches the user settles on — typing "milk" must not
+    // log "m", "mi", "mil". The 1.5s trailing window means a pause counts
+    // as intent; anything typed over never happened.
+    const timer = setTimeout(() => void api.recordSearch("item", term), 1500);
+    return () => clearTimeout(timer);
   }, [debouncedSearch]);
 
   useEffect(() => {
-    if (debouncedBrandInput.trim()) {
-      void api.recordSearch("brand", debouncedBrandInput);
-    }
+    const term = debouncedBrandInput.trim();
+    if (!term) return;
+    const timer = setTimeout(() => void api.recordSearch("brand", term), 1500);
+    return () => clearTimeout(timer);
   }, [debouncedBrandInput]);
 
   useEffect(() => {
@@ -367,14 +376,47 @@ export default function ItemsPage() {
       type: "number",
       sortable: false,
       render: (row) => (
-        <Chip
-          size="small"
-          variant="outlined"
-          clickable
-          label={`${row.currentQuantity} ${row.unit}`}
-          onClick={() => setQtyEditItem(row)}
-          title="Adjust quantity"
-        />
+        // +/-1 steppers handle the daily recount; the chip itself still
+        // opens the dialog for exact amounts. The mutation sets an
+        // absolute quantity, so each click reads the freshest rendered row.
+        <Box sx={{ display: "inline-flex", alignItems: "center" }}>
+          <IconButton
+            size="small"
+            aria-label={`Decrease ${row.name} quantity`}
+            disabled={row.currentQuantity <= 0 || adjustQuantityMutation.isPending}
+            onClick={(e) => {
+              e.stopPropagation();
+              adjustQuantityMutation.mutate({
+                id: row.itemID,
+                quantity: row.currentQuantity - 1,
+              });
+            }}
+          >
+            <RemoveIcon fontSize="small" />
+          </IconButton>
+          <Chip
+            size="small"
+            variant="outlined"
+            clickable
+            label={`${row.currentQuantity} ${row.unit}`}
+            onClick={() => setQtyEditItem(row)}
+            title="Adjust quantity"
+          />
+          <IconButton
+            size="small"
+            aria-label={`Increase ${row.name} quantity`}
+            disabled={adjustQuantityMutation.isPending}
+            onClick={(e) => {
+              e.stopPropagation();
+              adjustQuantityMutation.mutate({
+                id: row.itemID,
+                quantity: row.currentQuantity + 1,
+              });
+            }}
+          >
+            <AddIcon fontSize="small" />
+          </IconButton>
+        </Box>
       ),
     },
     { key: "minQuantity", label: "Min Qty", type: "number", sortable: false },
@@ -386,18 +428,12 @@ export default function ItemsPage() {
       label: "Favorite",
       sortable: false,
       render: (row) => (
-        <Chip
-          size="small"
-          variant="outlined"
-          clickable
-          label={row.isFavorite ? "Yes" : "No"}
-          onClick={() =>
-            setFavoriteMutation.mutate({
-              id: row.itemID,
-              isFavorite: !row.isFavorite,
-            })
+        <FavoriteToggle
+          favorite={row.isFavorite}
+          pending={setFavoriteMutation.isPending}
+          onToggle={(fav) =>
+            setFavoriteMutation.mutate({ id: row.itemID, isFavorite: fav })
           }
-          title="Toggle favorite"
         />
       ),
     },
@@ -468,7 +504,7 @@ export default function ItemsPage() {
               onChange={(e) => setInStock(e.target.checked)}
             />
           }
-          label="In Stock"
+          label="In stock only"
         />
         <FormControlLabel
           control={
@@ -477,7 +513,7 @@ export default function ItemsPage() {
               onChange={(e) => setIsFavorite(e.target.checked)}
             />
           }
-          label="Favorites"
+          label="Favorites only"
         />
       </Box>
       {saveNotice && (

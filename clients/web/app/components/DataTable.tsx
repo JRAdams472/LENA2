@@ -258,7 +258,7 @@ export default function DataTable<T extends object>({
           <EmptyState
             icon={InboxOutlinedIcon}
             title="Nothing here yet"
-            description={`Create the first ${title.toLowerCase().replace(/s$/, "")} to get started.`}
+            description="Create the first one to get started."
           />
         )
       )}

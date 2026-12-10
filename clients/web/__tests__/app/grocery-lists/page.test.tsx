@@ -114,7 +114,7 @@ describe("grocery lists page", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /create/i }));
     await screen.findByText("Manual list (no meal plan)");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     await waitFor(() => {
       const bodies = getBodies();
       const gen = bodies.find((b) => b.query.includes("generateGroceryList"));
@@ -133,7 +133,7 @@ describe("grocery lists page", () => {
     const select = await screen.findByLabelText("Meal plan");
     fireEvent.mouseDown(select);
     fireEvent.click(await screen.findByText("Week 37"));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     await waitFor(() => {
       const gen = getBodies().find((b) => b.query.includes("generateGroceryList"));
       expect(gen).toBeTruthy();
@@ -164,7 +164,7 @@ describe("grocery lists page", () => {
     });
     renderPage(<GroceryListsPage />);
     fireEvent.click(await screen.findByRole("button", { name: /create/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     await waitFor(() =>
       expect(screen.getByRole("dialog")).toBeInTheDocument()
     );

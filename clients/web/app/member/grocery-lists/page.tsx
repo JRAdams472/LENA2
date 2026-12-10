@@ -24,7 +24,7 @@ import { GroceryList } from "@/lib/types";
 
 // Sentinel for "Manual list (no meal plan)" in the create dialog's plan
 // picker — a real selection carries the plan's id string.
-const MANUAL = "";
+const MANUAL = "__manual__";
 
 type ListRow = {
   groceryListID: number;
@@ -63,7 +63,18 @@ export default function GroceryListsPage() {
 
   const plansQuery = useQuery({
     queryKey: ["mealPlans"],
-    queryFn: () => api.getMealPlansPaged(1, 100),
+    queryFn: async () => {
+      // Fetch every page — a hard 100 caps long-running households out of
+      // their older plans.
+      const first = await api.getMealPlansPaged(1, 100);
+      if (first.totalPages <= 1) return first;
+      const rest = await Promise.all(
+        Array.from({ length: first.totalPages - 1 }, (_, i) =>
+          api.getMealPlansPaged(i + 2, 100)
+        )
+      );
+      return { ...first, items: [...first.items, ...rest.flatMap((p) => p.items)] };
+    },
   });
 
   const toRow = (list: GroceryList): ListRow => ({
@@ -161,7 +172,7 @@ export default function GroceryListsPage() {
             variant="contained"
             disabled={generateMutation.isPending}
           >
-            Save
+            Generate
           </Button>
         </DialogActions>
       </Dialog>

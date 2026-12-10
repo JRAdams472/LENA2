@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor , within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CrudPage from "@/app/components/CrudPage";
 import { FieldDef } from "@/app/components/CrudDialog";
@@ -47,13 +47,6 @@ function renderPage(
 }
 
 describe("CrudPage", () => {
-  beforeEach(() => {
-    jest.spyOn(window, "confirm").mockReturnValue(true);
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
 
   it("loads and renders rows", async () => {
     const { listFn } = renderPage();
@@ -142,11 +135,13 @@ describe("CrudPage", () => {
     const deleteButtons = screen.getAllByTestId("row-delete-button");
     fireEvent.click(deleteButtons[0]);
 
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
     await waitFor(() => expect(deleteFn).toHaveBeenCalledWith(rows[0], expect.anything()));
   });
 
   it("does not delete when confirmation is cancelled", async () => {
-    (window.confirm as jest.Mock).mockReturnValue(false);
     const deleteFn = jest.fn();
     renderPage({ deleteFn });
 
@@ -154,7 +149,12 @@ describe("CrudPage", () => {
     const deleteButtons = screen.getAllByTestId("row-delete-button");
     fireEvent.click(deleteButtons[0]);
 
-    expect(window.confirm).toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
     expect(deleteFn).not.toHaveBeenCalled();
   });
 
@@ -166,6 +166,9 @@ describe("CrudPage", () => {
     await waitFor(() => screen.getByText("Alpha"));
     const deleteButtons = screen.getAllByTestId("row-delete-button");
     fireEvent.click(deleteButtons[0]);
+
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent("delete failed")

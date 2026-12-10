@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor , within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CategoriesPage from "@/app/member/inventory/categories/page";
 
@@ -146,6 +146,9 @@ describe("categories page", () => {
     const row = screen.getByText("Dairy").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
 
     await waitFor(() => {
       const bodies = mockFetch.mock.calls.map((c) =>

@@ -136,7 +136,7 @@ export default function ProviderButtons() {
             }}
             onError={() => {
               setError(
-                "Google sign-in failed. Verify NEXT_PUBLIC_GOOGLE_CLIENT_ID and the authorized JavaScript origin in Google Cloud Console."
+                "Google sign-in failed. Please try again, or use a different sign-in method."
               );
             }}
           />

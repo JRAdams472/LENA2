@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor , within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import BrandsPage from "@/app/member/inventory/brands/page";
@@ -118,6 +118,9 @@ describe("brands page", () => {
     const row = screen.getByText("Nike").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteBrand") && b.variables.id === "1")).toBe(true);
     });
@@ -216,6 +219,9 @@ describe("flavor profiles page", () => {
     const row = screen.getByText("Sweet").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteFlavorProfile") && b.variables.id === "1")).toBe(true);
     });
@@ -283,6 +289,9 @@ describe("nutrient types page", () => {
     const row = screen.getByText("Sugar").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteNutrientType") && b.variables.id === "1")).toBe(true);
     });
@@ -364,6 +373,9 @@ describe("food flavors page", () => {
     const row = screen.getByText("5").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("removeFoodFlavor"))).toBe(true);
     });
@@ -447,6 +459,9 @@ describe("food nutrients page", () => {
     const row = screen.getByText("10 g").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("removeFoodNutrient"))).toBe(true);
     });

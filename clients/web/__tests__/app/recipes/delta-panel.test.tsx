@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor , within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import {
@@ -325,11 +325,12 @@ describe("RecipeDeltaPanel", () => {
 
   it("clears all tweaks after confirmation", async () => {
     mockedApi.clearRecipeDelta.mockResolvedValue(undefined);
-    const confirmSpy = jest.spyOn(window, "confirm").mockReturnValue(true);
     renderPanel({ delta: { recipeDeltaID: 1, items: [], steps: [] } });
     fireEvent.click(screen.getByRole("button", { name: "Clear all tweaks" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Clear tweaks" })
+    );
     await waitFor(() => expect(mockedApi.clearRecipeDelta).toHaveBeenCalledWith(7));
-    confirmSpy.mockRestore();
   });
 
   it("describes history events", async () => {

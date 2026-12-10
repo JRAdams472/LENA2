@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import AdminGate from "@/app/components/AdminGate";
 import DataTable from "@/app/components/DataTable";
 import CrudDialog, { FieldDef } from "@/app/components/CrudDialog";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
 import IngredientAutocomplete from "@/app/components/IngredientAutocomplete";
 import AllergenFlagsEditor from "@/app/components/AllergenFlagsEditor";
 import { AllergenFlag, Category, Ingredient } from "@/lib/types";
@@ -32,6 +33,7 @@ function IngredientsContent() {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogData, setDialogData] = useState<Record<string, unknown>>({});
+  const [deleteTarget, setDeleteTarget] = useState<Ingredient | null>(null);
   const [isCreate, setIsCreate] = useState(false);
   const [dialogError, setDialogError] = useState<Error | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -128,9 +130,12 @@ function IngredientsContent() {
   };
 
   const handleDelete = (row: Ingredient) => {
-    if (window.confirm(`Delete "${row.name}"?`)) {
-      deleteMutation.mutate(row);
-    }
+    setDeleteTarget(row);
+  };
+
+  const handleConfirmDelete = () => {
+    if (deleteTarget) deleteMutation.mutate(deleteTarget);
+    setDeleteTarget(null);
   };
 
   // Only "name" is server-sortable — category is a join and the rest have
@@ -200,6 +205,7 @@ function IngredientsContent() {
         fields={ingredientFields}
         values={dialogData}
         error={dialogError}
+        saving={saveMutation.isPending}
         extraFields={
           <>
             <Autocomplete<Category>
@@ -236,6 +242,16 @@ function IngredientsContent() {
         }
         onClose={() => setDialogOpen(false)}
         onSave={(values) => saveMutation.mutate(values)}
+      />
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete Ingredient"
+        message={deleteTarget ? `Delete "${deleteTarget.name}"? This cannot be undone.` : ""}
+        confirmLabel="Delete"
+        destructive
+        busy={deleteMutation.isPending}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
       />
       <Dialog
         open={mergeSource !== null}

@@ -54,6 +54,26 @@ function timeOptions(granularity: number): string[] {
   return out;
 }
 
+// Snap a typed "HH:mm" to the nearest slot at the event granularity —
+// the slot grid is the event's structure, but typing beats scrolling
+// through 96 options to find 18:00.
+function snapToSlot(time: string, slots: string[]): string {
+  const [h, m] = time.split(":").map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return time;
+  const minutes = h * 60 + m;
+  let best = slots[0];
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const t of slots) {
+    const [sh, sm] = t.split(":").map(Number);
+    const dist = Math.abs(sh * 60 + sm - minutes);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = t;
+    }
+  }
+  return best ?? time;
+}
+
 // Default serve time for a new dish: the slot nearest 18:00 (dinner).
 // slots[0] is always 00:00 — a meaningless default for a meal event.
 function nearestSlot(slots: string[], targetMinutes = 18 * 60): string {
@@ -760,21 +780,24 @@ export default function EventDetailPage({
                   ))}
                 </Select>
               </FormControl>
-              <FormControl fullWidth margin="dense">
-                <InputLabel id="slot-time-label">Serve At</InputLabel>
-                <Select
-                  labelId="slot-time-label"
-                  label="Serve At"
-                  value={form.time}
-                  onChange={(e) => setForm({ ...form, time: e.target.value })}
-                >
-                  {slots.map((t) => (
-                    <MenuItem key={t} value={t}>
-                      {t}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+              <TextField
+                label="Serve At"
+                type="time"
+                fullWidth
+                margin="dense"
+                value={form.time}
+                onChange={(e) => setForm({ ...form, time: e.target.value })}
+                onBlur={() =>
+                  setForm((f) =>
+                    f ? { ...f, time: snapToSlot(f.time, slots) } : f
+                  )
+                }
+                slotProps={{
+                  htmlInput: { step: granularity * 60 },
+                  inputLabel: { shrink: true },
+                }}
+                helperText={`Snaps to the event's ${granularity}-minute slots`}
+              />
               <TextField
                 label="Servings"
                 type="number"

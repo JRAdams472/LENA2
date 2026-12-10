@@ -8,6 +8,7 @@ import Link from "next/link";
 import { api, asEntity } from "@/lib/api";
 import DataTable from "@/app/components/DataTable";
 import CrudDialog, { FieldDef } from "@/app/components/CrudDialog";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
 import { MealPlan } from "@/lib/types";
 
 const WEEKDAYS = [
@@ -62,6 +63,7 @@ export default function MealPlansPage() {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogData, setDialogData] = useState<Record<string, unknown>>({});
+  const [deleteTarget, setDeleteTarget] = useState<Record<string, unknown> | null>(null);
   const [isCreate, setIsCreate] = useState(false);
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -109,9 +111,12 @@ export default function MealPlansPage() {
   };
 
   const handleDelete = (row: Record<string, unknown>) => {
-    if (window.confirm("Delete this meal plan?")) {
-      deleteMutation.mutate(row);
-    }
+    setDeleteTarget(row);
+  };
+
+  const handleConfirmDelete = () => {
+    if (deleteTarget) deleteMutation.mutate(deleteTarget);
+    setDeleteTarget(null);
   };
 
   const handleSave = (values: Record<string, unknown>) => {
@@ -120,13 +125,18 @@ export default function MealPlansPage() {
   };
 
   const extraActions = (row: Record<string, unknown>) => (
-    <Button
-      size="small"
-      component={Link}
-      href={`/member/meal-plans/${row.mealPlanID as number}`}
-    >
-      Manage
-    </Button>
+    <>
+      <Button size="small" onClick={() => handleEdit(row)}>
+        Details
+      </Button>
+      <Button
+        size="small"
+        component={Link}
+        href={`/member/meal-plans/${row.mealPlanID as number}`}
+      >
+        Manage
+      </Button>
+    </>
   );
 
   return (
@@ -138,7 +148,6 @@ export default function MealPlansPage() {
         isLoading={listQuery.isLoading}
         error={(listQuery.error ?? deleteMutation.error) as Error | null}
         onCreate={handleCreate}
-        onEdit={handleEdit}
         onDelete={handleDelete}
         extraActions={extraActions}
         serverSort={(key, desc) => {
@@ -167,6 +176,17 @@ export default function MealPlansPage() {
         saving={createMutation.isPending || updateMutation.isPending}
         onClose={() => setDialogOpen(false)}
         onSave={handleSave}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete Meal Plan"
+        message="Delete this meal plan? Its slots will be lost. This cannot be undone."
+        confirmLabel="Delete"
+        destructive
+        busy={deleteMutation.isPending}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
       />
     </Box>
   );

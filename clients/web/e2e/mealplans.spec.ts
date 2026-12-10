@@ -35,7 +35,7 @@ test.describe("meal plans", () => {
       const genDialog = page.getByRole("dialog");
       await genDialog.getByLabel("Meal plan").click();
       await page.getByRole("option", { name: planName }).click();
-      await genDialog.getByRole("button", { name: "Save" }).click();
+      await genDialog.getByRole("button", { name: "Generate" }).click();
 
       // Success navigates to the new list's detail page.
       await expect(page).toHaveURL(/\/grocery-lists\/\d+/);

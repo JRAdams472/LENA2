@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom";
 import { Suspense } from "react";
 import userEvent from "@testing-library/user-event";
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor , within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import MealPlansPage from "@/app/member/meal-plans/page";
@@ -147,7 +147,7 @@ describe("meal plans page", () => {
     renderPage(<MealPlansPage />);
     await waitFor(() => screen.getByText("Plan 1"));
     const row = screen.getByText("Plan 1").closest("tr")!;
-    fireEvent.click(row.querySelectorAll("button")[0]);
+    fireEvent.click(within(row).getByRole("button", { name: "Details" }));
     fireEvent.change(await screen.findByLabelText("Plan Name"), { target: { value: "Plan 1 Updated" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
@@ -189,8 +189,10 @@ describe("meal plans page", () => {
     renderPage(<MealPlansPage />);
     await waitFor(() => screen.getByText("Plan 1"));
     const row = screen.getByText("Plan 1").closest("tr")!;
-    const buttons = row.querySelectorAll("button");
-    fireEvent.click(buttons[1]);
+    fireEvent.click(row.querySelector('[data-testid="row-delete-button"]')!);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteMealPlan") && b.variables.id === "1")).toBe(true);
     });
@@ -271,7 +273,7 @@ describe("meal plan detail page", () => {
   it("generates a grocery list", async () => {
     await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
     await waitFor(() => screen.getByText("Plan 1"));
-    fireEvent.click(screen.getByRole("button", { name: /generate grocery list/i }));
+    fireEvent.click(screen.getByRole("button", { name: /create grocery list/i }));
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("generateGroceryList"))).toBe(true);
       expect(mockPush).toHaveBeenCalledWith("/member/grocery-lists/2");
@@ -609,8 +611,9 @@ describe("meal plan detail page", () => {
         const body = getBodies().find((b) => b.query.includes("addMealSlot"));
         expect(body?.variables.input.recipeId).toBe("5");
       });
-      // The taken suggestion is filtered out of the list.
-      await waitFor(() => expect(screen.queryByText("Light lunch")).not.toBeInTheDocument());
+      // The card stays with explicit feedback rather than silently vanishing.
+      await screen.findByText("Added to plan");
+      expect(screen.queryByRole("button", { name: "Add to plan" })).not.toBeInTheDocument();
     });
 
     it("hides Suggest Meals when AI is unavailable", async () => {
