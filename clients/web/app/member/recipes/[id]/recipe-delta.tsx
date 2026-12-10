@@ -46,6 +46,7 @@ import {
   Unit,
 } from "@/lib/types";
 import IngredientAutocomplete from "@/app/components/IngredientAutocomplete";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
 
 let draftSeq = 0;
 const nextKey = () => `new-${++draftSeq}`;
@@ -638,6 +639,7 @@ export function RecipeDeltaPanel({
   const [addOptional, setAddOptional] = useState(false);
   // add-step form — position is picked relative to canonical steps, same
   // model as the recipe editor: "beginning", "end", or `after-<stepId>`.
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [addStepPosition, setAddStepPosition] = useState("end");
   const [addInstruction, setAddInstruction] = useState("");
   const [addDuration, setAddDuration] = useState("");
@@ -996,11 +998,7 @@ export function RecipeDeltaPanel({
           <Button
             size="small"
             color="error"
-            onClick={() => {
-              if (window.confirm("Remove every household tweak from this recipe?")) {
-                clearMutation.mutate();
-              }
-            }}
+            onClick={() => setClearConfirmOpen(true)}
             disabled={clearMutation.isPending}
           >
             Clear all tweaks
@@ -1017,6 +1015,19 @@ export function RecipeDeltaPanel({
           </Typography>
         )}
       </Box>
+      <ConfirmDialog
+        open={clearConfirmOpen}
+        title="Clear All Tweaks"
+        message="Remove every household tweak from this recipe? The canonical recipe is unaffected."
+        confirmLabel="Clear tweaks"
+        destructive
+        busy={clearMutation.isPending}
+        onConfirm={() => {
+          clearMutation.mutate();
+          setClearConfirmOpen(false);
+        }}
+        onClose={() => setClearConfirmOpen(false)}
+      />
 
       <Divider sx={{ my: 2 }} />
       <Typography variant="subtitle2" color="text.secondary" gutterBottom>

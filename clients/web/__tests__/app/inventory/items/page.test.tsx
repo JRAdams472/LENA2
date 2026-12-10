@@ -265,12 +265,12 @@ describe("items page", () => {
     });
   });
 
-  it("toggles favorite instantly via the column chip", async () => {
+  it("toggles favorite instantly via the column star", async () => {
     renderPage();
     await waitFor(() => screen.getByText("Milk"));
     const row = screen.getByText("Milk").closest("tr")!;
-    // One interaction — the chip toggles in place, no dialog.
-    fireEvent.click(within(row).getByRole("button", { name: "No" }));
+    // One interaction — the star toggles in place, no dialog.
+    fireEvent.click(within(row).getByRole("button", { name: "Add to favorites" }));
     await waitFor(() => {
       expect(
         getBodies().some(

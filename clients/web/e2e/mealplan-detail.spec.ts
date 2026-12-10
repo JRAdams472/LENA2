@@ -39,7 +39,7 @@ test.describe("meal plan detail", () => {
         page.getByRole("heading", { name: "Weekly Grid" })
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Generate Grocery List" })
+        page.getByRole("button", { name: "Create Grocery List" })
       ).toBeVisible();
 
       // Empty cells show a soft empty label; open the first one

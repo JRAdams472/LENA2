@@ -83,11 +83,11 @@ test.describe("wine", () => {
       await dialog.getByRole("button", { name: "Save" }).click();
       await expect(dialog).not.toBeVisible();
 
-      // Search narrows to the new bottle.
+      // Search narrows to the new bottle — the field is debounced and
+      // applies without a submit button.
       await page.getByLabel("Search").fill(vineyard);
-      await page.getByRole("button", { name: "Search" }).click();
       const row = page.getByRole("row", { name: new RegExp(vineyard) });
-      await expect(row).toBeVisible();
+      await expect(row).toBeVisible({ timeout: 10000 });
 
       // Capture the id for API cleanup, then delete via the UI.
       const listed = await graphql<{
@@ -102,7 +102,7 @@ test.describe("wine", () => {
           (b) => (b as { vineyard?: string }).vineyard === vineyard
         )?.id ?? null;
 
-      await row.locator("button").nth(1).click();
+      await row.getByTestId("row-delete-button").click();
       // Destructive delete goes through a ConfirmDialog now.
       await page
         .getByRole("dialog")

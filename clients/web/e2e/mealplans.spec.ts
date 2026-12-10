@@ -35,7 +35,7 @@ test.describe("meal plans", () => {
       const genDialog = page.getByRole("dialog");
       await genDialog.getByLabel("Meal plan").click();
       await page.getByRole("option", { name: planName }).click();
-      await genDialog.getByRole("button", { name: "Save" }).click();
+      await genDialog.getByRole("button", { name: "Generate" }).click();
 
       // Success navigates to the new list's detail page.
       await expect(page).toHaveURL(/\/grocery-lists\/\d+/);
@@ -94,7 +94,7 @@ test.describe("meal plans", () => {
     await expect(
       dialog.getByLabel("Meal plan")
     ).toContainText("Manual list (no meal plan)");
-    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByRole("button", { name: "Generate" }).click();
 
     // Success navigates to the new (empty) list's detail page.
     await expect(page).toHaveURL(/\/grocery-lists\/\d+/);
@@ -122,16 +122,19 @@ test.describe("meal plans", () => {
     const row = page.getByRole("row", { name: new RegExp(planName) });
     await expect(row).toBeVisible();
 
-    await row.locator("button").first().click();
+    await row.getByRole("button", { name: "Details" }).click();
     dialog = page.getByRole("dialog");
     const renamed = `${planName} v2`;
     await dialog.getByLabel("Plan Name").fill(renamed);
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText(renamed)).toBeVisible();
 
-    page.once("dialog", (d) => d.accept());
     const row2 = page.getByRole("row", { name: new RegExp(renamed) });
-    await row2.locator("button").nth(1).click();
+    await row2.getByTestId("row-delete-button").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
     await expect(page.getByText(renamed)).toHaveCount(0);
   });
 });

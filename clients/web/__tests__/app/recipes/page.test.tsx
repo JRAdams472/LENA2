@@ -196,6 +196,9 @@ describe("recipes page", () => {
     await waitFor(() => screen.getByText("Pasta"));
     const row = screen.getByText("Pasta").closest("tr")!;
     fireEvent.click(row.querySelector('[data-testid="row-delete-button"]')!);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteRecipe") && b.variables.id === "1")).toBe(true);
     });
@@ -503,6 +506,9 @@ describe("recipe detail page", () => {
     const stepRow = screen.getByText("Boil water").closest("[class*=MuiBox-root]") as HTMLElement;
     const deleteButton = stepRow?.querySelectorAll("button")[1];
     if (deleteButton) fireEvent.click(deleteButton);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("updateRecipe"))).toBe(true);
     });

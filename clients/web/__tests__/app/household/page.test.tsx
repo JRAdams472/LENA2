@@ -158,17 +158,18 @@ describe("household page", () => {
   });
 
   it("owner removes a member after confirmation", async () => {
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
     renderPage();
     await screen.findByText("Mate");
     await userEvent.click(
       screen.getByRole("button", { name: /manage mate/i })
     );
     await userEvent.click(await screen.findByText("Remove from household"));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" })
+    );
     await waitFor(() =>
       expect(mockedApi.removeHouseholdMember).toHaveBeenCalledWith(9)
     );
-    confirm.mockRestore();
   });
 
   it("hides manage controls from plain members", async () => {
@@ -366,7 +367,6 @@ describe("household page", () => {
   });
 
   it("leaves a non-active household from the list", async () => {
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
     mockedApi.getMyHouseholds.mockResolvedValue([
       household,
       {
@@ -382,10 +382,12 @@ describe("household page", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /leave beach house/i })
     );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Leave" })
+    );
     await waitFor(() =>
       expect(mockedApi.leaveHousehold).toHaveBeenCalledWith(77)
     );
-    confirm.mockRestore();
   });
 
   it("creates a household through the dialog", async () => {
@@ -460,16 +462,17 @@ describe("household page", () => {
   });
 
   it("leaves the household after confirmation", async () => {
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
     renderPage();
     await screen.findByText("Mate");
     await userEvent.click(
       screen.getByRole("button", { name: /leave household/i })
     );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Leave" })
+    );
     await waitFor(() =>
       expect(mockedApi.leaveHousehold).toHaveBeenCalledWith(42)
     );
-    confirm.mockRestore();
   });
 
   it("offers the sole member a dissolve action instead of leave", async () => {

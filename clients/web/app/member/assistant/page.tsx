@@ -15,6 +15,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import { useAssistant } from "@/lib/ai/useAssistant";
+import { WEBLLM_MODELS, DEFAULT_WEBLLM_MODEL } from "@/lib/ai/engines/webllm";
 import type { AssistantResult } from "@/lib/ai/types";
 
 interface ChatMessage {
@@ -169,7 +170,9 @@ export default function AssistantPage() {
           }
         >
           This browser can run Dot locally — answers would be generated on your
-          device instead of the server.
+          device instead of the server. Enabling downloads the model (
+          {WEBLLM_MODELS[DEFAULT_WEBLLM_MODEL].sizeLabel}) once; it stays on
+          this device.
         </Alert>
       )}
       {dot.status === "downloading" && dot.download && (
@@ -210,13 +213,17 @@ export default function AssistantPage() {
         ))}
       </Stack>
 
-      {messages.length === 0 && (
-        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap" }} useFlexGap>
-          {QUICK_PROMPTS.map((p) => (
-            <Chip key={p} label={p} onClick={() => send(p)} />
-          ))}
-        </Stack>
-      )}
+      <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap" }} useFlexGap>
+        {QUICK_PROMPTS.map((p) => (
+          <Chip
+            key={p}
+            label={p}
+            onClick={() => send(p)}
+            disabled={ask.isPending}
+            variant={messages.length === 0 ? "filled" : "outlined"}
+          />
+        ))}
+      </Stack>
 
       <Stack spacing={1.5} sx={{ mb: 2 }}>
         {messages.map((m) => (
@@ -248,6 +255,9 @@ export default function AssistantPage() {
             <Typography variant="body2" color="text.secondary">
               Dot is thinking…
             </Typography>
+            <Button size="small" onClick={() => ask.reset()}>
+              Cancel
+            </Button>
           </Stack>
         )}
       </Stack>

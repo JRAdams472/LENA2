@@ -23,6 +23,7 @@ import { useTheme } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import CloseIcon from "@mui/icons-material/Close";
+import CheckIcon from "@mui/icons-material/Check";
 import Autocomplete from "@mui/material/Autocomplete";
 import * as aiSuggest from "@/lib/ai/suggest";
 import { useLocalEngineReady } from "@/lib/ai/engineStore";
@@ -712,6 +713,7 @@ export default function MealPlanDetailPage({
   const [slotDirty, setSlotDirty] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<MealPlanSuggestion[] | null>(null);
+  const [addedSuggestions, setAddedSuggestions] = useState<Set<string>>(new Set());
 
   const localAIReady = useLocalEngineReady();
   const aiQuery = useQuery({
@@ -724,7 +726,10 @@ export default function MealPlanDetailPage({
 
   const suggestMutation = useMutation({
     mutationFn: () => aiSuggest.suggestMeals(planId, 6),
-    onSuccess: setSuggestions,
+    onSuccess: (batch) => {
+      setAddedSuggestions(new Set());
+      setSuggestions(batch);
+    },
   });
 
   const addSuggestionMutation = useMutation({
@@ -747,10 +752,10 @@ export default function MealPlanDetailPage({
     onSuccess: (_, s) => {
       queryClient.invalidateQueries({ queryKey: ["mealPlan", planId] });
       queryClient.invalidateQueries({ queryKey: ["mealPlanNutrition", planId] });
-      setSuggestions((prev) =>
-        prev?.filter(
-          (x) => !(x.dayOfWeek === s.dayOfWeek && x.mealType === s.mealType)
-        ) ?? prev
+      // The card stays with an "Added" state rather than vanishing —
+      // silent disappearance read as the click not registering.
+      setAddedSuggestions((prev) =>
+        new Set(prev).add(`${s.dayOfWeek}-${s.mealType}-${s.recipe.recipeID}`)
       );
     },
   });
@@ -940,8 +945,9 @@ export default function MealPlanDetailPage({
               variant="contained"
               onClick={() => generateGroceryListMutation.mutate()}
               disabled={generateGroceryListMutation.isPending}
+              title="Creates a new grocery list from this week's meals — any lists you already have are kept"
             >
-              Generate Grocery List
+              Create Grocery List
             </Button>
           </Box>
         </Box>
@@ -1018,14 +1024,25 @@ export default function MealPlanDetailPage({
                     ))}
                   </Box>
                 )}
-                <Button
-                  size="small"
-                  variant="contained"
-                  onClick={() => addSuggestionMutation.mutate(s)}
-                  disabled={addSuggestionMutation.isPending}
-                >
-                  Add to plan
-                </Button>
+                {addedSuggestions.has(
+                  `${s.dayOfWeek}-${s.mealType}-${s.recipe.recipeID}`
+                ) ? (
+                  <Chip
+                    size="small"
+                    color="success"
+                    icon={<CheckIcon />}
+                    label="Added to plan"
+                  />
+                ) : (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    onClick={() => addSuggestionMutation.mutate(s)}
+                    disabled={addSuggestionMutation.isPending}
+                  >
+                    Add to plan
+                  </Button>
+                )}
               </Paper>
             ))}
           </Box>

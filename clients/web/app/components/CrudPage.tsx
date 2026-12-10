@@ -13,6 +13,7 @@ import TextField from "@mui/material/TextField";
 import { PagedResult } from "@/lib/types";
 import DataTable from "./DataTable";
 import CrudDialog, { FieldDef } from "./CrudDialog";
+import ConfirmDialog from "./ConfirmDialog";
 
 interface FilterDef<T> {
   label: string;
@@ -62,6 +63,7 @@ export default function CrudPage<T extends object>({
   const [activeOnly, setActiveOnly] = useState(false);
   const [filterId, setFilterId] = useState<string>("");
   const [dialogError, setDialogError] = useState<Error | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<T | null>(null);
   const [tableError, setTableError] = useState<Error | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -154,9 +156,12 @@ export default function CrudPage<T extends object>({
 
   const handleDelete = (row: T) => {
     setTableError(null);
-    if (window.confirm(`Delete this ${title.toLowerCase()}?`)) {
-      deleteMutation.mutate(row);
-    }
+    setDeleteTarget(row);
+  };
+
+  const handleConfirmDelete = () => {
+    if (deleteTarget) deleteMutation.mutate(deleteTarget);
+    setDeleteTarget(null);
   };
 
   const handleSave = (values: Record<string, unknown>) => {
@@ -245,8 +250,20 @@ export default function CrudPage<T extends object>({
         fields={fields}
         values={dialogData}
         error={dialogError}
+        saving={createMutation.isPending || updateMutation.isPending}
         onClose={handleClose}
         onSave={handleSave}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={`Delete ${title}`}
+        message={`Delete this ${title.toLowerCase()}? This cannot be undone.`}
+        confirmLabel="Delete"
+        destructive
+        busy={deleteMutation.isPending}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
       />
     </Box>
   );

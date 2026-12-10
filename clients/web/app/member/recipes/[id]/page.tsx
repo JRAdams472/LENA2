@@ -35,6 +35,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import * as aiSuggest from "@/lib/ai/suggest";
 import { useLocalEngineReady } from "@/lib/ai/engineStore";
 import { AllergyWarningsAlert, AllergenFlagsLine } from "@/app/components/AllergyWarning";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import { Ingredient, Item, PairingSuggestion, Recipe, RecipeItem, RecipeStep, RecipeView } from "@/lib/types";
 import IngredientAutocomplete from "@/app/components/IngredientAutocomplete";
@@ -78,6 +79,7 @@ export default function RecipeDetailPage() {
   const queryClient = useQueryClient();
 
   const [selectedIngredient, setSelectedIngredient] = useState<Ingredient | null>(null);
+  const [deleteStepTarget, setDeleteStepTarget] = useState<RecipeStep | null>(null);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [portion, setPortion] = useState("");
   const [unit, setUnit] = useState("");
@@ -441,9 +443,12 @@ export default function RecipeDetailPage() {
   };
 
   const handleDeleteStep = (step: RecipeStep) => {
-    if (window.confirm("Delete this step?")) {
-      deleteStepMutation.mutate(step.recipeStepID);
-    }
+    setDeleteStepTarget(step);
+  };
+
+  const handleConfirmDeleteStep = () => {
+    if (deleteStepTarget) deleteStepMutation.mutate(deleteStepTarget.recipeStepID);
+    setDeleteStepTarget(null);
   };
 
   const sortedSteps = [...(recipeStepsQuery.data ?? [])].sort(
@@ -1147,6 +1152,17 @@ export default function RecipeDetailPage() {
           </Box>
         ))}
       </Paper>
+
+      <ConfirmDialog
+        open={deleteStepTarget !== null}
+        title="Delete Step"
+        message="Delete this step? This cannot be undone."
+        confirmLabel="Delete"
+        destructive
+        busy={deleteStepMutation.isPending}
+        onConfirm={handleConfirmDeleteStep}
+        onClose={() => setDeleteStepTarget(null)}
+      />
     </Box>
   );
 }

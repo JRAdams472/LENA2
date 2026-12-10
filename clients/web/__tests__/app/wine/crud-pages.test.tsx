@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor , within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import CountriesPage from "@/app/member/wine/countries/page";
@@ -109,6 +109,9 @@ describe("countries page", () => {
     const row = screen.getByText("France").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteCountry"))).toBe(true);
     });
@@ -173,6 +176,9 @@ describe("grape varieties page", () => {
     const row = screen.getByText("Cabernet Sauvignon").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteGrapeVariety"))).toBe(true);
     });
@@ -263,6 +269,9 @@ describe("regions page", () => {
     const row = screen.getByText("Bordeaux").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteRegion"))).toBe(true);
     });
@@ -320,6 +329,9 @@ describe("types page", () => {
     const row = screen.getByText("Red").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteType"))).toBe(true);
     });
@@ -385,6 +397,9 @@ describe("vintages page", () => {
     const row = screen.getByText("2019").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteVintage"))).toBe(true);
     });
@@ -458,6 +473,9 @@ describe("wine flavor profiles page", () => {
     const row = screen.getByText("Fruity").closest("tr")!;
     const buttons = row.querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
     await waitFor(() => {
       expect(getBodies().some((b) => b.query.includes("deleteWineFlavorProfile"))).toBe(true);
     });

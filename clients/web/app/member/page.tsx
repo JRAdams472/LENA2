@@ -1,6 +1,6 @@
 "use client";
 
-import { createElement, useMemo } from "react";
+import { createElement, useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -185,6 +185,32 @@ export default function Dashboard() {
     queryFn: () => api.getSuggestedRestockItems(5),
   });
 
+  // Restock rows can add straight into the most recent grocery list —
+  // one active shopping list at a time is the household norm, so the
+  // newest list is the right destination. No list yet means no affordance
+  // (the section already links to the lists page).
+  const latestListQuery = useQuery({
+    queryKey: ["groceryLists"],
+    queryFn: () => api.getGroceryLists(),
+  });
+  const latestList = latestListQuery.data?.[0];
+  const addRestockMutation = useMutation({
+    mutationFn: (it: { itemID: number }) =>
+      api.addGroceryListItem(latestList!.groceryListID, {
+        itemID: it.itemID,
+        ingredientID: null,
+        manualItemName: null,
+        quantityNeeded: 1,
+        unitOfMeasure: null,
+        source: "Restock",
+        isChecked: false,
+      } as Parameters<typeof api.addGroceryListItem>[1]),
+    onSuccess: (_, it) => {
+      setAddedRestock((prev) => new Set(prev).add(it.itemID));
+      queryClient.invalidateQueries({ queryKey: ["groceryLists"] });
+    },
+  });
+
   const queryClient = useQueryClient();
   const { me } = useMe();
   // A household I solely own is merge-eligible on invite accept — the
@@ -217,6 +243,8 @@ export default function Dashboard() {
       queryClient.invalidateQueries({ queryKey: ["myHousehold"] });
     },
   });
+
+  const [addedRestock, setAddedRestock] = useState<Set<number>>(new Set());
 
   const todaySlots = useMemo(() => {
     if (!planQuery.data?.mealSlots) return [];
@@ -564,9 +592,33 @@ export default function Dashboard() {
                         }}
                       />
                     )}
+                    {latestList &&
+                      (addedRestock.has(it.itemID) ? (
+                        <Chip
+                          size="small"
+                          color="success"
+                          label={`Added to ${latestList.mealPlanName ?? "list"}`}
+                          sx={{ ml: "auto" }}
+                        />
+                      ) : (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          sx={{ ml: "auto" }}
+                          disabled={addRestockMutation.isPending}
+                          onClick={() => addRestockMutation.mutate(it)}
+                        >
+                          Add to list
+                        </Button>
+                      ))}
                   </Box>
                 );
               })}
+              {addRestockMutation.error && (
+                <Alert severity="error">
+                  {(addRestockMutation.error as Error).message}
+                </Alert>
+              )}
             </Box>
           </Paper>
         )}

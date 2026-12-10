@@ -847,7 +847,7 @@ export default function GroceryListDetailPage({
         itemID: addPick?.kind === "item" ? addPick.id : null,
         ingredientID: addPick?.kind === "ingredient" ? addPick.id : null,
         manualItemName: addPick ? null : addInput,
-        quantityNeeded: Number(manual.quantityNeeded),
+        quantityNeeded: manual.quantityNeeded === "" ? 1 : Number(manual.quantityNeeded),
         unitOfMeasure: manual.unitOfMeasure,
         source: "Manual",
         isChecked: false,
@@ -862,7 +862,7 @@ export default function GroceryListDetailPage({
   });
 
   const handleAddManual = () => {
-    if ((addPick || addInput.trim() !== "") && manual.quantityNeeded !== "") {
+    if (addPick || addInput.trim() !== "") {
       addManualMutation.mutate();
     }
   };
@@ -1159,9 +1159,7 @@ export default function GroceryListDetailPage({
           <Button
             variant="contained"
             onClick={handleAddManual}
-            disabled={
-              (!addPick && addInput.trim() === "") || manual.quantityNeeded === ""
-            }
+            disabled={!addPick && addInput.trim() === ""}
           >
             Add
           </Button>

@@ -6,6 +6,7 @@ import IconButton from "@mui/material/IconButton";
 import Snackbar from "@mui/material/Snackbar";
 import CloseIcon from "@mui/icons-material/Close";
 import SmartphoneIcon from "@mui/icons-material/Smartphone";
+import Link from "@mui/material/Link";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 
@@ -15,7 +16,10 @@ const DISMISSED_KEY = "lena_app_prompt_dismissed";
 // Member chrome only — the marketing site never shows this (there is no
 // marketing app), and dismissal is remembered per device in localStorage
 // so it can never become a recurring nag.
-// TODO: link the Play Store / install instructions once the app is published.
+// The store link appears once the app is published and the build-time URL
+// is configured — until then the copy stands alone (LEN-192).
+const APP_URL = process.env.NEXT_PUBLIC_MOBILE_APP_URL;
+
 export default function AppSwitchPrompt() {
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
@@ -67,6 +71,20 @@ export default function AppSwitchPrompt() {
       >
         Using LENA on a phone? The mobile app is built for shopping, cook
         mode, and pantry scanning — everything here syncs with it.
+        {APP_URL && (
+          <>
+            {" "}
+            <Link
+              href={APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              color="inherit"
+              underline="always"
+            >
+              Get the app
+            </Link>
+          </>
+        )}
       </Alert>
     </Snackbar>
   );

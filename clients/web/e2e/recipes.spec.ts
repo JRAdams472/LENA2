@@ -38,8 +38,11 @@ test.describe("recipes", () => {
     await page.getByLabel("Search").fill(name);
     const row2 = page.getByRole("row", { name: new RegExp(name) });
     await expect(row2).toBeVisible();
-    page.once("dialog", (d) => d.accept());
     await row2.getByTestId("row-delete-button").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
     await expect(page.getByText(name)).toHaveCount(0);
   });
 

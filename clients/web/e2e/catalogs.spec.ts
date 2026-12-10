@@ -95,9 +95,13 @@ async function createViaDialog(page: Page, fields: FieldFill[]) {
 }
 
 async function deleteRow(page: Page, text: string) {
-  page.once("dialog", (d) => d.accept());
   const row = page.getByRole("row").filter({ hasText: text }).first();
   await row.getByRole("button", { name: "Delete" }).click();
+  // Destructive actions confirm through the app's ConfirmDialog.
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete" })
+    .click();
 }
 
 // Refetch-dependent assertions: a row appears/disappears only once the

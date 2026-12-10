@@ -59,9 +59,13 @@ test.describe("recipe detail", () => {
         .click();
       await expect(page.getByText(step1v2)).toBeVisible();
 
-      // Delete the step.
-      page.once("dialog", (d) => d.accept());
+      // Delete the step — destructive actions confirm through the
+      // app's ConfirmDialog.
       await page.getByRole("button", { name: "Delete" }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Delete" })
+        .click();
       await expect(page.getByText(step1v2)).toHaveCount(0);
       await expect(page.getByText("No steps")).toBeVisible();
     } finally {

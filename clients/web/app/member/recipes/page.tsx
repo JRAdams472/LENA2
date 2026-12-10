@@ -27,6 +27,8 @@ import * as aiSuggest from "@/lib/ai/suggest";
 import { useLocalEngineReady } from "@/lib/ai/engineStore";
 import { api, asEntity, ApiError } from "@/lib/api";
 import DataTable from "@/app/components/DataTable";
+import FavoriteToggle from "@/app/components/FavoriteToggle";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
 import CrudDialog, { FieldDef } from "@/app/components/CrudDialog";
 import RecipePreviewDialog from "./RecipePreviewDialog";
 import { AllergyWarningChip } from "@/app/components/AllergyWarning";
@@ -48,6 +50,7 @@ function toRow(recipe: Recipe) {
         ? null
         : (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0),
     isActive: recipe.isActive,
+    isFavorite: recipe.isFavorite,
     allergyWarnings: recipe.allergyWarnings,
   };
 }
@@ -93,15 +96,14 @@ const recipeTableFields: FieldDef<RecipeRow>[] = [
 // Dialog fields: only what CreateRecipeInput actually accepts. The table
 // fields can't be reused — allergyWarnings is computed server-side and
 // isActive isn't part of the recipe input, so both rendered as dead,
-// un-writable controls. isFavorite isn't part of the input either, but
-// it's a real write — handleSave routes it through setRecipeFavorite.
+// un-writable controls. Favorite isn't here either: it flips instantly
+// from the row's star toggle, never through a form.
 const recipeFields: FieldDef<Recipe>[] = [
   { key: "recipeName", label: "Name" },
   { key: "description", label: "Description" },
   { key: "prepTimeMinutes", label: "Prep Time", type: "number" },
   { key: "cookTimeMinutes", label: "Cook Time", type: "number" },
   { key: "servings", label: "Servings", type: "number" },
-  { key: "isFavorite", label: "Favorite", type: "boolean" },
 ];
 
 export default function RecipesPage() {
@@ -109,6 +111,7 @@ export default function RecipesPage() {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogData, setDialogData] = useState<Record<string, unknown>>({});
+  const [deleteTarget, setDeleteTarget] = useState<Record<string, unknown> | null>(null);
   const [isCreate, setIsCreate] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -204,6 +207,12 @@ export default function RecipesPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["recipes"] }),
   });
 
+  const setFavoriteMutation = useMutation({
+    mutationFn: ({ id, isFavorite }: { id: number; isFavorite: boolean }) =>
+      api.setRecipeFavorite(id, isFavorite),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["recipes"] }),
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (row: Record<string, unknown>) =>
       api.deleteRecipe(row.recipeID as number),
@@ -275,9 +284,12 @@ export default function RecipesPage() {
   };
 
   const handleDelete = (row: Record<string, unknown>) => {
-    if (window.confirm("Delete this recipe?")) {
-      deleteMutation.mutate(row);
-    }
+    setDeleteTarget(row);
+  };
+
+  const handleConfirmDelete = () => {
+    if (deleteTarget) deleteMutation.mutate(deleteTarget);
+    setDeleteTarget(null);
   };
 
   // Deep link from elsewhere (e.g. the meal-slot editor's "Create New
@@ -292,20 +304,11 @@ export default function RecipesPage() {
   }, []);
 
   const handleSave = async (values: Record<string, unknown>) => {
-    const favorite = Boolean(values.isFavorite);
-    const wantsFavChange = favorite !== Boolean(dialogData.isFavorite);
     try {
-      const saved = isCreate
-        ? await createMutation.mutateAsync(values)
-        : await updateMutation.mutateAsync(values);
-      const recipeID = (saved?.recipeID ?? values.recipeID) as number;
-      if (wantsFavChange && recipeID) {
-        try {
-          await api.setRecipeFavorite(recipeID, favorite);
-          queryClient.invalidateQueries({ queryKey: ["recipes"] });
-        } catch {
-          setSaveNotice("Recipe saved, but the favorite flag didn't apply.");
-        }
+      if (isCreate) {
+        await createMutation.mutateAsync(values);
+      } else {
+        await updateMutation.mutateAsync(values);
       }
       setDialogOpen(false);
     } catch {
@@ -334,11 +337,27 @@ export default function RecipesPage() {
       </Button>
     );
   };
-  const tableFields = recipeTableFields.map((f) =>
-    f.key === "recipeName" || f.key === "description"
-      ? { ...f, render: previewLink(f.key) }
-      : f
-  );
+  const tableFields: FieldDef<RecipeRow>[] = [
+    ...recipeTableFields.map((f) =>
+      f.key === "recipeName" || f.key === "description"
+        ? { ...f, render: previewLink(f.key) }
+        : f
+    ),
+    {
+      key: "isFavorite",
+      label: "Favorite",
+      sortable: false,
+      render: (row) => (
+        <FavoriteToggle
+          favorite={row.isFavorite}
+          pending={setFavoriteMutation.isPending}
+          onToggle={(fav) =>
+            setFavoriteMutation.mutate({ id: row.recipeID, isFavorite: fav })
+          }
+        />
+      ),
+    },
+  ];
 
   const extraActions = (row: Record<string, unknown>) => (
     <>
@@ -514,6 +533,16 @@ export default function RecipesPage() {
         saving={createMutation.isPending || updateMutation.isPending}
         onClose={() => setDialogOpen(false)}
         onSave={handleSave}
+      />
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete Recipe"
+        message="Delete this recipe? Its ingredients and steps will be lost. This cannot be undone."
+        confirmLabel="Delete"
+        destructive
+        busy={deleteMutation.isPending}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
       />
       <Dialog open={uploadOpen} onClose={() => setUploadOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Upload Recipe Scan</DialogTitle>

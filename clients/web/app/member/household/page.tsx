@@ -65,6 +65,12 @@ export default function HouseholdPage() {
   const [createName, setCreateName] = useState("");
   const [acceptFor, setAcceptFor] = useState<number | null>(null);
   const [dissolveOpen, setDissolveOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    run: () => void;
+  } | null>(null);
 
   const householdQuery = useQuery({
     queryKey: ["myHousehold"],
@@ -185,10 +191,9 @@ export default function HouseholdPage() {
       closeMenu();
       invalidate();
     },
-    onError: (e) => {
-      closeMenu();
-      onErr(e);
-    },
+    // On error the menu stays open — closing it strands the user far
+    // from the action that failed, and retrying is a legitimate response.
+    onError: onErr,
   });
   const removeMutation = useMutation({
     mutationFn: (userID: number) => api.removeHouseholdMember(userID),
@@ -197,10 +202,7 @@ export default function HouseholdPage() {
       closeMenu();
       invalidate();
     },
-    onError: (e) => {
-      closeMenu();
-      onErr(e);
-    },
+    onError: onErr,
   });
   const transferMutation = useMutation({
     mutationFn: (userID: number) => api.transferHouseholdOwnership(userID),
@@ -209,10 +211,7 @@ export default function HouseholdPage() {
       closeMenu();
       invalidate();
     },
-    onError: (e) => {
-      closeMenu();
-      onErr(e);
-    },
+    onError: onErr,
   });
 
   function closeMenu() {
@@ -310,15 +309,14 @@ export default function HouseholdPage() {
                       size="small"
                       color="error"
                       aria-label={`Leave ${householdName(h)}`}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            `Leave ${householdName(h)}? Your shared data stays with the household.`
-                          )
-                        ) {
-                          leaveMutation.mutate(h.householdID);
-                        }
-                      }}
+                      onClick={() =>
+                        setConfirmAction({
+                          title: "Leave Household",
+                          message: `Leave ${householdName(h)}? Your shared data stays with the household.`,
+                          confirmLabel: "Leave",
+                          run: () => leaveMutation.mutate(h.householdID),
+                        })
+                      }
                       disabled={leaveMutation.isPending}
                     >
                       Leave
@@ -357,7 +355,12 @@ export default function HouseholdPage() {
             <Button
               type="submit"
               variant="outlined"
-              disabled={renameMutation.isPending}
+              disabled={
+                renameMutation.isPending ||
+                nameDraft == null ||
+                nameDraft.trim() === "" ||
+                nameDraft === (household?.name ?? "")
+              }
             >
               Save
             </Button>
@@ -432,15 +435,14 @@ export default function HouseholdPage() {
           {menuFor && isOwner && (
             <MenuItem
               onClick={() => {
-                if (
-                  window.confirm(
-                    `Transfer ownership to ${userName(menuFor.user)}? You will become a regular member.`
-                  )
-                ) {
-                  transferMutation.mutate(menuFor.user.userID);
-                } else {
-                  closeMenu();
-                }
+                const target = menuFor;
+                closeMenu();
+                setConfirmAction({
+                  title: "Transfer Ownership",
+                  message: `Transfer ownership to ${userName(target.user)}? You will become a regular member.`,
+                  confirmLabel: "Transfer",
+                  run: () => transferMutation.mutate(target.user.userID),
+                });
               }}
             >
               Transfer ownership
@@ -449,15 +451,14 @@ export default function HouseholdPage() {
           {menuFor && canManage(menuFor) && (
             <MenuItem
               onClick={() => {
-                if (
-                  window.confirm(
-                    `Remove ${userName(menuFor.user)} from the household? They get a fresh empty pantry; their shared data stays here.`
-                  )
-                ) {
-                  removeMutation.mutate(menuFor.user.userID);
-                } else {
-                  closeMenu();
-                }
+                const target = menuFor;
+                closeMenu();
+                setConfirmAction({
+                  title: "Remove Member",
+                  message: `Remove ${userName(target.user)} from the household? They get a fresh empty pantry; their shared data stays here.`,
+                  confirmLabel: "Remove",
+                  run: () => removeMutation.mutate(target.user.userID),
+                });
               }}
             >
               Remove from household
@@ -468,13 +469,13 @@ export default function HouseholdPage() {
           <Button
             color="error"
             onClick={() => {
-              if (
-                window.confirm(
-                  "Leave this household? You will get a fresh empty pantry, cellar, meal plans, and grocery lists; your data stays with the household."
-                )
-              ) {
-                leaveMutation.mutate(household?.householdID);
-              }
+              setConfirmAction({
+                title: "Leave Household",
+                message:
+                  "Leave this household? You will get a fresh empty pantry, cellar, meal plans, and grocery lists; your data stays with the household.",
+                confirmLabel: "Leave",
+                run: () => leaveMutation.mutate(household?.householdID),
+              })
             }}
             disabled={leaveMutation.isPending}
           >
@@ -718,6 +719,18 @@ export default function HouseholdPage() {
         busy={leaveMutation.isPending}
         onConfirm={() => leaveMutation.mutate(household?.householdID)}
         onClose={() => setDissolveOpen(false)}
+      />
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={confirmAction?.title ?? ""}
+        message={confirmAction?.message ?? ""}
+        confirmLabel={confirmAction?.confirmLabel ?? "Confirm"}
+        destructive
+        onConfirm={() => {
+          confirmAction?.run();
+          setConfirmAction(null);
+        }}
+        onClose={() => setConfirmAction(null)}
       />
     </Box>
   );

@@ -162,7 +162,7 @@ describe("bottles page", () => {
     renderPage();
     await waitFor(() => screen.getByText("Chateau"));
     const row = screen.getByText("Chateau").closest("tr")!;
-    fireEvent.click(row.querySelectorAll("button")[0]);
+    fireEvent.click(row.querySelector('[data-testid="row-edit-button"]')!);
     fireEvent.change(await screen.findByLabelText("Vineyard"), { target: { value: "Chateau Updated" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
@@ -251,7 +251,7 @@ describe("bottles page", () => {
     renderPage();
     await waitFor(() => screen.getByText("Chateau"));
     const row = screen.getByText("Chateau").closest("tr")!;
-    fireEvent.click(row.querySelectorAll("button")[0]);
+    fireEvent.click(row.querySelector('[data-testid="row-edit-button"]')!);
     expect(await screen.findByLabelText("Quantity")).toBeInTheDocument();
     expect(screen.queryByLabelText("Vineyard")).toBeNull();
     fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Rack C" } });
@@ -270,8 +270,8 @@ describe("bottles page", () => {
     renderPage();
     await waitFor(() => screen.getByText("Chateau"));
     const row = screen.getByText("Chateau").closest("tr")!;
-    // Member rows expose only the edit action.
-    expect(row.querySelectorAll("button")).toHaveLength(1);
+    // Member rows expose quantity steppers, favorite, and edit — never delete.
+    expect(row.querySelector('[data-testid="row-delete-button"]')).toBeNull();
   });
 
   it("member can submit a new bottle for review and add it to the cellar", async () => {
