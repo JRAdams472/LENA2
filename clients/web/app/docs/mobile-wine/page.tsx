@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import {
   DocPage,
   DocLink,
+  DocList,
   P,
   Section,
   Screenshot,
@@ -28,9 +29,16 @@ export default function Page() {
         <P>{<Fragment key={3}>{"The Adjust form's bottle field opens a "}<strong key={0}>{"searchable bottom sheet"}</strong>{" instead of a long dropdown, so a large catalog stays usable:"}</Fragment>}</P>
         <Screenshot src={"/images/mobile-bottle-picker.png"} alt={"Mobile — the bottle picker: server-side search in a bottom sheet"} device="phone" />
       </Section>
+      <Section title={"Adding a bottle that isn't in the catalog"}>
+        <P>{<Fragment key={4}>{"The "}<strong key={0}>{"+"}</strong>{" action on the Bottles screen creates a catalog entry right from the phone. What happens next depends on your role:"}</Fragment>}</P>
+        <DocList items={[
+          <Fragment key={5}><strong key={0}>{"Admins"}</strong>{" create the bottle directly — it joins the shared catalog immediately."}</Fragment>,
+          <Fragment key={6}><strong key={0}>{"Members"}</strong>{" submit it for review instead: the bottle enters the pending queue with a \"pending admin review\" confirmation, and it shows a "}<strong key={1}>{"Pending"}</strong>{" badge in the bottle list until an admin approves it on the web. Anyone can contribute a find from a shop or tasting without waiting for a computer, while the shared catalog stays curated."}</Fragment>,
+        ]} />
+      </Section>
       <Section title={"Web-only"}>
-        <P>{<Fragment key={4}>{"The "}<strong key={0}>{"reference catalogs"}</strong>{" (types, countries, regions, vintages, grape varieties, flavor profiles) are admin-managed on the web — see "}<DocLink key={1} href="/docs/wine-cellar">{"Wine Cellar"}</DocLink>{". Mobile edits individual bottles against that shared vocabulary."}</Fragment>}</P>
-        <P>{<Fragment key={5}>{"← Back to "}<DocLink key={0} href="/docs/mobile-app">{"Using the Mobile App"}</DocLink>{" · See also "}<DocLink key={1} href="/docs/wine-cellar">{"Wine Cellar (web)"}</DocLink></Fragment>}</P>
+        <P>{<Fragment key={7}>{"The "}<strong key={0}>{"reference catalogs"}</strong>{" (types, countries, regions, vintages, grape varieties, flavor profiles) are admin-managed on the web — see "}<DocLink key={1} href="/docs/wine-cellar">{"Wine Cellar"}</DocLink>{". Mobile edits individual bottles against that shared vocabulary."}</Fragment>}</P>
+        <P>{<Fragment key={8}>{"← Back to "}<DocLink key={0} href="/docs/mobile-app">{"Using the Mobile App"}</DocLink>{" · See also "}<DocLink key={1} href="/docs/wine-cellar">{"Wine Cellar (web)"}</DocLink></Fragment>}</P>
       </Section>
     </DocPage>
   );

@@ -19,7 +19,7 @@ export default function Page() {
       <Section title={"Creating a list"}>
         <P>{<Fragment key={0}>{"Three ways:"}</Fragment>}</P>
         <DocList items={[
-          <Fragment key={1}>{"From a "}<strong key={0}>{"weekly meal plan"}</strong>{" page — "}<strong key={1}>{"Generate Grocery List"}</strong>{" (web)"}</Fragment>,
+          <Fragment key={1}>{"From a "}<strong key={0}>{"weekly meal plan"}</strong>{" page — "}<strong key={1}>{"Create Grocery List"}</strong>{" (web)"}</Fragment>,
           <Fragment key={2}>{"From the "}<strong key={0}>{"Grocery Lists"}</strong>{" page — "}<strong key={1}>{"Create"}</strong>{" and pick a plan from the dropdown (web and mobile both offer the same picker)"}</Fragment>,
           <Fragment key={3}>{"From the "}<strong key={0}>{"Grocery Lists"}</strong>{" page — "}<strong key={1}>{"Create"}</strong>{" and leave the default "}<strong key={2}>{"Manual list (no meal plan)"}</strong>{" selected"}</Fragment>,
         ]} />

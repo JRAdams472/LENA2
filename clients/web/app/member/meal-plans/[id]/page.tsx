@@ -1059,7 +1059,7 @@ export default function MealPlanDetailPage({
               variant="contained"
               onClick={() => generateGroceryListMutation.mutate()}
               disabled={generateGroceryListMutation.isPending}
-              title="Creates a new grocery list from this week's meals — any lists you already have are kept"
+              title="Generates this week's grocery list — refreshing the plan's existing list if there is one; your manual additions are kept"
             >
               Create Grocery List
             </Button>
