@@ -64,8 +64,8 @@ export default function Page() {
       <Section title={"Age gate for alcohol features"}>
         <P>{<Fragment key={23}>{"Wine pairing and cocktail suggestions require a "}<strong key={0}>{"birthdate on your profile showing 21+"}</strong>{". The check runs server-side in the suggestion resolvers — it can't be bypassed by a client. Without a birthdate the buttons stay hidden and the API returns an error explaining what's needed. Set it under "}<strong key={1}>{"Profile"}</strong>{" (web) — it's labeled \"Optional — unlocks wine pairing and cocktail suggestions (21+)\"."}</Fragment>}</P>
       </Section>
-      <Section title={"When AI is entirely off"}>
-        <P>{<Fragment key={24}>{"With no provider configured ("}<code key={0}>{"LENA_AI_PROVIDER"}</code>{" unset), every AI surface hides — no Ask Dot link, no suggestion buttons — and the app is otherwise identical. "}<code key={1}>{"LENA_AI_PROVIDER=mock"}</code>{" returns a deterministic canned answer for demos and tests, so screenshots and e2e runs never touch a real model."}</Fragment>}</P>
+      <Section title={"When the server provider is off"}>
+        <P>{<Fragment key={24}>{"Deployments can run with no server provider ("}<code key={0}>{"LENA_AI_PROVIDER"}</code>{" unset — lenaskitchen.app runs this way). AI is "}<strong key={1}>{"not"}</strong>{" off in that mode: on a capable browser or phone, Dot and the suggestion features still work entirely on-device — the server simply never sees a prompt. When neither a server provider nor a local engine is available, the suggestion buttons hide themselves and Ask Dot explains why it can't run — the app is otherwise identical either way. "}<code key={2}>{"LENA_AI_PROVIDER=mock"}</code>{" returns a deterministic canned answer for demos and tests, so screenshots and e2e runs never touch a real model."}</Fragment>}</P>
         <P>{<Fragment key={25}>{"See also: "}<DocLink key={0} href="/docs/ai-assistant">{"AI Assistant"}</DocLink>{" for features, "}<DocLink key={1} href="/docs/getting-started">{"Getting Started"}</DocLink>{" for provider configuration."}</Fragment>}</P>
       </Section>
     </DocPage>
