@@ -354,5 +354,6 @@ PNGs land in `clients/mobile/mobile-shots/` when the walk completes.
 - `docs/postgres-data-model.md` — database schema overview.
 - `docs/design.md` — shared design language: sage/cream palette, light + dark token tables, type ramp, spacing/motion spec.
 - `docs/store-checklist.md` — App Store + Google Play submission checklist: app identity, release signing, permissions, ratings, reviewer notes.
+- `docs/mobile-production.md` — mobile production runbook: release dart-defines, upload keystore, Google/Firebase/Apple console trust, Gemma model distribution, on-device verification.
 - `clients/web/README.md` — web client setup.
 - `clients/mobile/README.md` — Flutter client setup.

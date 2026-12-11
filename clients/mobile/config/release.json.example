@@ -1,6 +1,6 @@
 {
   "LENA_API_URL": "https://api.lenaskitchen.app/graphql",
-  "LENA_GOOGLE_SERVER_CLIENT_ID": "",
+  "LENA_GOOGLE_SERVER_CLIENT_ID": "865434629089-gg6p223alt8qqtjvgbr5hpqbeh414l4c.apps.googleusercontent.com",
   "LENA_GOOGLE_IOS_CLIENT_ID": "",
   "LENA_DISCORD_CLIENT_ID": "",
   "LENA_FACEBOOK_CLIENT_ID": "",

@@ -7,7 +7,7 @@ A Flutter client for the LENA GraphQL BFF.
 - Flutter SDK >= 3.0.0
 - Dart >= 3.0.0
 - Android SDK — `minSdk` comes from `flutter.minSdkVersion` (24 on recent Flutter), which covers `mobile_scanner`'s floor of 23
-- iOS 15.0+ (`IPHONEOS_DEPLOYMENT_TARGET` in `ios/Runner.xcodeproj`)
+- iOS 16.0+ (`IPHONEOS_DEPLOYMENT_TARGET` in `ios/Runner.xcodeproj`; floor set by flutter_gemma)
 
 ## Getting started
 
