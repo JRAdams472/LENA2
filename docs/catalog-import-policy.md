@@ -205,6 +205,28 @@ Policy:
 - Food-first search ranking penalizes classified non-food for food-typical
   queries; the rows remain fully searchable and usable.
 
+### D6b — Legacy-row deprecation with reactivation paths (owner-amended)
+
+Existing rows **neither covered by FDC nor referenced by any user data**
+(pantry, grocery, recipe, meal-plan, event, or household override) are
+*deprecated* — hidden from default search, never deleted. Deprecation is a
+reversible state, and every deprecation path has a reactivation path:
+
+- **Exact barcode scan/lookup always surfaces deprecated rows.** Scanning a
+  physical product is strong evidence it exists; the lookup hit reactivates
+  the row.
+- **Search offers an explicit "include legacy items" option** (checkbox or
+  equivalent) that expands the search space on demand.
+- **The manual add-item flow always checks deprecated rows.** Duplicate
+  detection at creation time includes them, and matching one reactivates it
+  instead of duplicating it — without this, deprecation would slowly fork
+  the catalog into visible and shadow copies of the same products.
+- User-referenced rows are never deprecated, however poor their data.
+- Deprecation applies to whole rows; it is not a quality judgment on any
+  particular field. The state is batch-auditable: every deprecated row
+  carries the import-batch provenance that deprecated it, so the policy can
+  be revisited or reversed wholesale.
+
 ### D7 — OCR/matching must be bounded before activation
 
 The 110 ms/line baseline at 106k items is already marginal. Activating four
