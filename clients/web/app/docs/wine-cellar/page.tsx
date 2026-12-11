@@ -25,7 +25,7 @@ export default function Page() {
           <Fragment key={3}><strong key={0}>{"Character"}</strong>{" — ABV, acidity, tannin level, body, sweetness, oak integration"}</Fragment>,
           <Fragment key={4}><strong key={0}>{"Logistics"}</strong>{" — bottle size, "}<strong key={1}>{"quantity"}</strong>{" on hand, storage location, purchase date, bottle number"}</Fragment>,
         ]} />
-        <P>{<Fragment key={5}><strong key={0}>{"Members"}</strong>{" add catalog bottles to their cellar and adjust quantity, location, and purchase details; favorites are per-user. "}<strong key={1}>{"Admins"}</strong>{" additionally manage the catalog entries themselves — type, country, region, and vintage are chosen from pickers rather than typed as raw IDs."}</Fragment>}</P>
+        <P>{<Fragment key={5}><strong key={0}>{"Members"}</strong>{" add catalog bottles to their cellar and adjust quantity, location, and purchase details; favorites are per-user and toggled with the same "}<strong key={1}>{"star"}</strong>{" control used on items and recipes. Each row's "}<strong key={2}>{"− / + steppers"}</strong>{" adjust the quantity on hand inline — the everyday \"drank a bottle\" update is one click. "}<strong key={3}>{"Admins"}</strong>{" additionally manage the catalog entries themselves — type, country, region, and vintage are chosen from pickers rather than typed as raw IDs."}</Fragment>}</P>
         <Screenshot src={"/images/wine-bottles.png"} alt={"Web — the Bottles page with catalog filters and quantity on hand"} device="web" />
       </Section>
       <Section title={"Reference catalogs (web)"}>

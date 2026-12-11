@@ -40,11 +40,20 @@ export default function Page() {
         <P>{<Fragment key={9}>{"When today's date falls inside a plan's week, that plan becomes \"active\" and its meals show up on your "}<DocLink key={0} href="/docs/dashboard">{"Dashboard"}</DocLink>{" under today's Breakfast / Lunch / Dinner."}</Fragment>}</P>
       </Section>
       <Section title={"Generating a grocery list"}>
-        <P>{<Fragment key={10}>{"From the plan page, hit "}<strong key={0}>{"Generate Grocery List"}</strong>{". LENA walks the week's recipes and writes a grocery list with every ingredient across all planned recipes — "}<strong key={1}>{"scaled by each slot's servings, minus what your pantry already has"}</strong>{" (needs your stock fully covers are dropped)."}</Fragment>}</P>
+        <P>{<Fragment key={10}>{"From the plan page, hit "}<strong key={0}>{"Create Grocery List"}</strong>{". LENA walks the week's recipes and writes a grocery list with every ingredient across all planned recipes — "}<strong key={1}>{"scaled by each slot's servings, minus what your pantry already has"}</strong>{" (needs your stock fully covers are dropped). Run it again after adjusting the plan and it "}<strong key={2}>{"refreshes the same list in place"}</strong>{" — generated lines are recomputed, anything you added by hand survives, and you never end up with two lists for the same week."}</Fragment>}</P>
         <P>{<Fragment key={11}>{"See "}<DocLink key={0} href="/docs/grocery-lists">{"Grocery Lists"}</DocLink>{" for how to shop with it."}</Fragment>}</P>
       </Section>
-      <Section title={"Editing and sharing"}>
-        <P>{<Fragment key={12}>{"Weekly plans are household-shared: anyone in your household can open the plan and adjust it. Changes notify the other members, so nobody plans dinner on stale information."}</Fragment>}</P>
+      <Section title={"Printing the week"}>
+        <P>{<Fragment key={12}>{"The plan page has a "}<strong key={0}>{"Print"}</strong>{" button in the week toolbar. It produces a one-page-per-week fridge-door sheet: the day/meal grid in flat black and white, blank cells left open for handwritten notes, and the nutrition summary row included — no navigation, banners, or buttons. Print it and stick it on the fridge so the household can see the week without opening the app."}</Fragment>}</P>
+      </Section>
+      <Section title={"Copying last week"}>
+        <P>{<Fragment key={13}><strong key={0}>{"Copy last week"}</strong>{" in the week toolbar fills the current plan from the plan exactly one week earlier. If the current week is still empty the copy just runs; when you have meals already planned, LENA asks first — copying "}<strong key={1}>{"replaces"}</strong>{" every existing slot, and the confirmation dialog names exactly how many entries would be replaced. Nothing is ever silently overwritten. Copying needs a plan to exist for the previous week with at least one meal in it; otherwise the toolbar shows a notice explaining why there is nothing to copy."}</Fragment>}</P>
+      </Section>
+      <Section title={"Editing and managing plans"}>
+        <P>{<Fragment key={14}>{"From the meal plans list, each row offers "}<strong key={0}>{"Details"}</strong>{" (open the week grid) and "}<strong key={1}>{"Manage"}</strong>{" (rename, adjust the week, or delete). Destructive actions always ask first through a confirmation dialog."}</Fragment>}</P>
+      </Section>
+      <Section title={"Sharing"}>
+        <P>{<Fragment key={15}>{"Weekly plans are household-shared: anyone in your household can open the plan and adjust it. Changes notify the other members, so nobody plans dinner on stale information."}</Fragment>}</P>
       </Section>
     </DocPage>
   );

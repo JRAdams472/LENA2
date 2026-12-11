@@ -35,7 +35,7 @@ export default function Page() {
         <DocList items={[
           <Fragment key={8}><strong key={0}>{"Meal type"}</strong>{" (breakfast, lunch, dinner, etc.)"}</Fragment>,
           <Fragment key={9}><strong key={0}>{"Servings"}</strong>{" — how many people this dish must feed; ingredient quantities "}<strong key={1}>{"scale automatically"}</strong>{" (the slot shows a badge like "}<code key={2}>{"×2 of 4"}</code>{" when you're cooking double the recipe's base servings)"}</Fragment>,
-          <Fragment key={10}><strong key={0}>{"Serve time"}</strong>{" — when the dish should be done. The time picker snaps to the event's granularity, so a 30-minute event offers 6:00, 6:30, 7:00…"}</Fragment>,
+          <Fragment key={10}><strong key={0}>{"Serve time"}</strong>{" — when the dish should be done. Type it directly (a plain time field, not a dropdown); whatever you enter "}<strong key={1}>{"snaps to the event's granularity"}</strong>{", so on a 30-minute event 6:20 becomes 6:30 — the timeline stays on clean half-hour boundaries without you doing the rounding."}</Fragment>,
           <Fragment key={11}><strong key={0}>{"Notes"}</strong>{" — anything worth remembering (\"use the good casserole dish\")"}</Fragment>,
         ]} />
         <P>{<Fragment key={12}>{"Dishes that conflict with a guest's "}<DocLink key={0} href="/docs/allergy-tracking">{"allergy records"}</DocLink>{" surface a warning on the slot — worth checking before you lock the menu for a crowd."}</Fragment>}</P>

@@ -34,7 +34,7 @@ Use the **Web** client ID for all three components:
 
 - `LENA.API` — `Authentication:Google:ClientId`
 - `frontend/.env.local` — `NEXT_PUBLIC_GOOGLE_CLIENT_ID`
-- Mobile — `GOOGLE_SERVER_CLIENT_ID` passed as a `--dart-define`
+- Mobile — `LENA_GOOGLE_SERVER_CLIENT_ID` passed as a `--dart-define`
 
 The API validates the `aud` claim of the Google ID token against this value, so all three must match exactly.
 
@@ -43,10 +43,10 @@ The API validates the `aud` claim of the Google ID token against this value, so 
 For the Flutter `google_sign_in` plugin you also need a Google Services config for the Android package name:
 
 1. In Google Cloud Console, create an **Android** OAuth client ID for the app package name `app.lenaskitchen.lena` (set in `clients/mobile/android/app/build.gradle.kts`) plus your signing-key SHA-1.
-2. Download `google-services.json` and place it in `mobile/android/app/`.
-3. The `GOOGLE_SERVER_CLIENT_ID` value remains the **Web** client ID from step 3.
+2. Download `google-services.json` and place it in `clients/mobile/android/app/`.
+3. The `LENA_GOOGLE_SERVER_CLIENT_ID` value remains the **Web** client ID from step 3.
 
-For iOS, create an **iOS** client ID and use `GoogleService-Info.plist` in `mobile/ios/Runner/`.
+For iOS, create an **iOS** client ID and use `GoogleService-Info.plist` in `clients/mobile/ios/Runner/`.
 
 ## 6. Docker Compose
 
