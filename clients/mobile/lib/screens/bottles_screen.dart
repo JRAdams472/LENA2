@@ -16,6 +16,8 @@ const String bottlesQuery = r'''
         vineyard
         vintageYear
         bottleSize
+        status
+        submittedByMe
       }
       pageInfo {
         totalCount
@@ -116,11 +118,19 @@ class _BottlesScreenState extends State<BottlesScreen> {
                   final bottle = items[index] as Map<String, dynamic>;
                   final name = (bottle['vineyard'] as String?) ?? 'Unknown';
                   final year = bottle['vintageYear']?.toString() ?? '';
+                  final pending = bottle['status'] == 'pending' &&
+                      bottle['submittedByMe'] == true;
                   return Card(
                     child: ListTile(
                       dense: true,
                       title: Text('$name $year'.trim()),
                       subtitle: Text(bottle['bottleSize'] as String? ?? ''),
+                      trailing: pending
+                          ? const Chip(
+                              label: Text('Pending'),
+                              visualDensity: VisualDensity.compact,
+                            )
+                          : null,
                       onTap: () => openOrSelect(
                         context,
                         select: () => setState(() {

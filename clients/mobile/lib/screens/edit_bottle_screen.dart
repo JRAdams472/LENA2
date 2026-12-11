@@ -59,10 +59,27 @@ const String createBottleMutation = r'''
   }
 ''';
 
+const String submitBottleMutation = r'''
+  mutation SubmitBottle($input: CreateBottleInput!) {
+    submitBottle(input: $input) {
+      id
+      status
+    }
+  }
+''';
+
 const String updateBottleMutation = r'''
   mutation UpdateBottle($id: ID!, $input: UpdateBottleInput!) {
     updateBottle(id: $id, input: $input) {
       id
+    }
+  }
+''';
+
+const String meRoleQuery = r'''
+  query MeRole {
+    me {
+      role
     }
   }
 ''';
@@ -92,6 +109,7 @@ class _EditBottleScreenState extends State<EditBottleScreen> {
   bool _oakIntegration = false;
   bool _isSaving = false;
   String? _error;
+  String? _role;
   Object? _loadError;
   bool _loaded = false;
   List<Map<String, dynamic>> _types = [];
@@ -114,10 +132,13 @@ class _EditBottleScreenState extends State<EditBottleScreen> {
           await client.query(QueryOptions(document: gql(typesQuery)));
       final countriesResult =
           await client.query(QueryOptions(document: gql(countriesQuery)));
+      final meResult =
+          await client.query(QueryOptions(document: gql(meRoleQuery)));
 
       if (!mounted) return;
       setState(() {
         _loadError = null;
+        _role = meResult.data?['me']?['role'] as String?;
         _types = (typesResult.data?['types'] as List? ?? [])
             .cast<Map<String, dynamic>>();
         _countries = (countriesResult.data?['countries'] as List? ?? [])
@@ -223,12 +244,31 @@ class _EditBottleScreenState extends State<EditBottleScreen> {
         'oakIntegration': _oakIntegration,
       };
       if (widget.bottleId == null) {
-        await mutateOrThrow(
-            client,
-            MutationOptions(
-              document: gql(createBottleMutation),
-              variables: {'input': input},
-            ));
+        // createBottle is admin-only; members submit into the pending
+        // moderation queue instead. A missing role (the Me query failed)
+        // falls back to submit — harmless for admins, fatal the other way.
+        if (_role == 'admin') {
+          await mutateOrThrow(
+              client,
+              MutationOptions(
+                document: gql(createBottleMutation),
+                variables: {'input': input},
+              ));
+        } else {
+          await mutateOrThrow(
+              client,
+              MutationOptions(
+                document: gql(submitBottleMutation),
+                variables: {'input': input},
+              ));
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Bottle submitted — pending admin review'),
+              ),
+            );
+          }
+        }
       } else {
         await mutateOrThrow(
             client,
