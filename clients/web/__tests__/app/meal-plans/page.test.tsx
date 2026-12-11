@@ -349,9 +349,72 @@ describe("meal plan detail page", () => {
       thePlan?: object;
       aiAvailable?: boolean;
       suggestions?: object[] | null;
+      // Copy-last-week fixtures: null means no previous-week plan exists.
+      prevPlan?: object | null;
     } = {}) {
+      // Copy-last-week fixtures: the previous week of 2024-01-01 is
+      // 2023-12-25. Slot 41 carries items to exercise the item-copy path.
+      const prevWeekPlan = {
+        id: "99",
+        name: "Prev Week",
+        weekStartDate: "2023-12-25T00:00:00Z",
+        isActive: false,
+        slots: [
+          {
+            id: "40",
+            dayOfWeek: 2,
+            mealType: "dinner",
+            recipe,
+            servings: 4,
+            replacementNote: null,
+            items: [],
+          },
+          {
+            id: "41",
+            dayOfWeek: 3,
+            mealType: "breakfast",
+            recipe: null,
+            servings: 1,
+            replacementNote: "oatmeal",
+            items: [
+              {
+                id: "42",
+                item,
+                ingredient: null,
+                quantity: 1,
+                unit: "cup",
+                isFromRecipe: false,
+              },
+            ],
+          },
+        ],
+      };
+      const includePrev = opts.prevPlan !== null;
       mockFetch.mockImplementation((_, init) => {
         const body = JSON.parse((init as RequestInit).body as string);
+        if (body.query.includes("mealPlans(page:")) {
+          return Promise.resolve(
+            gql({
+              mealPlans: {
+                items: includePrev
+                  ? [
+                      {
+                        id: "99",
+                        name: "Prev Week",
+                        weekStartDate: "2023-12-25T00:00:00Z",
+                        isActive: false,
+                        slots: [],
+                      },
+                    ]
+                  : [],
+                pageInfo: { pageNumber: 1, pageSize: 100, totalCount: 1 },
+              },
+            })
+          );
+        }
+        if (body.query.includes("mealPlan(id:") && body.variables?.id === "99") {
+          return Promise.resolve(gql({ mealPlan: prevWeekPlan }));
+        }
         // Order matters: addMealSlotItem/removeMealSlotItem contain the
         // addMealSlot/removeMealSlot prefixes.
         if (body.query.includes("addMealSlotItem")) {
@@ -614,6 +677,97 @@ describe("meal plan detail page", () => {
       // The card stays with explicit feedback rather than silently vanishing.
       await screen.findByText("Added to plan");
       expect(screen.queryByRole("button", { name: "Add to plan" })).not.toBeInTheDocument();
+    });
+
+    it("copies last week's meals into an empty plan without asking", async () => {
+      mockDetail();
+      await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
+      await waitFor(() => screen.getByText("Plan 1"));
+
+      fireEvent.click(screen.getByRole("button", { name: "Copy Last Week" }));
+
+      // No confirmation when the week is empty — the copy just runs.
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await waitFor(() => {
+        const adds = getBodies().filter((b) => b.query.includes("addMealSlot") && !b.query.includes("addMealSlotItem"));
+        expect(adds).toHaveLength(2);
+      });
+      // Slot 41 carried an item — copied through updateMealSlot.
+      await waitFor(() => {
+        const upd = getBodies().find((b) => b.query.includes("updateMealSlot"));
+        expect(upd?.variables.input.items).toHaveLength(1);
+      });
+      // Nothing was deleted — the week was empty.
+      expect(
+        getBodies().some((b) => b.query.includes("removeMealSlot") && !b.query.includes("removeMealSlotItem"))
+      ).toBe(false);
+      await screen.findByText("Copied 2 meals from last week.");
+    });
+
+    it("asks before replacing a non-empty week, and canceling copies nothing", async () => {
+      mockDetail({ thePlan: plannedPlan });
+      await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
+      await waitFor(() => screen.getByText("Plan 1"));
+
+      fireEvent.click(screen.getByRole("button", { name: "Copy Last Week" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent("replaces the 1 meal");
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+      );
+      expect(
+        getBodies().some((b) => b.query.includes("removeMealSlot") && !b.query.includes("removeMealSlotItem"))
+      ).toBe(false);
+      expect(
+        getBodies().some((b) => b.query.includes("addMealSlot") && !b.query.includes("addMealSlotItem"))
+      ).toBe(false);
+    });
+
+    it("replaces existing meals only after confirmation", async () => {
+      mockDetail({ thePlan: plannedPlan });
+      await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
+      await waitFor(() => screen.getByText("Plan 1"));
+
+      fireEvent.click(screen.getByRole("button", { name: "Copy Last Week" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Copy and replace" }));
+
+      // The existing slot is removed before last week's slots are added.
+      await waitFor(() => {
+        const rm = getBodies().find(
+          (b) => b.query.includes("removeMealSlot") && !b.query.includes("removeMealSlotItem")
+        );
+        expect(rm?.variables.slotId).toBe("20");
+      });
+      await waitFor(() => {
+        const adds = getBodies().filter((b) => b.query.includes("addMealSlot") && !b.query.includes("addMealSlotItem"));
+        expect(adds).toHaveLength(2);
+      });
+      await screen.findByText("Copied 2 meals from last week.");
+    });
+
+    it("reports when no previous-week plan exists", async () => {
+      mockDetail({ prevPlan: null });
+      await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
+      await waitFor(() => screen.getByText("Plan 1"));
+
+      fireEvent.click(screen.getByRole("button", { name: "Copy Last Week" }));
+      await screen.findByText("No meal plan exists for the previous week");
+      expect(
+        getBodies().some((b) => b.query.includes("addMealSlot") && !b.query.includes("addMealSlotItem"))
+      ).toBe(false);
+    });
+
+    it("offers a print action for the week sheet", async () => {
+      const printSpy = jest.spyOn(window, "print").mockImplementation(() => {});
+      mockDetail();
+      await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
+      await waitFor(() => screen.getByText("Plan 1"));
+
+      fireEvent.click(screen.getByRole("button", { name: "Print" }));
+      expect(printSpy).toHaveBeenCalled();
     });
 
     it("hides Suggest Meals when AI is unavailable", async () => {

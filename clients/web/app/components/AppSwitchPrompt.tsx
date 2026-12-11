@@ -51,6 +51,8 @@ export default function AppSwitchPrompt() {
         mb: 1,
         pointerEvents: "none",
         "& .MuiAlert-root": { pointerEvents: "auto" },
+        // An app-promotion banner is never part of a printed sheet.
+        "@media print": { display: "none" },
       }}
     >
       <Alert

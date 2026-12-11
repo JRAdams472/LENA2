@@ -24,6 +24,8 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import CloseIcon from "@mui/icons-material/Close";
 import CheckIcon from "@mui/icons-material/Check";
+import PrintIcon from "@mui/icons-material/Print";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import Autocomplete from "@mui/material/Autocomplete";
 import * as aiSuggest from "@/lib/ai/suggest";
 import { useLocalEngineReady } from "@/lib/ai/engineStore";
@@ -777,6 +779,69 @@ export default function MealPlanDetailPage({
     },
   });
 
+  // Copy-last-week: duplicates the previous week's slots into this plan.
+  // Existing slots are only ever removed after an explicit confirm — never
+  // silently overwritten.
+  const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
+  const [copyNotice, setCopyNotice] = useState<string | null>(null);
+  const copyLastWeekMutation = useMutation({
+    mutationFn: async () => {
+      const plan = planQuery.data;
+      if (!plan) throw new Error("Meal plan not loaded");
+      // Date arithmetic in UTC noon — immune to DST and local tz edges.
+      const [y, mo, d] = plan.weekStartDate.slice(0, 10).split("-").map(Number);
+      const prev = new Date(Date.UTC(y, mo - 1, d - 7, 12));
+      const prevISO = `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, "0")}-${String(prev.getUTCDate()).padStart(2, "0")}`;
+      const page = await api.getMealPlansPaged(1, 100);
+      const prevMeta = page.items.find(
+        (p) => p.weekStartDate.slice(0, 10) === prevISO
+      );
+      if (!prevMeta) {
+        throw new Error("No meal plan exists for the previous week");
+      }
+      const prevPlan = await api.getMealPlan(prevMeta.mealPlanID);
+      const prevSlots = prevPlan.mealSlots ?? [];
+      if (prevSlots.length === 0) {
+        throw new Error("Last week's plan has no meals to copy");
+      }
+      for (const slot of plan.mealSlots ?? []) {
+        await api.deleteMealSlot(planId, slot.mealSlotID);
+      }
+      for (const slot of prevSlots) {
+        const payload = {
+          dayOfWeek: slot.dayOfWeek,
+          mealType: slot.mealType,
+          recipeID: slot.recipeID,
+          servings: slot.servings,
+          replacementNote: slot.replacementNote,
+        };
+        const created = await api.addMealSlot(planId, payload as Omit<MealSlot, "mealSlotID" | "mealPlanID" | "mealPlan" | "recipe" | "mealSlotItems">);
+        const items = slot.mealSlotItems ?? [];
+        if (items.length > 0) {
+          await api.updateMealSlot(planId, created.mealSlotID, {}, items);
+        }
+      }
+      return prevSlots.length;
+    },
+    onSuccess: (count) => {
+      setCopyConfirmOpen(false);
+      setCopyNotice(
+        `Copied ${count} meal${count === 1 ? "" : "s"} from last week.`
+      );
+      queryClient.invalidateQueries({ queryKey: ["mealPlan", planId] });
+      queryClient.invalidateQueries({ queryKey: ["mealPlanNutrition", planId] });
+    },
+  });
+  const handleCopyLastWeek = () => {
+    setCopyNotice(null);
+    copyLastWeekMutation.reset();
+    if ((planQuery.data?.mealSlots?.length ?? 0) > 0) {
+      setCopyConfirmOpen(true);
+    } else {
+      copyLastWeekMutation.mutate();
+    }
+  };
+
   const planItemIds = useMemo(() => {
     const ids = new Set<number>();
     planQuery.data?.mealSlots?.forEach((s) =>
@@ -843,6 +908,18 @@ export default function MealPlanDetailPage({
           cursor: "pointer",
           border: slot ? "1px solid" : "1px dashed",
           borderColor: slot ? "primary.main" : "divider",
+          // Print is a fridge-door sheet: flat paper, uniform ink-friendly
+          // borders, no interaction affordances — always light regardless
+          // of the app theme.
+          "@media print": {
+            p: 0.75,
+            minHeight: 56,
+            cursor: "default",
+            boxShadow: "none",
+            border: "1px solid #999",
+            bgcolor: "#fff",
+            color: "#1a1a1a",
+          },
         }}
         onClick={() =>
           setSlotDialog({ open: true, day, mealType: mt, slot })
@@ -859,12 +936,18 @@ export default function MealPlanDetailPage({
             {slot.recipe?.recipeName ?? `Recipe ${slot.recipeID}`}
           </Typography>
         ) : (
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ "@media print": { display: "none" } }}
+          >
             Nothing planned — tap to add
           </Typography>
         )}
         {slot && (
-          <AllergyWarningChip warnings={slot.allergyWarnings} sx={{ mb: 0.5 }} />
+          <Box sx={{ "@media print": { display: "none" } }}>
+            <AllergyWarningChip warnings={slot.allergyWarnings} sx={{ mb: 0.5 }} />
+          </Box>
         )}
         {slot?.replacementNote && (
           <Typography variant="caption" color="text.secondary">
@@ -884,7 +967,7 @@ export default function MealPlanDetailPage({
           </Box>
         )}
         {nut && nut.nutrients.length > 0 && (
-          <Box sx={{ mt: 0.5 }}>
+          <Box sx={{ mt: 0.5, "@media print": { display: "none" } }}>
             <Typography variant="caption" color="text.secondary">
               {nut.nutrients
                 .map((n) => `${n.nutrientName}: ${Number(n.amount).toFixed(1)}`)
@@ -905,7 +988,20 @@ export default function MealPlanDetailPage({
 
   return (
     <Box>
-      <Paper sx={{ p: 3, mb: 3 }}>
+      <Paper
+        sx={{
+          p: 3,
+          mb: 3,
+          "@media print": {
+            p: 0,
+            mb: 1,
+            boxShadow: "none",
+            bgcolor: "#fff",
+            color: "#1a1a1a",
+            "& .MuiTypography-root": { color: "#1a1a1a" },
+          },
+        }}
+      >
         <Box
           sx={{
             display: "flex",
@@ -929,8 +1025,26 @@ export default function MealPlanDetailPage({
               flexDirection: { xs: "column", sm: "row" },
               gap: 1,
               justifyContent: { sm: "flex-end" },
+              "@media print": { display: "none" },
             }}
           >
+            <Button
+              variant="outlined"
+              startIcon={<ContentCopyIcon />}
+              onClick={handleCopyLastWeek}
+              disabled={copyLastWeekMutation.isPending}
+              title="Duplicate last week's meals into this week"
+            >
+              {copyLastWeekMutation.isPending ? "Copying…" : "Copy Last Week"}
+            </Button>
+            <Button
+              variant="outlined"
+              startIcon={<PrintIcon />}
+              onClick={() => window.print()}
+              title="Print a fridge-door sheet of this week"
+            >
+              Print
+            </Button>
             {aiAvailable && (
               <Button
                 variant="outlined"
@@ -953,8 +1067,23 @@ export default function MealPlanDetailPage({
         </Box>
       </Paper>
 
+      {(copyNotice || copyLastWeekMutation.error) && (
+        <Box sx={{ mb: 3, "@media print": { display: "none" } }}>
+          {copyNotice && (
+            <Alert severity="success" onClose={() => setCopyNotice(null)}>
+              {copyNotice}
+            </Alert>
+          )}
+          {copyLastWeekMutation.error && (
+            <Alert severity="error">
+              {(copyLastWeekMutation.error as Error).message}
+            </Alert>
+          )}
+        </Box>
+      )}
+
       {(suggestions !== null || suggestMutation.error) && (
-        <Paper sx={{ p: 3, mb: 3 }}>
+        <Paper sx={{ p: 3, mb: 3, "@media print": { display: "none" } }}>
           <Box
             sx={{
               display: "flex",
@@ -1049,12 +1178,42 @@ export default function MealPlanDetailPage({
         </Paper>
       )}
 
-      <Paper sx={{ p: 3, mb: 3, overflowX: "auto" }}>
-        <Typography variant="h5" gutterBottom>
+      <Paper
+        sx={{
+          p: 3,
+          mb: 3,
+          overflowX: "auto",
+          "@media print": {
+            p: 0,
+            mb: 0,
+            overflowX: "visible",
+            boxShadow: "none",
+            bgcolor: "#fff",
+            color: "#1a1a1a",
+            // Ink discipline: every caption and label prints dark enough
+            // to read on paper regardless of the app theme.
+            "& .MuiTypography-root": { color: "#1a1a1a" },
+          },
+        }}
+      >
+        <Typography
+          variant="h5"
+          gutterBottom
+          sx={{ "@media print": { display: "none" } }}
+        >
           Weekly Grid
         </Typography>
         {isNarrow ? (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+              // Paper is always wide enough for the grid layout — the
+              // phone-stacked print would sprawl across pages.
+              "@media print": { display: "none" },
+            }}
+          >
             {DAY_NAMES.map((name, day) => (
               <Paper key={name} variant="outlined" sx={{ p: 1.5 }}>
                 <Typography
@@ -1093,8 +1252,24 @@ export default function MealPlanDetailPage({
               </Paper>
             ))}
           </Box>
-        ) : (
-          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(140px, 1fr))", gap: 1 }}>
+        ) : null}
+        {/* The wide grid always mounts: on narrow screens it stays hidden
+            on glass but owns the print rendering, since paper is never
+            phone-width. */}
+        {(
+          <Box
+            sx={{
+              display: isNarrow ? "none" : "grid",
+              gridTemplateColumns: "repeat(4, minmax(140px, 1fr))",
+              gap: 1,
+              // Day labels need far less paper than meal cells.
+              "@media print": {
+                display: "grid",
+                gap: 0.5,
+                gridTemplateColumns: "72px repeat(3, 1fr)",
+              },
+            }}
+          >
             <Box sx={{ fontWeight: 700 }}></Box>
             {MEAL_TYPE_IDS.map((mt) => (
               <Box key={mt} sx={{ textAlign: "center", fontWeight: 700 }}>
@@ -1118,7 +1293,9 @@ export default function MealPlanDetailPage({
       </Paper>
 
       {nutritionQuery.data && (
-        <NutritionPanel nutrition={nutritionQuery.data} />
+        <Box sx={{ "@media print": { display: "none" } }}>
+          <NutritionPanel nutrition={nutritionQuery.data} />
+        </Box>
       )}
 
       <Dialog
@@ -1147,6 +1324,20 @@ export default function MealPlanDetailPage({
           setSlotDialog(null);
         }}
         onClose={() => setDiscardConfirmOpen(false)}
+      />
+      <ConfirmDialog
+        open={copyConfirmOpen}
+        title="Copy last week?"
+        message={`This replaces the ${
+          planQuery.data?.mealSlots?.length ?? 0
+        } meal${
+          (planQuery.data?.mealSlots?.length ?? 0) === 1 ? "" : "s"
+        } currently planned this week with last week's. This cannot be undone.`}
+        confirmLabel="Copy and replace"
+        destructive
+        busy={copyLastWeekMutation.isPending}
+        onConfirm={() => copyLastWeekMutation.mutate()}
+        onClose={() => setCopyConfirmOpen(false)}
       />
     </Box>
   );
