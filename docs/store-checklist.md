@@ -81,7 +81,7 @@ in the repo and what remains a console-side step.
 
 ## iOS
 
-- **Deployment target:** iOS 15.0; device families iPhone + iPad.
+- **Deployment target:** iOS 16.0 (floor set by flutter_gemma); device families iPhone + iPad.
 - **Entitlements:** Sign In with Apple (`Runner.entitlements`) —
   required because the app offers third-party sign-in.
 - **Privacy manifest:** `Runner/PrivacyInfo.xcprivacy` ships with empty
@@ -101,7 +101,9 @@ in the repo and what remains a console-side step.
   the binary and won't block TestFlight processing.
 - **Pending verification:** the native Apple sign-in sheet + entitlement
   still need a macOS/Xcode device build — code and config are in place
-  (LEN-136 P2) but the flow was exercised only through tests.
+  (LEN-136 P2) but the flow was exercised only through tests. The iOS
+  track is currently excluded from the production companion wave — see
+  `docs/mobile-production.md` §6.
 
 ## Content rating
 
