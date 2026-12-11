@@ -105,12 +105,16 @@ Map<String, dynamic> _bottle({
   String vineyard = 'Opus One',
   int? vintage = 2018,
   String? size = '750ml',
+  String status = 'approved',
+  bool submittedByMe = false,
 }) =>
     {
       'id': id,
       'vineyard': vineyard,
       'vintageYear': vintage,
-      'bottleSize': size
+      'bottleSize': size,
+      'status': status,
+      'submittedByMe': submittedByMe,
     };
 
 void main() {
@@ -319,6 +323,31 @@ void main() {
 
       expect(find.byType(EditBottleScreen), findsOneWidget);
       expect(find.text('Edit Bottle'), findsOneWidget);
+    });
+
+    testWidgets('own pending submissions carry a Pending badge', (tester) async {
+      final link = _CaptureLink({
+        'Bottles': {
+          'bottles': {
+            'items': [
+              _bottle(id: 'b-1'),
+              _bottle(
+                id: 'b-2',
+                vineyard: 'Member Red',
+                status: 'pending',
+                submittedByMe: true,
+              ),
+              // Someone else's pending bottle never reaches the list, but
+              // the badge keys on submittedByMe regardless.
+              _bottle(id: 'b-3', vineyard: 'Other Red', status: 'pending'),
+            ],
+            'pageInfo': {'totalCount': 3},
+          },
+        },
+      });
+      await _open(tester, link, const BottlesScreen());
+
+      expect(find.text('Pending'), findsOneWidget);
     });
 
     testWidgets('the FAB opens the create-bottle form', (tester) async {

@@ -122,6 +122,7 @@ void main() {
       (tester) async {
     final link = _CaptureLink({
       ..._catalogs(),
+      'MeRole': {'me': {'role': 'admin'}},
       'CreateBottle': {
         'createBottle': {'id': 'b-new'},
       },
@@ -176,6 +177,7 @@ void main() {
   testWidgets('empty optional fields serialize as null', (tester) async {
     final link = _CaptureLink({
       ..._catalogs(),
+      'MeRole': {'me': {'role': 'admin'}},
       'CreateBottle': {
         'createBottle': {'id': 'b-new'},
       },
@@ -194,6 +196,52 @@ void main() {
     expect(input['abv'], isNull);
     expect(input['bottleSize'], '750ml'); // controller default
     expect(input['oakIntegration'], isFalse);
+  });
+
+  testWidgets('members submit into the pending queue, never createBottle',
+      (tester) async {
+    final link = _CaptureLink({
+      ..._catalogs(),
+      'MeRole': {'me': {'role': 'member'}},
+      'SubmitBottle': {
+        'submitBottle': {'id': 'b-pending', 'status': 'pending'},
+      },
+    });
+    await _open(tester, link);
+
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Vineyard'), 'Member Vineyard');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    await _settle(tester);
+
+    expect(link.byName('CreateBottle'), isEmpty);
+    final submits = link.byName('SubmitBottle');
+    expect(submits, hasLength(1));
+    final input = submits.single.variables['input'] as Map<String, dynamic>;
+    expect(input['vineyard'], 'Member Vineyard');
+    // Pending feedback is shown and the form pops.
+    expect(find.text('Bottle submitted — pending admin review'), findsOneWidget);
+    expect(find.text('open-form'), findsOneWidget);
+  });
+
+  testWidgets('a missing role falls back to the submit path', (tester) async {
+    // No MeRole responder → role stays null → submit, the failure-safe
+    // direction (submit works for everyone; createBottle is admin-only).
+    final link = _CaptureLink({
+      ..._catalogs(),
+      'SubmitBottle': {
+        'submitBottle': {'id': 'b-pending', 'status': 'pending'},
+      },
+    });
+    await _open(tester, link);
+
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Vineyard'), 'Fallback Vineyard');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    await _settle(tester);
+
+    expect(link.byName('CreateBottle'), isEmpty);
+    expect(link.byName('SubmitBottle'), hasLength(1));
   });
 
   testWidgets('edit mode prefills from the bottle query and updates',
