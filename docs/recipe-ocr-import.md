@@ -2,7 +2,7 @@
 
 Bulk-import a large collection of printed recipes (scanned cookbook pages, recipe cards, photos) into LENA2 with **everything running locally**: a containerized OCR engine produces raw text, a local Ollama model structures that text into LENA2's recipe shape, a mapping step reconciles free-text ingredients/units against the existing `inventory` catalog with a human in the loop, and the result is persisted through the existing admin-only `CreateRecipe` path. No cloud OCR, no cloud LLM, no new write paths into Postgres.
 
-**Status: future feature — design only. Nothing in this document is implemented.** It is written so a later phase can pick it up without re-deriving the architecture; where it names Go symbols, GraphQL types, or compose services it is describing *existing* code that the import must reuse, or *proposed* additions clearly marked as such.
+**Status: shipped, deployment-gated.** This was the design document for what is now the implemented recipe scan import pipeline — see `docs/recipe-ocr-usage.md` for the operator guide. The feature ships disabled by default and is off in the lenaskitchen.app production deployment; it activates only when the feature flags and sidecar services described below are explicitly configured.
 
 ## Decisions locked in
 - **Fully local**: OCR and LLM inference run in containers on the same Docker network as `api`/`db`. Neither is exposed on a public port. The only external network activity is the one-time `ollama pull` of model weights.
