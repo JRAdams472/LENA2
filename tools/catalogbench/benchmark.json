@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "autoAccept": 0.92,
+  "reviewThreshold": 0.75,
+  "searchCases": [
+    {
+      "query": "jasmine rice",
+      "relevant": [
+        "Riceland American Jazmine Rice",
+        "Goya Thai Jasmine Rice",
+        "Uncle Ben's Enriched Rice Jasmine"
+      ],
+      "note": "plain-dry-goods query; note the catalog's 'Jazmine' misspelling in the canonical row"
+    },
+    {
+      "query": "kosher salt",
+      "relevant": [
+        "Morton Kosher Salt Coarse",
+        "Diamond Crystal Kosher Salt",
+        "David's Kosher Salt",
+        "Redmond Real Salt Kosher Salt",
+        "Diamond Crystal Pure & Natural Kosher Salt"
+      ],
+      "note": "Lay's Kosher Salted Potato Chips matches the substring but is not relevant \u00e2\u20ac\u201d precision discriminator"
+    },
+    {
+      "query": "heavy cream",
+      "relevant": [
+        "Tuscan Dairy Farms Ultra-pasteurized Heavy Cream",
+        "Tuscan Dairy Farms Fresh Heavy Cream"
+      ],
+      "note": "the same Tuscan product exists under three different UPCs \u00e2\u20ac\u201d variant duplication probe"
+    },
+    {
+      "query": "large eggs",
+      "relevant": [
+        "America's Choice Large Eggs - 12 Ct",
+        "Dutch Farms Grade A Large Eggs - 12 Ct",
+        "Dutch Farms Grade A Large Eggs - 6 Ct"
+      ],
+      "note": "straightforward multi-brand staple"
+    },
+    {
+      "query": "unsalted butter",
+      "relevant": [
+        "Keller's Creamery Unsalted Butter - 4 Ct",
+        "Horizon Organic Unsalted Butter - 4 Ct",
+        "America's Choice Unsalted Butter - 4 Ct"
+      ],
+      "note": "small complete result set \u00e2\u20ac\u201d recall should be perfect"
+    },
+    {
+      "query": "cream cheese",
+      "relevant": [
+        "Philadelphia Cream Cheese Original Individual Pouches - 5 Ct",
+        "Cabot Premium Cream Cheese"
+      ],
+      "note": "pathology probe: top baseline hits are jalapeno poppers and ice cream"
+    },
+    {
+      "query": "cheddar cheese",
+      "relevant": [
+        "Merkts Sharp Cheddar Cheese Spread",
+        "Cabot Hand Selected Premium Cheddar Cheese Smoky Bacon",
+        "Harris Teeter  Sharp Shredded Cheddar Cheese"
+      ],
+      "note": "219 substring matches, few are actual cheese \u00e2\u20ac\u201d precision stress test"
+    },
+    {
+      "query": "basmati rice",
+      "relevant": [
+        "Veetee Dine In Basmati Rice",
+        "Jyoti Natural Foods Basmati Supreme Rice"
+      ],
+      "note": "Saffron Road Lamb Saag With Basmati Rice matches but is a prepared meal, not rice \u00e2\u20ac\u201d borderline relevance, excluded from judgments"
+    },
+    {
+      "query": "all-purpose flour",
+      "relevant": [
+        "King Arthur Flour All-purpose Flour Unbleached",
+        "Gold Medal All-purpose Flour",
+        "King Arthur Flour Organic Unbleached All-purpose Flour"
+      ],
+      "note": "baking staple"
+    },
+    {
+      "query": "granulated sugar",
+      "relevant": [
+        "Ahold Granulated Sugar",
+        "Ahold Granulated Sugar Pure Cane",
+        "Domino Premium Pure Cane Granulated Sugar"
+      ],
+      "note": "baking staple"
+    },
+    {
+      "query": "active dry yeast",
+      "relevant": [
+        "Hodgson Mill Active Dry Yeast For All Flours",
+        "Red Star Active Dry Yeast",
+        "Fleischmann's Active Dry Yeast - 3 Ct"
+      ],
+      "note": "exact-phrase baking query"
+    },
+    {
+      "query": "garlic powder",
+      "relevant": [
+        "Guaranteed Value Garlic Powder",
+        "Simply Organic Garlic Powder",
+        "Spice Islands Garlic Powder"
+      ],
+      "note": "spice query"
+    },
+    {
+      "query": "eggs",
+      "relevant": [
+        "America's Choice Large Eggs - 12 Ct",
+        "Dutch Farms Grade A Large Eggs - 12 Ct",
+        "Dutch Farms Grade A Extra Large Eggs - 12 Ct",
+        "Dutch Farms Grade A Large Eggs - 6 Ct"
+      ],
+      "note": "prime pathology probe: L'eggs pantyhose dominates the raw substring match space"
+    }
+  ],
+  "upcCases": [
+    {
+      "upc": "035200264013",
+      "expect": "hit",
+      "slice": "current-only",
+      "note": "Riceland jasmine rice \u00e2\u20ac\u201d first CSV row"
+    },
+    {
+      "upc": "024600017008",
+      "expect": "hit",
+      "slice": "overlap-candidate",
+      "note": "Morton Kosher Salt Coarse \u00e2\u20ac\u201d major brand, almost certainly also in FDC"
+    },
+    {
+      "upc": "021000050260",
+      "expect": "hit",
+      "slice": "overlap-candidate",
+      "note": "Philadelphia Cream Cheese \u00e2\u20ac\u201d major brand"
+    },
+    {
+      "upc": "072700104272",
+      "expect": "hit",
+      "slice": "overlap-candidate",
+      "note": "Manischewitz egg noodles"
+    },
+    {
+      "upc": "754807010051",
+      "expect": "hit",
+      "slice": "current-only",
+      "note": "America's Choice eggs \u00e2\u20ac\u201d store brand, less likely in FDC"
+    },
+    {
+      "upc": "011111065925",
+      "expect": "hit",
+      "slice": "nonfood",
+      "note": "Caress beauty bar \u00e2\u20ac\u201d non-food catalog row"
+    },
+    {
+      "upc": "731509576412",
+      "expect": "hit",
+      "slice": "nonfood",
+      "note": "Broadway Nails \u00e2\u20ac\u201d non-food catalog row"
+    },
+    {
+      "upc": "050000585014",
+      "expect": "hit",
+      "slice": "nonfood",
+      "note": "Purina cat food \u00e2\u20ac\u201d pet slice"
+    },
+    {
+      "upc": "1633636543505",
+      "expect": "miss",
+      "slice": "fdc-only",
+      "note": "Michele's granola \u00e2\u20ac\u201d first FDC branded row, verify baseline gap"
+    },
+    {
+      "upc": "000000000000",
+      "expect": "miss",
+      "slice": "invalid",
+      "note": "all-zero sentinel, should never exist"
+    },
+    {
+      "upc": "999999999999",
+      "expect": "miss",
+      "slice": "invalid",
+      "note": "all-nine sentinel"
+    }
+  ],
+  "ocrCases": [
+    {
+      "line": "2 cups all-purpose flour",
+      "expect": "suggested",
+      "note": "exact generic ingredient"
+    },
+    {
+      "line": "1 tsp vanilla extract",
+      "expect": "suggested",
+      "note": "exact generic ingredient"
+    },
+    {
+      "line": "2 tbsp olive oil",
+      "expect": "suggested",
+      "note": "exact generic ingredient"
+    },
+    {
+      "line": "1 lb chicken breast",
+      "expect": "suggested",
+      "note": "exact generic ingredient"
+    },
+    {
+      "line": "1 cup basmati rice",
+      "expect": "suggested",
+      "note": "exact generic ingredient"
+    },
+    {
+      "line": "1 tsp baking powder",
+      "expect": "accepted|suggested",
+      "note": "exact generic ingredient; catalog also carries exact-named staple products \u2014 either resolution correct"
+    },
+    {
+      "line": "1/2 cup unsalted butter",
+      "expect": "accepted|suggested",
+      "note": "form modifier on generic butter \u00e2\u20ac\u201d fuzzy path; catalog also carries exact-named staple products \u2014 either resolution correct"
+    },
+    {
+      "line": "2 large eggs",
+      "expect": "suggested",
+      "note": "count+size prefix on generic eggs"
+    },
+    {
+      "line": "1 cup whole milk",
+      "expect": "suggested",
+      "note": "form modifier on generic milk"
+    },
+    {
+      "line": "3 cloves garlic, minced",
+      "expect": "accepted|suggested",
+      "note": "preparation suffix noise; catalog also carries exact-named staple products \u2014 either resolution correct"
+    },
+    {
+      "line": "salt and black pepper to taste",
+      "expect": "suggested",
+      "note": "compound seasoning line \u00e2\u20ac\u201d hardest common case"
+    },
+    {
+      "line": "2 cups shredded cheddar cheese",
+      "expect": "suggested",
+      "note": "form modifier on generic cheddar cheese"
+    },
+    {
+      "line": "1 package active dry yeast",
+      "expect": "suggested",
+      "note": "packaging prefix"
+    },
+    {
+      "line": "1/4 cup fresh cilantro, chopped",
+      "expect": "accepted|suggested",
+      "note": "freshness modifier; catalog also carries exact-named staple products \u2014 either resolution correct"
+    },
+    {
+      "line": "1 cup heavy cream",
+      "expect": "suggested",
+      "note": "exact generic ingredient"
+    },
+    {
+      "line": "1 tablespoon kosher salt",
+      "expect": "suggested",
+      "note": "exact generic ingredient"
+    }
+  ],
+  "noiseProbes": [
+    "cheese",
+    "milk",
+    "chicken",
+    "rice",
+    "eggs",
+    "sugar"
+  ]
+}
