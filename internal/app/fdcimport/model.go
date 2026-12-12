@@ -69,7 +69,7 @@ type GenericFood struct {
 	// in some legacy documentation) — RawMessage sidesteps the ambiguity;
 	// ndbString() normalizes at staging time.
 	NdbNumber       json.RawMessage `json:"ndbNumber"`
-	PublicationDate string         `json:"publicationDate"`
-	FoodNutrients   []FoodNutrient `json:"foodNutrients"`
-	FoodPortions    []FoodPortion  `json:"foodPortions"`
+	PublicationDate string          `json:"publicationDate"`
+	FoodNutrients   []FoodNutrient  `json:"foodNutrients"`
+	FoodPortions    []FoodPortion   `json:"foodPortions"`
 }
