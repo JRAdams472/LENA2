@@ -110,6 +110,31 @@ func (q *Queries) CountSearchItems(ctx context.Context, arg CountSearchItemsPara
 	return count, err
 }
 
+const countSearchItemsRanked = `-- name: CountSearchItemsRanked :one
+SELECT count(*) FROM (
+  SELECT DISTINCT ON (lower(name), brand_id) item_id
+  FROM inventory.item
+  WHERE (status = 'approved' OR submitted_by_user_id = $1)
+    AND lower(name) LIKE '%' || lower($2) || '%'
+    AND ($3::bigint IS NULL OR brand_id = $3)
+  ORDER BY lower(name), brand_id, name, item_id
+) groups_count
+`
+
+type CountSearchItemsRankedParams struct {
+	SubmittedByUserID pgtype.Int8 `json:"submitted_by_user_id"`
+	Search            pgtype.Text `json:"search"`
+	BrandID           pgtype.Int8 `json:"brand_id"`
+}
+
+// Group-collapsed match count consistent with SearchItemsRanked paging.
+func (q *Queries) CountSearchItemsRanked(ctx context.Context, arg CountSearchItemsRankedParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countSearchItemsRanked, arg.SubmittedByUserID, arg.Search, arg.BrandID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAllergen = `-- name: CreateAllergen :one
 INSERT INTO inventory.allergen (name, description, is_active, created_by, updated_by)
 VALUES ($1, $2, $3, $4, $5)
@@ -850,6 +875,41 @@ WHERE ingredient_id = $1 AND item_id IS NOT NULL
 func (q *Queries) DemoteIngredientRefsRecipeItem(ctx context.Context, ingredientID pgtype.Int8) error {
 	_, err := q.db.Exec(ctx, demoteIngredientRefsRecipeItem, ingredientID)
 	return err
+}
+
+const exactItemsByName = `-- name: ExactItemsByName :many
+SELECT item_id, name
+FROM inventory.item
+WHERE status = 'approved'
+  AND lower(name) = lower($1::text)
+`
+
+type ExactItemsByNameRow struct {
+	ItemID int64  `json:"item_id"`
+	Name   string `json:"name"`
+}
+
+// Exact normalized-name item lookup (LEN-198) — the OCR fast path. Served
+// by the btree on lower(name); returns every approved row sharing the
+// exact normalized name (there can be several UPC variants).
+func (q *Queries) ExactItemsByName(ctx context.Context, exact string) ([]ExactItemsByNameRow, error) {
+	rows, err := q.db.Query(ctx, exactItemsByName, exact)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExactItemsByNameRow{}
+	for rows.Next() {
+		var i ExactItemsByNameRow
+		if err := rows.Scan(&i.ItemID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const findBrandByNormalizedName = `-- name: FindBrandByNormalizedName :one
@@ -2957,6 +3017,101 @@ func (q *Queries) SearchIngredients(ctx context.Context, arg SearchIngredientsPa
 	return items, nil
 }
 
+const searchItemsRanked = `-- name: SearchItemsRanked :many
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id FROM (
+  SELECT DISTINCT ON (lower(name), brand_id) item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
+  FROM inventory.item
+  WHERE (status = 'approved' OR submitted_by_user_id = $1)
+    AND lower(name) LIKE '%' || lower($2) || '%'
+    AND ($3::bigint IS NULL OR brand_id = $3)
+    AND item_id NOT IN (SELECT unnest($4::bigint[]))
+  ORDER BY lower(name), brand_id,
+    CASE
+      WHEN lower(name) = lower($2) THEN 0
+      WHEN lower(name) LIKE lower($2) || '%' THEN 1
+      WHEN lower(name) LIKE '% ' || lower($2) || '%' THEN 2
+      ELSE 3
+    END,
+    word_similarity(lower($2), lower(name)) DESC,
+    length(name), name, item_id
+) dedup
+ORDER BY
+  CASE
+    WHEN lower(name) = lower($2) THEN 0
+    WHEN lower(name) LIKE lower($2) || '%' THEN 1
+    WHEN lower(name) LIKE '% ' || lower($2) || '%' THEN 2
+    ELSE 3
+  END,
+  word_similarity(lower($2), lower(name)) DESC,
+  length(name), name, item_id
+LIMIT $6::int OFFSET $5::int
+`
+
+type SearchItemsRankedParams struct {
+	SubmittedByUserID pgtype.Int8 `json:"submitted_by_user_id"`
+	Search            pgtype.Text `json:"search"`
+	BrandID           pgtype.Int8 `json:"brand_id"`
+	EngagedIds        []int64     `json:"engaged_ids"`
+	Offset            int32       `json:"offset"`
+	Limit             int32       `json:"limit"`
+}
+
+// The term-present search path (LEN-198): relevance-ranked and
+// variant-collapsed. Exact matches outrank prefix matches outrank
+// word-boundary matches outrank interior substring noise, with trigram
+// word-similarity (query-extent-in-name) plus a length preference as the
+// in-tier ordering — compact canonical names outrank noise-laden ones.
+// Rows are collapsed one-per-
+// (lower(name), brand) group so package-size variants cannot dominate a
+// result page; the representative is the group's best-ranked row. The
+// trigram GIN index serves the leading-wildcard match predicate, so the
+// collapsed sort runs over the match set rather than the catalog.
+func (q *Queries) SearchItemsRanked(ctx context.Context, arg SearchItemsRankedParams) ([]InventoryItem, error) {
+	rows, err := q.db.Query(ctx, searchItemsRanked,
+		arg.SubmittedByUserID,
+		arg.Search,
+		arg.BrandID,
+		arg.EngagedIds,
+		arg.Offset,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InventoryItem{}
+	for rows.Next() {
+		var i InventoryItem
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Name,
+			&i.BrandID,
+			&i.Upc12,
+			&i.Upc14,
+			&i.CategoryID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+			&i.UnitID,
+			&i.Status,
+			&i.SubmittedByUserID,
+			&i.ApprovedByUserID,
+			&i.ApprovedAt,
+			&i.NetWeight,
+			&i.IsMetric,
+			&i.IngredientID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchItemsRemainder = `-- name: SearchItemsRemainder :many
 SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
 FROM inventory.item
@@ -3026,6 +3181,51 @@ func (q *Queries) SearchItemsRemainder(ctx context.Context, arg SearchItemsRemai
 			&i.IsMetric,
 			&i.IngredientID,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const selectItemCandidates = `-- name: SelectItemCandidates :many
+SELECT item_id, name
+FROM inventory.item
+WHERE status = 'approved'
+  AND lower(name) LIKE '%' || lower($1) || '%'
+ORDER BY similarity(lower(name), lower($2::text)) DESC, length(name), name
+LIMIT $3::int
+`
+
+type SelectItemCandidatesParams struct {
+	Word   string `json:"word"`
+	Phrase string `json:"phrase"`
+	Cap    int32  `json:"cap"`
+}
+
+type SelectItemCandidatesRow struct {
+	ItemID int64  `json:"item_id"`
+	Name   string `json:"name"`
+}
+
+// Bounded OCR candidate preselection (LEN-198): rows substring-matching
+// ONE content word, ordered by trigram similarity to the full phrase so
+// the cap keeps the most plausible candidates. The trigram index bounds
+// the scan; the cap bounds memory. This replaces the unbounded in-memory
+// catalog sweep.
+func (q *Queries) SelectItemCandidates(ctx context.Context, arg SelectItemCandidatesParams) ([]SelectItemCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, selectItemCandidates, arg.Word, arg.Phrase, arg.Cap)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SelectItemCandidatesRow{}
+	for rows.Next() {
+		var i SelectItemCandidatesRow
+		if err := rows.Scan(&i.ItemID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -8,11 +8,13 @@ import (
 	"log/slog"
 	"math"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/JRAdams472/LENA2/internal/inventory"
 	"github.com/JRAdams472/LENA2/internal/ocrimport"
 	"github.com/JRAdams472/LENA2/internal/platform/config"
 	"github.com/JRAdams472/LENA2/internal/platform/currentuser"
@@ -810,6 +812,139 @@ func (s *Service) InvalidateCatalog() {
 	s.snapMu.Unlock()
 }
 
+// ocrCandidateCap bounds database-side item preselection per content word
+// (LEN-198). 200 rows is generous for any real ingredient line — the cap
+// exists so a pathological term can never sweep the catalog into memory.
+const ocrCandidateCap = 200
+
+// mapDraftItemBounded maps one draft line using bounded database-side item
+// preselection instead of the legacy in-memory catalog sweep (LEN-198).
+// Flow: exact normalized item lookup, exact generic-ingredient lookup, then
+// trigram-preselected candidates scored with the original Jaro-Winkler
+// logic — latency and memory are bounded per line regardless of catalog
+// size. Generic ingredients still sweep in memory: the ingredient catalog
+// is small (thousands, not hundreds of thousands).
+func (s *Service) mapDraftItemBounded(ctx context.Context, cat *ocrimport.CatalogSnapshot, dItem ocrimport.DraftItem) ocrimport.MatchResult {
+	raw := dItem.Ingredient
+	matchText := ocrimport.MatchTextForRaw(raw)
+	query := ocrimport.NormalizeName(matchText)
+
+	var result ocrimport.MatchResult
+	switch {
+	case strings.TrimSpace(raw) == "":
+		result = ocrimport.MatchResult{Status: "unmatched", Notes: "empty ingredient"}
+	case query == "":
+		result = ocrimport.MatchResult{Status: "unmatched", Notes: "empty ingredient"}
+	default:
+		result = s.matchLineBounded(ctx, cat, matchText, query)
+	}
+
+	result.DraftItem = dItem
+
+	// Unit resolution mirrors ocrimport.MapDraftItem exactly.
+	unit, ok := cat.ResolveUnit(derefDraftUnit(dItem))
+	if !ok {
+		result.Status = "suggested"
+		if result.Notes != "" {
+			result.Notes += "; "
+		}
+		result.Notes += fmt.Sprintf("unknown unit %q", derefDraftUnit(dItem))
+		return result
+	}
+	result.Unit = unit.Name()
+	result.UnitID = unit.ID()
+	return result
+}
+
+// matchLineBounded is the matching core of mapDraftItemBounded.
+func (s *Service) matchLineBounded(ctx context.Context, cat *ocrimport.CatalogSnapshot, matchText, query string) ocrimport.MatchResult {
+	// 1. Exact generic-ingredient fast path — small in-memory index. This
+	// deliberately outranks the exact item match (a deviation from the
+	// legacy sweep's ordering, LEN-198): at large-catalog scale, staple
+	// names like "whole milk" collide with literal product descriptions,
+	// and a recipe line means the generic food, not one branded package
+	// that happens to carry the exact name.
+	if ing, ok := cat.ExactIngredient(query); ok {
+		return ocrimport.MatchResult{
+			ItemID:      "",
+			ItemName:    ing.Name(),
+			Confidence:  1.0,
+			Status:      "suggested",
+			Notes:       fmt.Sprintf("matched generic ingredient %s; create or choose a catalog item", ing.ID()),
+			Suggestions: []ocrimport.Suggestion{{ID: ing.ID(), Name: ing.Name(), Kind: "ingredient", Score: 1.0}},
+		}
+	}
+
+	// 2. Exact normalized item fast path — indexed equality lookup.
+	if exact, err := s.inv.ExactItemsByName(ctx, matchText); err == nil && len(exact) > 0 {
+		it := exact[0]
+		return ocrimport.MatchResult{
+			ItemID:     fmt.Sprintf("%d", it.ItemID),
+			ItemKind:   "item",
+			ItemName:   it.Name,
+			Confidence: 1.0,
+			Status:     "accepted",
+		}
+	}
+
+	// 3. Fuzzy path: preselect item candidates database-side by the longest
+	// content words — long words are the most selective — capped hard.
+	words := rankedContentWords(cat, matchText)
+	var cands []inventory.ItemCandidate
+	for _, w := range words {
+		if len(cands) > 0 {
+			break
+		}
+		found, err := s.inv.SelectItemCandidates(ctx, w, matchText, ocrCandidateCap)
+		if err != nil {
+			slog.Default().Warn("ocr candidate preselection failed", "word", w, "error", err)
+			continue
+		}
+		cands = found
+	}
+
+	items := make([]ocrimport.CatalogItem, 0, len(cands))
+	for _, c := range cands {
+		items = append(items, candidateItem{cand: c})
+	}
+	// Generic ingredients keep the in-memory sweep — the catalog is small
+	// and the ingredient boost semantics depend on complete scoring.
+	return cat.ScoreItemCandidates(matchText, items, cat.Ingredients, s.cfg.ImportAutoAcceptConfidence, s.cfg.ImportReviewThreshold)
+}
+
+// rankedContentWords orders a line's content words longest-first — length
+// is a cheap proxy for selectivity without corpus statistics.
+func rankedContentWords(cat *ocrimport.CatalogSnapshot, matchText string) []string {
+	words := make([]string, 0, 8)
+	for w := range cat.ContentWords(matchText) {
+		words = append(words, w)
+	}
+	sort.Slice(words, func(i, j int) bool {
+		if len(words[i]) != len(words[j]) {
+			return len(words[i]) > len(words[j])
+		}
+		return words[i] < words[j]
+	})
+	if len(words) > 3 {
+		words = words[:3]
+	}
+	return words
+}
+
+// candidateItem adapts inventory.ItemCandidate to the ocrimport interface.
+type candidateItem struct{ cand inventory.ItemCandidate }
+
+func (c candidateItem) ID() string   { return fmt.Sprintf("%d", c.cand.ItemID) }
+func (c candidateItem) Name() string { return c.cand.Name }
+
+// derefDraftUnit mirrors the draft unit dereference MapDraftItem performs.
+func derefDraftUnit(d ocrimport.DraftItem) string {
+	if d.Unit == nil {
+		return ""
+	}
+	return *d.Unit
+}
+
 // runMapping maps the draft against the catalog snapshot and stores the
 // review (drafted -> reviewing|ready).
 func (s *Service) runMapping(ctx context.Context, id int64, updatedBy string, draft *ocrimport.RecipeDraft) error {
@@ -833,7 +968,7 @@ func (s *Service) runMapping(ctx context.Context, id int64, updatedBy string, dr
 		Steps:       draft.Steps,
 	}
 	for _, dItem := range draft.Items {
-		review.Items = append(review.Items, cat.MapDraftItem(dItem, s.cfg.ImportAutoAcceptConfidence, s.cfg.ImportReviewThreshold))
+		review.Items = append(review.Items, s.mapDraftItemBounded(ctx, cat, dItem))
 	}
 
 	reviewJSON, err := json.Marshal(review)

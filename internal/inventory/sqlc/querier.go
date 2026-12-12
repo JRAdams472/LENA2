@@ -18,6 +18,8 @@ type Querier interface {
 	CountPendingItems(ctx context.Context) (int64, error)
 	CountSearchIngredients(ctx context.Context, search pgtype.Text) (int64, error)
 	CountSearchItems(ctx context.Context, arg CountSearchItemsParams) (int64, error)
+	// Group-collapsed match count consistent with SearchItemsRanked paging.
+	CountSearchItemsRanked(ctx context.Context, arg CountSearchItemsRankedParams) (int64, error)
 	CreateAllergen(ctx context.Context, arg CreateAllergenParams) (InventoryAllergen, error)
 	// ---------- allergen flag suggestions (LEN-23 review queue) ----------
 	CreateAllergenSuggestion(ctx context.Context, arg CreateAllergenSuggestionParams) (InventoryAllergenSuggestion, error)
@@ -59,6 +61,10 @@ type Querier interface {
 	// leave item_id, so "Green Giant corn" survives as a preferred brand even
 	// after a merge collapses the generic identity.
 	DemoteIngredientRefsRecipeItem(ctx context.Context, ingredientID pgtype.Int8) error
+	// Exact normalized-name item lookup (LEN-198) — the OCR fast path. Served
+	// by the btree on lower(name); returns every approved row sharing the
+	// exact normalized name (there can be several UPC variants).
+	ExactItemsByName(ctx context.Context, exact string) ([]ExactItemsByNameRow, error)
 	// Special characters (apostrophes, periods, etc.) and case are ignored so
 	// "Bush", "Bushs", and "Bush's" all match the same brand. Rejected rows
 	// are never resurfaced.
@@ -160,6 +166,17 @@ type Querier interface {
 	// Engagement-ranked ingredient browse/search — same tier pattern as
 	// SearchItems minus favorites (ingredients have no favorite store).
 	SearchIngredients(ctx context.Context, arg SearchIngredientsParams) ([]InventoryIngredient, error)
+	// The term-present search path (LEN-198): relevance-ranked and
+	// variant-collapsed. Exact matches outrank prefix matches outrank
+	// word-boundary matches outrank interior substring noise, with trigram
+	// word-similarity (query-extent-in-name) plus a length preference as the
+	// in-tier ordering — compact canonical names outrank noise-laden ones.
+	// Rows are collapsed one-per-
+	// (lower(name), brand) group so package-size variants cannot dominate a
+	// result page; the representative is the group's best-ranked row. The
+	// trigram GIN index serves the leading-wildcard match predicate, so the
+	// collapsed sort runs over the match set rather than the catalog.
+	SearchItemsRanked(ctx context.Context, arg SearchItemsRankedParams) ([]InventoryItem, error)
 	// The non-engaged slice, served in (name, item_id) index order with a
 	// hashed NOT IN probe — no sort, so deep pagination stays cheap on the
 	// large catalog. When the caller passes a sort key the engaged_ids
@@ -167,6 +184,12 @@ type Querier interface {
 	// whole visible catalog — the user-requested sort wins over engagement
 	// ranking.
 	SearchItemsRemainder(ctx context.Context, arg SearchItemsRemainderParams) ([]InventoryItem, error)
+	// Bounded OCR candidate preselection (LEN-198): rows substring-matching
+	// ONE content word, ordered by trigram similarity to the full phrase so
+	// the cap keeps the most plausible candidates. The trigram index bounds
+	// the scan; the cap bounds memory. This replaces the unbounded in-memory
+	// catalog sweep.
+	SelectItemCandidates(ctx context.Context, arg SelectItemCandidatesParams) ([]SelectItemCandidatesRow, error)
 	SetAllergenSuggestionStatus(ctx context.Context, arg SetAllergenSuggestionStatusParams) (InventoryAllergenSuggestion, error)
 	SetBrandStatus(ctx context.Context, arg SetBrandStatusParams) (int64, error)
 	// Writes the catalog-level item -> ingredient link.

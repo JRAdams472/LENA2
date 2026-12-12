@@ -835,13 +835,40 @@ func (s *Service) searchedItemIDs(ctx context.Context, user pgtype.Int8, search 
 	return ids, nil
 }
 
-// remainderItems pages the index-ordered catalog behind the ranked prefix.
-// A non-empty sort key switches the query's CASE arms to user-requested
-// ordering; pass an empty engagedIDs to sort the whole match set.
+// remainderItems pages the catalog behind the ranked prefix. Three paths:
+//   - user-requested sort: CASE-arm ordering over the whole match set;
+//   - search term present: the relevance-ranked, variant-collapsed query —
+//     trigram-indexed matching, exact/prefix/word-boundary tiers, one row
+//     per (name, brand) group so package variants cannot dominate a page;
+//   - browsing without a term: plain (name, item_id) index order — ranking
+//     is meaningless without a term and the index scan avoids sorting the
+//     entire catalog per page.
 func (s *Service) remainderItems(ctx context.Context, user pgtype.Int8, search pgtype.Text, brand pgtype.Int8, engagedIDs []int64, sort string, desc bool, limit, offset int32) ([]Item, error) {
 	if offset < 0 {
 		offset = 0
 	}
+
+	// Term-present, no explicit sort: relevance + collapsing. User-requested
+	// sort still wins outright; the browse path keeps the index scan.
+	if sort == "" && search.Valid && strings.TrimSpace(search.String) != "" {
+		rows, err := s.q.SearchItemsRanked(ctx, sqlc.SearchItemsRankedParams{
+			SubmittedByUserID: user,
+			Search:            search,
+			BrandID:           brand,
+			EngagedIds:        engagedIDs,
+			Limit:             limit,
+			Offset:            offset,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("ranked search items: %w", err)
+		}
+		out := make([]Item, 0, len(rows))
+		for i := range rows {
+			out = append(out, toItem(rows[i]))
+		}
+		return out, nil
+	}
+
 	rows, err := s.q.SearchItemsRemainder(ctx, sqlc.SearchItemsRemainderParams{
 		SubmittedByUserID: user,
 		Search:            search,
@@ -924,6 +951,46 @@ func orderRankedItems(rows []sqlc.InventoryItem, rank RankParams, searchedIDs []
 	return rows
 }
 
+// ItemCandidate is the minimal row shape OCR candidate selection needs.
+type ItemCandidate struct {
+	ItemID int64
+	Name   string
+}
+
+// ExactItemsByName returns every approved item whose normalized name equals
+// the query — the OCR exact-match fast path (LEN-198).
+func (s *Service) ExactItemsByName(ctx context.Context, name string) ([]ItemCandidate, error) {
+	rows, err := s.q.ExactItemsByName(ctx, name)
+	if err != nil {
+		return nil, fmt.Errorf("exact items by name: %w", err)
+	}
+	out := make([]ItemCandidate, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ItemCandidate{ItemID: r.ItemID, Name: r.Name})
+	}
+	return out, nil
+}
+
+// SelectItemCandidates returns at most cap approved items substring-matching
+// a single content word, ordered by trigram similarity to the full phrase —
+// bounded database-side candidate preselection for OCR matching (LEN-198),
+// replacing the unbounded in-memory catalog sweep.
+func (s *Service) SelectItemCandidates(ctx context.Context, word, phrase string, maxCandidates int32) ([]ItemCandidate, error) {
+	rows, err := s.q.SelectItemCandidates(ctx, sqlc.SelectItemCandidatesParams{
+		Word:   word,
+		Phrase: phrase,
+		Cap:    maxCandidates,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("select item candidates: %w", err)
+	}
+	out := make([]ItemCandidate, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ItemCandidate{ItemID: r.ItemID, Name: r.Name})
+	}
+	return out, nil
+}
+
 // CountSearchItems returns the un-paged match count for the same visibility,
 // term, and brand filters as SearchItems.
 func (s *Service) CountSearchItems(ctx context.Context, userID int64, term string, brandID *int64) (int64, error) {
@@ -931,11 +998,20 @@ func (s *Service) CountSearchItems(ctx context.Context, userID int64, term strin
 	if brandID != nil {
 		brand.Int64 = *brandID
 	}
-	n, err := s.q.CountSearchItems(ctx, sqlc.CountSearchItemsParams{
+	params := sqlc.CountSearchItemsParams{
 		SubmittedByUserID: pgtype.Int8{Int64: userID, Valid: true},
 		Search:            textOrNull(term),
 		BrandID:           brand,
-	})
+	}
+	// Term-present counts must match the collapsed result pages users see.
+	if strings.TrimSpace(term) != "" {
+		n, err := s.q.CountSearchItemsRanked(ctx, sqlc.CountSearchItemsRankedParams(params))
+		if err != nil {
+			return 0, fmt.Errorf("count ranked search items: %w", err)
+		}
+		return n, nil
+	}
+	n, err := s.q.CountSearchItems(ctx, params)
 	if err != nil {
 		return 0, fmt.Errorf("count search items: %w", err)
 	}
