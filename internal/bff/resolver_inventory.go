@@ -422,12 +422,12 @@ func (r *Resolver) Item(ctx context.Context, args struct{ ID graphql.ID }) (*ite
 
 // Items resolves a paginated list of catalog items.
 func (r *Resolver) Items(ctx context.Context, args struct {
-	Page     int32
-	PageSize int32
-	Search   *string
-	BrandID  *graphql.ID
-	Sort     *string
-	SortDesc *bool
+	Page          int32
+	PageSize      int32
+	Search        *string
+	BrandID       *graphql.ID
+	Sort          *string
+	SortDesc      *bool
 	IncludeLegacy *bool
 }) (*itemPageResolver, error) {
 	u, err := userFromContext(ctx)

@@ -29,6 +29,7 @@ import (
 
 	"github.com/JRAdams472/LENA2/internal/app/fdcactivate"
 	"github.com/JRAdams472/LENA2/internal/app/fdcimport"
+	"github.com/JRAdams472/LENA2/internal/inventory"
 	"github.com/JRAdams472/LENA2/internal/testutil"
 )
 
@@ -40,6 +41,7 @@ type rehearsalReport struct {
 	Activation        *fdcactivate.Report    `json:"activation"`
 	ActivationSecond  *fdcactivate.Report    `json:"activationSecondRun"`
 	SearchProbes      map[string]probeResult `json:"searchProbes"`
+	Precision         *precisionProbe        `json:"precision,omitempty"`
 	CatalogCounts     map[string]int64       `json:"catalogCounts"`
 	DeprecationsByCls map[string]int64       `json:"deprecationsByClass"`
 	Notes             []string               `json:"notes"`
@@ -52,11 +54,36 @@ type probeResult struct {
 	PostCnt int64   `json:"postCnt"`
 }
 
+// precisionProbe is the judgment-set precision comparison across activation.
+// Relevance is measured by item_id — not name — because enrichment renames
+// rows: the same correct item must score before and after even when its
+// display name changes to the composed FDC form.
+type precisionProbe struct {
+	Cases         int     `json:"cases"`
+	PreMeanP5     float64 `json:"preMeanPrecisionAt5"`
+	PostMeanP5    float64 `json:"postMeanPrecisionAt5"`
+	PreRecall5    float64 `json:"preMeanRecallAt5"`
+	PostRecall5   float64 `json:"postMeanRecallAt5"`
+	PreZeroCases  int     `json:"preZeroResultCases"`
+	PostZeroCases int     `json:"postZeroResultCases"`
+}
+
+type judgmentCase struct {
+	Query    string   `json:"query"`
+	Relevant []string `json:"relevant"`
+}
+
+type precisionCase struct {
+	query       string
+	relevantIDs map[int64]bool
+}
+
 func main() {
 	branded := flag.String("branded", "", "path to branded archive zip")
 	foundation := flag.String("foundation", "", "path to foundation archive zip")
 	srlegacy := flag.String("srlegacy", "", "path to sr legacy archive zip")
 	out := flag.String("out", "", "write rehearsal JSON here (default stdout)")
+	bench := flag.String("bench", "tools/catalogbench/benchmark.json", "judgment-set benchmark JSON for precision probes")
 	flag.Parse()
 
 	ctx := context.Background()
@@ -128,6 +155,30 @@ func main() {
 		pr.PreMs, pr.PreCnt = probeSearch(ctx, pool, term)
 		rr.SearchProbes[term] = pr
 	}
+
+	// Judgment-set precision, measured by item_id so post-activation renames
+	// cannot confound the comparison. The relevant-id resolution happens
+	// pre-activation and the same id set judges both halves.
+	precCases := loadJudgments(*bench)
+	var pcs []precisionCase
+	for _, jc := range precCases {
+		ids := map[int64]bool{}
+		for _, name := range jc.Relevant {
+			idRows, err := pool.Query(ctx, `SELECT item_id FROM inventory.item WHERE lower(name) = lower($1)`, name)
+			if err == nil {
+				for idRows.Next() {
+					var id int64
+					if idRows.Scan(&id) == nil {
+						ids[id] = true
+					}
+				}
+				idRows.Close()
+			}
+		}
+		pcs = append(pcs, precisionCase{query: jc.Query, relevantIDs: ids})
+	}
+	preP5, preR5, preZero := measurePrecision(ctx, pool, pcs)
+	rr.Precision = &precisionProbe{Cases: len(pcs), PreMeanP5: preP5, PreRecall5: preR5, PreZeroCases: preZero}
 
 	imp := fdcimport.New(pool)
 	var batchIDs []int64
@@ -215,6 +266,14 @@ func main() {
 		rr.SearchProbes[term] = pr
 	}
 
+	postP5, postR5, postZero := measurePrecision(ctx, pool, pcs)
+	rr.Precision.PostMeanP5 = postP5
+	rr.Precision.PostRecall5 = postR5
+	rr.Precision.PostZeroCases = postZero
+	if postP5+0.001 < preP5 {
+		rr.Notes = append(rr.Notes, fmt.Sprintf("WARNING: precision@5 regressed across activation: %.3f -> %.3f", preP5, postP5))
+	}
+
 	count(ctx, pool, rr.CatalogCounts, "items_total", `SELECT count(*) FROM inventory.item`)
 	count(ctx, pool, rr.CatalogCounts, "items_deprecated", `SELECT count(*) FROM inventory.item WHERE deprecated_at IS NOT NULL`)
 	count(ctx, pool, rr.CatalogCounts, "items_enriched", `SELECT count(*) FROM inventory.item_source WHERE activation = 'enriched'`)
@@ -282,4 +341,58 @@ func count(ctx context.Context, pool *pgxpool.Pool, m map[string]int64, key, q s
 	if err := pool.QueryRow(ctx, q).Scan(&n); err == nil {
 		m[key] = n
 	}
+}
+
+// loadJudgments reads the committed catalogbench judgment set — one canonical
+// definition shared by the benchmark harness and this rehearsal.
+func loadJudgments(path string) []judgmentCase {
+	data, err := os.ReadFile(path) //nolint:gosec // operator-supplied bench path
+	if err != nil {
+		return nil
+	}
+	var bench struct {
+		SearchCases []judgmentCase `json:"searchCases"`
+	}
+	if json.Unmarshal(data, &bench) != nil {
+		return nil
+	}
+	return bench.SearchCases
+}
+
+// measurePrecision runs the production ranked search for each judgment query
+// and scores precision/recall at 5 against the pre-resolved relevant item ids.
+func measurePrecision(ctx context.Context, pool *pgxpool.Pool, pcs []precisionCase) (meanP5, meanR5 float64, zeroCases int) {
+	svc := inventory.NewService(pool)
+	var n int
+	for _, pc := range pcs {
+		items, err := svc.SearchItems(ctx, 0, pc.query, nil, inventory.RankParams{}, "", false, false, 10, 0)
+		if err != nil {
+			continue
+		}
+		n++
+		if len(items) == 0 {
+			zeroCases++
+			continue
+		}
+		var hits5 int
+		for i, it := range items {
+			if pc.relevantIDs[it.ItemID] {
+				if i < 5 {
+					hits5++
+				}
+			}
+		}
+		n5 := min(len(items), 5)
+		if n5 > 0 {
+			meanP5 += float64(hits5) / float64(n5)
+		}
+		if len(pc.relevantIDs) > 0 {
+			meanR5 += float64(hits5) / float64(len(pc.relevantIDs))
+		}
+	}
+	if n > 0 {
+		meanP5 /= float64(n)
+		meanR5 /= float64(n)
+	}
+	return meanP5, meanR5, zeroCases
 }
