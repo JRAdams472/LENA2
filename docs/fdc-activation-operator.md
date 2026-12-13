@@ -184,6 +184,19 @@ the norm in this dataset and must never crash a batch. Expect a few hundred
 outliers per full run; a count in the thousands means the source data shape
 changed and warrants investigation.
 
+## Batch deactivation
+
+Deactivating or removing a batch can never affect pre-existing or enriched
+catalog rows — activation *copies* into the canonical catalog; the staging
+linkage is provenance, not a data dependency (`item_source.item_id` references
+the item, not the reverse; `ON DELETE CASCADE` only ever flows batch →
+staging). What deactivation costs is the batch's **unactivated** rows — the
+import-on-pick pool for that source — plus conflict forensics. Since the pool
+is the feature, deactivation is correct only when retiring a source entirely
+or reclaiming the ~1.4 GB staging footprint after deciding the tail is not
+worth keeping; re-importing the archive restores it. Enriched rows keep their
+names, brands, serving data, and nutrient panels regardless.
+
 ## What users see after activation
 
 - Search results for overlapping products show composed FDC names
