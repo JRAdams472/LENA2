@@ -536,6 +536,30 @@ interface GqlFoodFlavor {
   intensity: number;
 }
 
+interface GqlImportableItem {
+  batchId: string;
+  fdcId: string;
+  displayName: string;
+  brandDisplay: string;
+  category: string;
+  servingSize: number | null;
+  servingSizeUnit: string;
+  householdServing: string;
+  gtin14: string;
+}
+
+export interface ImportableItem {
+  batchID: number;
+  fdcID: number;
+  displayName: string;
+  brandDisplay: string;
+  category: string;
+  servingSize: number | null;
+  servingSizeUnit: string;
+  householdServing: string;
+  gtin14: string;
+}
+
 interface GqlItem {
   id: string;
   name: string;
@@ -2681,7 +2705,8 @@ export const api = {
     brandId?: number,
     inStock?: boolean,
     isFavorite?: boolean,
-    sort?: { key: string; desc: boolean }
+    sort?: { key: string; desc: boolean },
+    includeLegacy?: boolean
   ): Promise<PagedResult<Item>> => {
     const term = (search ?? "").trim();
     if (inStock || isFavorite) {
@@ -2709,8 +2734,8 @@ export const api = {
       );
     }
     const data = await request<{ items: GqlItemPage }>(
-      `query ($page: Int, $pageSize: Int, $search: String, $brandId: ID, $sort: String, $sortDesc: Boolean) {
-        items(page: $page, pageSize: $pageSize, search: $search, brandId: $brandId, sort: $sort, sortDesc: $sortDesc) {
+      `query ($page: Int, $pageSize: Int, $search: String, $brandId: ID, $sort: String, $sortDesc: Boolean, $includeLegacy: Boolean) {
+        items(page: $page, pageSize: $pageSize, search: $search, brandId: $brandId, sort: $sort, sortDesc: $sortDesc, includeLegacy: $includeLegacy) {
           items { ${ITEM_FIELDS} }
           pageInfo { pageNumber pageSize totalCount }
         }
@@ -2722,6 +2747,7 @@ export const api = {
         brandId: brandId ? String(brandId) : null,
         sort: sort?.key ?? null,
         sortDesc: sort?.desc ?? null,
+        includeLegacy: includeLegacy ?? null,
       }
     );
     // Household state only for the rows on this page — a second request bounded
@@ -2744,6 +2770,38 @@ export const api = {
       data.items.items.map((i) => toItem(i, prefs.get(num(i.id)))),
       data.items.pageInfo
     );
+  },
+
+  searchImportableItems: async (search: string, cap: number = 10): Promise<ImportableItem[]> => {
+    const data = await request<{ importableItems: GqlImportableItem[] }>(
+      `query ($search: String!, $cap: Int) {
+        importableItems(search: $search, cap: $cap) {
+          batchId fdcId displayName brandDisplay category servingSize servingSizeUnit householdServing gtin14
+        }
+      }`,
+      { search: search.trim(), cap }
+    );
+    return (data.importableItems ?? []).map((g) => ({
+      batchID: num(g.batchId),
+      fdcID: num(g.fdcId),
+      displayName: g.displayName,
+      brandDisplay: g.brandDisplay,
+      category: g.category,
+      servingSize: g.servingSize ?? null,
+      servingSizeUnit: g.servingSizeUnit,
+      householdServing: g.householdServing,
+      gtin14: g.gtin14,
+    }));
+  },
+
+  materializeImportableItem: async (batchID: number, fdcID: number): Promise<Item> => {
+    const data = await request<{ materializeImportableItem: GqlItem }>(
+      `mutation ($batchId: ID!, $fdcId: ID!) {
+        materializeImportableItem(batchId: $batchId, fdcId: $fdcId) { ${ITEM_FIELDS} }
+      }`,
+      { batchId: String(batchID), fdcId: String(fdcID) }
+    );
+    return toItem(data.materializeImportableItem);
   },
 
   searchItems: async (search: string, brandId?: number, limit: number = 50): Promise<Item[]> => {

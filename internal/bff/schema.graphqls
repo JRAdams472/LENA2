@@ -101,7 +101,9 @@ type Query {
   flavorProfiles: [FlavorProfile!]!
   nutrientTypes: [NutrientType!]!
   item(id: ID!): Item
-  items(page: Int = 1, pageSize: Int = 25, search: String, brandId: ID, sort: String, sortDesc: Boolean): ItemPage!
+  # includeLegacy expands the search space to deprecated rows (policy D6b —
+  # the "include legacy items" toggle); default search hides them.
+  items(page: Int = 1, pageSize: Int = 25, search: String, brandId: ID, sort: String, sortDesc: Boolean, includeLegacy: Boolean): ItemPage!
   # Barcode lookup: matches upc12 for 12-digit codes and upc14 for
   # 13/14-digit codes (13-digit EAN is left-padded to GTIN-14). Returns
   # null when nothing visible to the caller matches.
@@ -109,6 +111,10 @@ type Query {
   # Admin-only: catalog items submitted by users awaiting approval.
   pendingItems(page: Int = 1, pageSize: Int = 25): ItemPage! @admin
   frequentItems(limit: Int = 10): [Item!]!
+  # Import-on-pick (LEN-199): unactivated FDC staging rows offered in
+  # pickers with composed display names. Picking one materializes the
+  # catalog row via materializeImportableItem.
+  importableItems(search: String!, cap: Int = 10): [ImportableItem!]!
   ingredient(id: ID!): Ingredient
   ingredients(page: Int = 1, pageSize: Int = 25, search: String, sort: String, sortDesc: Boolean): IngredientPage!
   # The allergen registry — admin-curated; every entry a member can
@@ -249,6 +255,7 @@ type Query {
 }
 
 type Mutation {
+  materializeImportableItem(batchId: ID!, fdcId: ID!): Item!
   createBrand(input: CreateBrandInput!): Brand! @admin
   submitBrand(input: CreateBrandInput!): Brand!
   updateBrand(id: ID!, input: UpdateBrandInput!): Brand! @admin
@@ -750,6 +757,20 @@ type FoodNutrient {
 type FoodFlavor {
   flavor: FlavorProfile!
   intensity: Int!
+}
+
+# A staged FDC row offered for lazy materialization — names are the
+# composed canonical forms the catalog row will carry.
+type ImportableItem {
+  batchId: ID!
+  fdcId: ID!
+  displayName: String!
+  brandDisplay: String!
+  category: String!
+  servingSize: Float
+  servingSizeUnit: String!
+  householdServing: String!
+  gtin14: String!
 }
 
 type Item {

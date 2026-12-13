@@ -422,6 +422,38 @@ type InventoryFoodNutrient struct {
 	BasisUnitID   int64          `json:"basis_unit_id"`
 }
 
+type InventoryImportBatch struct {
+	BatchID         int64              `json:"batch_id"`
+	SourceType      string             `json:"source_type"`
+	ArchiveFilename string             `json:"archive_filename"`
+	ArchiveSha256   string             `json:"archive_sha256"`
+	ArchiveBytes    int64              `json:"archive_bytes"`
+	ArchiveVersion  pgtype.Text        `json:"archive_version"`
+	Status          string             `json:"status"`
+	Operator        string             `json:"operator"`
+	ChunkSize       int32              `json:"chunk_size"`
+	RowsScanned     int64              `json:"rows_scanned"`
+	RowsStaged      int64              `json:"rows_staged"`
+	RowsConflicted  int64              `json:"rows_conflicted"`
+	RowsRejected    int64              `json:"rows_rejected"`
+	ResumeAfterRow  int64              `json:"resume_after_row"`
+	Report          []byte             `json:"report"`
+	Notes           pgtype.Text        `json:"notes"`
+	StartedAt       time.Time          `json:"started_at"`
+	CompletedAt     pgtype.Timestamptz `json:"completed_at"`
+}
+
+type InventoryImportConflict struct {
+	ConflictID   int64       `json:"conflict_id"`
+	BatchID      int64       `json:"batch_id"`
+	RowIndex     pgtype.Int8 `json:"row_index"`
+	FdcID        pgtype.Int8 `json:"fdc_id"`
+	GtinRaw      pgtype.Text `json:"gtin_raw"`
+	ConflictType string      `json:"conflict_type"`
+	Detail       []byte      `json:"detail"`
+	CreatedAt    time.Time   `json:"created_at"`
+}
+
 type InventoryIngredient struct {
 	IngredientID  int64              `json:"ingredient_id"`
 	Name          string             `json:"name"`
@@ -444,25 +476,49 @@ type InventoryIngredientAllergen struct {
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 }
 
+type InventoryIngredientSource struct {
+	IngredientSourceID int64       `json:"ingredient_source_id"`
+	BatchID            int64       `json:"batch_id"`
+	RowIndex           int64       `json:"row_index"`
+	FdcID              int64       `json:"fdc_id"`
+	DataType           string      `json:"data_type"`
+	DescriptionRaw     pgtype.Text `json:"description_raw"`
+	FoodCategory       pgtype.Text `json:"food_category"`
+	NdbNumber          pgtype.Text `json:"ndb_number"`
+	PublicationDate    pgtype.Date `json:"publication_date"`
+	IngredientID       pgtype.Int8 `json:"ingredient_id"`
+	IsRepresentative   bool        `json:"is_representative"`
+	ReviewState        string      `json:"review_state"`
+	CreatedAt          time.Time   `json:"created_at"`
+}
+
 type InventoryItem struct {
-	ItemID            int64              `json:"item_id"`
-	Name              string             `json:"name"`
-	BrandID           pgtype.Int8        `json:"brand_id"`
-	Upc12             pgtype.Text        `json:"upc12"`
-	Upc14             pgtype.Text        `json:"upc14"`
-	CategoryID        int64              `json:"category_id"`
-	CreatedBy         string             `json:"created_by"`
-	CreatedAt         time.Time          `json:"created_at"`
-	UpdatedBy         pgtype.Text        `json:"updated_by"`
-	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
-	UnitID            int64              `json:"unit_id"`
-	Status            string             `json:"status"`
-	SubmittedByUserID pgtype.Int8        `json:"submitted_by_user_id"`
-	ApprovedByUserID  pgtype.Int8        `json:"approved_by_user_id"`
-	ApprovedAt        pgtype.Timestamptz `json:"approved_at"`
-	NetWeight         pgtype.Numeric     `json:"net_weight"`
-	IsMetric          bool               `json:"is_metric"`
-	IngredientID      pgtype.Int8        `json:"ingredient_id"`
+	ItemID               int64              `json:"item_id"`
+	Name                 string             `json:"name"`
+	BrandID              pgtype.Int8        `json:"brand_id"`
+	Upc12                pgtype.Text        `json:"upc12"`
+	Upc14                pgtype.Text        `json:"upc14"`
+	CategoryID           int64              `json:"category_id"`
+	CreatedBy            string             `json:"created_by"`
+	CreatedAt            time.Time          `json:"created_at"`
+	UpdatedBy            pgtype.Text        `json:"updated_by"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+	UnitID               int64              `json:"unit_id"`
+	Status               string             `json:"status"`
+	SubmittedByUserID    pgtype.Int8        `json:"submitted_by_user_id"`
+	ApprovedByUserID     pgtype.Int8        `json:"approved_by_user_id"`
+	ApprovedAt           pgtype.Timestamptz `json:"approved_at"`
+	NetWeight            pgtype.Numeric     `json:"net_weight"`
+	IsMetric             bool               `json:"is_metric"`
+	IngredientID         pgtype.Int8        `json:"ingredient_id"`
+	Classification       pgtype.Text        `json:"classification"`
+	ClassifiedAt         pgtype.Timestamptz `json:"classified_at"`
+	DeprecatedAt         pgtype.Timestamptz `json:"deprecated_at"`
+	DeprecatedByBatch    pgtype.Int8        `json:"deprecated_by_batch"`
+	ServingSize          pgtype.Numeric     `json:"serving_size"`
+	ServingUnitID        pgtype.Int8        `json:"serving_unit_id"`
+	HouseholdServingText pgtype.Text        `json:"household_serving_text"`
+	IngredientsStatement pgtype.Text        `json:"ingredients_statement"`
 }
 
 type InventoryItemAllergen struct {
@@ -475,11 +531,58 @@ type InventoryItemAllergen struct {
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 }
 
+type InventoryItemSource struct {
+	ItemSourceID         int64              `json:"item_source_id"`
+	BatchID              int64              `json:"batch_id"`
+	RowIndex             int64              `json:"row_index"`
+	FdcID                int64              `json:"fdc_id"`
+	GtinRaw              pgtype.Text        `json:"gtin_raw"`
+	Gtin14               pgtype.Text        `json:"gtin14"`
+	DescriptionRaw       pgtype.Text        `json:"description_raw"`
+	BrandOwner           pgtype.Text        `json:"brand_owner"`
+	BrandName            pgtype.Text        `json:"brand_name"`
+	SubbrandName         pgtype.Text        `json:"subbrand_name"`
+	BrandedCategory      pgtype.Text        `json:"branded_category"`
+	ServingSize          pgtype.Numeric     `json:"serving_size"`
+	ServingSizeUnit      pgtype.Text        `json:"serving_size_unit"`
+	HouseholdServingText pgtype.Text        `json:"household_serving_text"`
+	IngredientsStatement pgtype.Text        `json:"ingredients_statement"`
+	MarketCountry        pgtype.Text        `json:"market_country"`
+	PublicationDate      pgtype.Date        `json:"publication_date"`
+	ModifiedDate         pgtype.Date        `json:"modified_date"`
+	AvailableDate        pgtype.Date        `json:"available_date"`
+	DataSource           pgtype.Text        `json:"data_source"`
+	ItemID               pgtype.Int8        `json:"item_id"`
+	CreatedAt            time.Time          `json:"created_at"`
+	Activation           pgtype.Text        `json:"activation"`
+	ActivatedAt          pgtype.Timestamptz `json:"activated_at"`
+}
+
 type InventoryNutrientType struct {
 	NutrientID int64       `json:"nutrient_id"`
 	Name       string      `json:"name"`
 	Unit       pgtype.Text `json:"unit"`
 	CreatedAt  time.Time   `json:"created_at"`
+}
+
+type InventorySourceNutrient struct {
+	BatchID        int64          `json:"batch_id"`
+	FdcID          int64          `json:"fdc_id"`
+	NutrientFdcID  int32          `json:"nutrient_fdc_id"`
+	NutrientNumber pgtype.Text    `json:"nutrient_number"`
+	NutrientName   pgtype.Text    `json:"nutrient_name"`
+	NutrientUnit   pgtype.Text    `json:"nutrient_unit"`
+	Amount         pgtype.Numeric `json:"amount"`
+}
+
+type InventorySourcePortion struct {
+	BatchID            int64          `json:"batch_id"`
+	FdcID              int64          `json:"fdc_id"`
+	Seq                int32          `json:"seq"`
+	Amount             pgtype.Numeric `json:"amount"`
+	GramWeight         pgtype.Numeric `json:"gram_weight"`
+	PortionDescription pgtype.Text    `json:"portion_description"`
+	MeasureUnit        pgtype.Text    `json:"measure_unit"`
 }
 
 type InventoryUnit struct {

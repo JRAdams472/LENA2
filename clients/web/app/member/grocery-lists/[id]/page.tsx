@@ -60,7 +60,8 @@ interface ManualForm {
 // right namespace; free text falls back to a manual line.
 type AddPick =
   | { kind: "ingredient"; id: number; label: string }
-  | { kind: "item"; id: number; label: string };
+  | { kind: "item"; id: number; label: string }
+  | { kind: "importable"; id: number; label: string; batchID: number; fdcID: number };
 
 // The ingredient is the line's primary identity; a bound or usual brand
 // is secondary purchasing detail.
@@ -827,6 +828,13 @@ export default function GroceryListDetailPage({
     queryFn: () => api.searchItems(debouncedAdd, undefined, 20),
     enabled: debouncedAdd.trim().length >= 2,
   });
+  // Import-on-pick (LEN-199): unactivated USDA rows appear after catalog
+  // matches; picking one materializes the catalog row at add time.
+  const addImportableQuery = useQuery({
+    queryKey: ["grocery-add-importable", debouncedAdd],
+    queryFn: () => api.searchImportableItems(debouncedAdd, 5),
+    enabled: debouncedAdd.trim().length >= 3,
+  });
 
   const addOptions: AddPick[] = [
     ...(addIngredientQuery.data ?? []).map((g) => ({
@@ -839,25 +847,48 @@ export default function GroceryListDetailPage({
       id: i.itemID,
       label: brandItemLabel(i),
     })),
+    ...(addImportableQuery.data ?? []).map((ii) => ({
+      kind: "importable" as const,
+      id: ii.fdcID,
+      batchID: ii.batchID,
+      fdcID: ii.fdcID,
+      label:
+        ii.brandDisplay && !ii.displayName.toLowerCase().startsWith(ii.brandDisplay.toLowerCase())
+          ? `${ii.displayName} — ${ii.brandDisplay}`
+          : ii.displayName,
+    })),
   ];
 
   const addManualMutation = useMutation({
-    mutationFn: () =>
-      api.addGroceryListItem(listId, {
-        itemID: addPick?.kind === "item" ? addPick.id : null,
+    mutationFn: async () => {
+      // A USDA pick has no catalog row yet — materialize it first, then add
+      // by the real item ID. Idempotent server-side, so a double-add or a
+      // retry after failure converges on the same row.
+      let itemID = addPick?.kind === "item" ? addPick.id : null;
+      if (addPick?.kind === "importable") {
+        const materialized = await api.materializeImportableItem(addPick.batchID, addPick.fdcID);
+        itemID = materialized.itemID;
+      }
+      return api.addGroceryListItem(listId, {
+        itemID,
         ingredientID: addPick?.kind === "ingredient" ? addPick.id : null,
         manualItemName: addPick ? null : addInput,
         quantityNeeded: manual.quantityNeeded === "" ? 1 : Number(manual.quantityNeeded),
         unitOfMeasure: manual.unitOfMeasure,
         source: "Manual",
         isChecked: false,
-      } as Omit<GroceryListItem, "groceryListItemID" | "groceryListID" | "groceryList">),
+      } as Omit<GroceryListItem, "groceryListItemID" | "groceryListID" | "groceryList">);
+    },
     onSuccess: () => {
       setManual({ quantityNeeded: "", unitOfMeasure: "" });
       setAddPick(null);
       setAddInput("");
       queryClient.invalidateQueries({ queryKey: ["groceryList", listId] });
       queryClient.invalidateQueries({ queryKey: ["routeGroups", listId] });
+      // A USDA pick changes what the picker offers: the staging row is now
+      // linked, and the materialized catalog row is an ordinary match.
+      queryClient.invalidateQueries({ queryKey: ["grocery-add-importable"] });
+      queryClient.invalidateQueries({ queryKey: ["grocery-add-items"] });
     },
   });
 
@@ -1125,10 +1156,13 @@ export default function GroceryListDetailPage({
                 <li key={`${o.kind}-${o.id}`} {...liProps}>
                   {o.label}
                   {o.kind === "ingredient" ? " (ingredient)" : ""}
+                  {o.kind === "importable" ? (
+                    <Chip label="new from USDA" size="small" variant="outlined" sx={{ ml: 1, height: 20 }} />
+                  ) : null}
                 </li>
               );
             }}
-            loading={addIngredientQuery.isLoading || addItemQuery.isLoading}
+            loading={addIngredientQuery.isLoading || addItemQuery.isLoading || addImportableQuery.isLoading}
             noOptionsText={
               debouncedAdd.trim().length < 2
                 ? "Type at least 2 characters — or just a name to add manually"

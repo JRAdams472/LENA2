@@ -422,12 +422,13 @@ func (r *Resolver) Item(ctx context.Context, args struct{ ID graphql.ID }) (*ite
 
 // Items resolves a paginated list of catalog items.
 func (r *Resolver) Items(ctx context.Context, args struct {
-	Page     int32
-	PageSize int32
-	Search   *string
-	BrandID  *graphql.ID
-	Sort     *string
-	SortDesc *bool
+	Page          int32
+	PageSize      int32
+	Search        *string
+	BrandID       *graphql.ID
+	Sort          *string
+	SortDesc      *bool
+	IncludeLegacy *bool
 }) (*itemPageResolver, error) {
 	u, err := userFromContext(ctx)
 	if err != nil {
@@ -439,6 +440,7 @@ func (r *Resolver) Items(ctx context.Context, args struct {
 		return nil, err
 	}
 	term := strings.TrimSpace(derefString(args.Search))
+	includeLegacy := args.IncludeLegacy != nil && *args.IncludeLegacy
 	var brandID *int64
 	if args.BrandID != nil {
 		b, err := parseID(string(*args.BrandID))
@@ -462,11 +464,11 @@ func (r *Resolver) Items(ctx context.Context, args struct {
 		GlobalIDs:    eng.GlobalIDs,
 		SearchTerms:  eng.SearchTerms,
 	}
-	items, err := r.InventoryService.SearchItems(ctx, u.UserID, term, brandID, rank, sortKey, sortDesc, pageSize, (page-1)*pageSize)
+	items, err := r.InventoryService.SearchItems(ctx, u.UserID, term, brandID, rank, sortKey, sortDesc, includeLegacy, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return nil, err
 	}
-	total, err := r.InventoryService.CountSearchItems(ctx, u.UserID, term, brandID)
+	total, err := r.InventoryService.CountSearchItems(ctx, u.UserID, term, brandID, includeLegacy)
 	if err != nil {
 		return nil, err
 	}
@@ -1016,6 +1018,84 @@ func (r *Resolver) ItemByUpc(ctx context.Context, args struct{ Code string }) (*
 	if errors.Is(err, domainerr.ErrNotFound) {
 		return nil, nil
 	}
+	if err != nil {
+		return nil, err
+	}
+	return &itemResolver{inv: r.InventoryService, it: it, as: r.allergySrc(u)}, nil
+}
+
+// ImportableItems resolves the import-on-pick staging offers (LEN-199):
+// unactivated FDC rows matching the search term, display-composed so the
+// picker shows the canonical names the materialized rows will carry.
+func (r *Resolver) ImportableItems(ctx context.Context, args struct {
+	Search string
+	Cap    int32
+}) ([]*importableItemResolver, error) {
+	if _, err := userFromContext(ctx); err != nil {
+		return nil, err
+	}
+	term := strings.TrimSpace(args.Search)
+	if term == "" {
+		return nil, nil
+	}
+	limit := args.Cap
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+	rows, err := r.InventoryService.SearchImportableItems(ctx, term, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*importableItemResolver, len(rows))
+	for i := range rows {
+		out[i] = &importableItemResolver{ii: rows[i]}
+	}
+	return out, nil
+}
+
+type importableItemResolver struct {
+	ii inventory.ImportableItem
+}
+
+func (r *importableItemResolver) BatchID() graphql.ID {
+	return graphql.ID(strconv.FormatInt(r.ii.BatchID, 10))
+}
+func (r *importableItemResolver) FdcID() graphql.ID {
+	return graphql.ID(strconv.FormatInt(r.ii.FdcID, 10))
+}
+func (r *importableItemResolver) DisplayName() string      { return r.ii.DisplayName }
+func (r *importableItemResolver) BrandDisplay() string     { return r.ii.BrandDisplay }
+func (r *importableItemResolver) Category() string         { return r.ii.Category }
+func (r *importableItemResolver) ServingSize() *float64    { return r.ii.ServingSize }
+func (r *importableItemResolver) ServingSizeUnit() string  { return r.ii.ServingSizeUnit }
+func (r *importableItemResolver) HouseholdServing() string { return r.ii.HouseholdServing }
+func (r *importableItemResolver) Gtin14() string           { return r.ii.Gtin14 }
+
+// MaterializeImportableItem is the pick itself (LEN-199): insert the
+// canonical catalog row for a staged FDC row — or link the barcode twin
+// when one exists — and return it ready for use. Idempotent, so a re-pick
+// or double-submit returns the same row.
+func (r *Resolver) MaterializeImportableItem(ctx context.Context, args struct {
+	BatchID graphql.ID
+	FdcID   graphql.ID
+}) (*itemResolver, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	batchID, err := parseID(string(args.BatchID))
+	if err != nil {
+		return nil, err
+	}
+	fdcID, err := parseID(string(args.FdcID))
+	if err != nil {
+		return nil, err
+	}
+	itemID, err := r.InventoryService.MaterializeImportableItem(ctx, batchID, fdcID, fmt.Sprintf("user:%d", u.UserID))
+	if err != nil {
+		return nil, err
+	}
+	it, err := r.InventoryService.GetItemByID(ctx, itemID)
 	if err != nil {
 		return nil, err
 	}

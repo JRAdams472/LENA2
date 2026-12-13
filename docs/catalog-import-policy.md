@@ -227,6 +227,22 @@ reversible state, and every deprecation path has a reactivation path:
   carries the import-batch provenance that deprecated it, so the policy can
   be revisited or reversed wholesale.
 
+**Implementation refinement (LEN-199, documented for owner review):** the
+deprecation population is precisely (a) rows **with a barcode** that no FDC
+batch covers, plus (b) **non-food-classified** rows regardless of barcode,
+minus anything user-referenced. **Barcode-less food rows are classified but
+never deprecated.** Rationale: coverage is established by barcode matching,
+and Foundation/SR Legacy — the FDC datasets that cover generic foods — carry
+no barcodes, so barcode-less staple rows ("salt", "whole milk") can never
+prove coverage. Those rows are exactly the ingredient substrate recipe
+matching and OCR depend on (LEN-198's ingredient-first ordering), and they
+are not the noise population: the search pollution comes from barcode-bearing
+product rows. Name-based coverage matching against ingredient descriptions
+("Salt, table, iodized" vs "salt") is too unreliable to deprecate on. The
+exempt population is counted separately in the activation report
+(`deprecationExempt`) so the decision is reviewable with real numbers, and
+deprecation remains reversible wholesale.
+
 ### D7 — OCR/matching must be bounded before activation
 
 The 110 ms/line baseline at 106k items is already marginal. Activating four

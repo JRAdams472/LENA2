@@ -690,6 +690,21 @@ func (mr *MockQuerierMockRecorder) FindIngredientByNormalizedName(ctx, regexpRep
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindIngredientByNormalizedName", reflect.TypeOf((*MockQuerier)(nil).FindIngredientByNormalizedName), ctx, regexpReplace)
 }
 
+// FindItemConflict mocks base method.
+func (m *MockQuerier) FindItemConflict(ctx context.Context, arg sqlc.FindItemConflictParams) (sqlc.InventoryItem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindItemConflict", ctx, arg)
+	ret0, _ := ret[0].(sqlc.InventoryItem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindItemConflict indicates an expected call of FindItemConflict.
+func (mr *MockQuerierMockRecorder) FindItemConflict(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindItemConflict", reflect.TypeOf((*MockQuerier)(nil).FindItemConflict), ctx, arg)
+}
+
 // GetAllergenByID mocks base method.
 func (m *MockQuerier) GetAllergenByID(ctx context.Context, allergenID int64) (sqlc.InventoryAllergen, error) {
 	m.ctrl.T.Helper()
@@ -1491,6 +1506,21 @@ func (mr *MockQuerierMockRecorder) RankedItems(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RankedItems", reflect.TypeOf((*MockQuerier)(nil).RankedItems), ctx, arg)
 }
 
+// ReactivateItem mocks base method.
+func (m *MockQuerier) ReactivateItem(ctx context.Context, itemID int64) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReactivateItem", ctx, itemID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReactivateItem indicates an expected call of ReactivateItem.
+func (mr *MockQuerierMockRecorder) ReactivateItem(ctx, itemID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReactivateItem", reflect.TypeOf((*MockQuerier)(nil).ReactivateItem), ctx, itemID)
+}
+
 // SearchBrands mocks base method.
 func (m *MockQuerier) SearchBrands(ctx context.Context, arg sqlc.SearchBrandsParams) ([]sqlc.InventoryBrand, error) {
 	m.ctrl.T.Helper()
@@ -1504,6 +1534,21 @@ func (m *MockQuerier) SearchBrands(ctx context.Context, arg sqlc.SearchBrandsPar
 func (mr *MockQuerierMockRecorder) SearchBrands(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchBrands", reflect.TypeOf((*MockQuerier)(nil).SearchBrands), ctx, arg)
+}
+
+// SearchImportableItems mocks base method.
+func (m *MockQuerier) SearchImportableItems(ctx context.Context, arg sqlc.SearchImportableItemsParams) ([]sqlc.SearchImportableItemsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SearchImportableItems", ctx, arg)
+	ret0, _ := ret[0].([]sqlc.SearchImportableItemsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SearchImportableItems indicates an expected call of SearchImportableItems.
+func (mr *MockQuerierMockRecorder) SearchImportableItems(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchImportableItems", reflect.TypeOf((*MockQuerier)(nil).SearchImportableItems), ctx, arg)
 }
 
 // SearchIngredients mocks base method.

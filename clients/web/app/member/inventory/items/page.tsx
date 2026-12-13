@@ -61,6 +61,7 @@ export default function ItemsPage() {
   const [debouncedBrandInput, setDebouncedBrandInput] = useState("");
   const [inStock, setInStock] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
+  const [includeLegacy, setIncludeLegacy] = useState(false);
   // Server-side sort: only "name" is in the items allowlist — every other
   // column is marked sortable:false below so no dead affordance shows.
   const [sort, setSort] = useState<{ key: string; desc: boolean } | null>(null);
@@ -147,8 +148,8 @@ export default function ItemsPage() {
       : brandOptions.find((b) => b.brandID === brandId) ?? null;
 
   const listQuery = useQuery({
-    queryKey: ["items", pageNumber, pageSize, debouncedSearch, brandId, inStock, isFavorite, sort],
-    queryFn: () => api.getItemsPaged(pageNumber, pageSize, debouncedSearch, brandId ?? undefined, inStock, isFavorite, sort ?? undefined),
+    queryKey: ["items", pageNumber, pageSize, debouncedSearch, brandId, inStock, isFavorite, sort, includeLegacy],
+    queryFn: () => api.getItemsPaged(pageNumber, pageSize, debouncedSearch, brandId ?? undefined, inStock, isFavorite, sort ?? undefined, includeLegacy),
     placeholderData: (prev) => prev,
   });
 
@@ -514,6 +515,15 @@ export default function ItemsPage() {
             />
           }
           label="Favorites only"
+        />
+        <FormControlLabel
+          control={
+            <Switch
+              checked={includeLegacy}
+              onChange={(e) => setIncludeLegacy(e.target.checked)}
+            />
+          }
+          label="Include legacy items"
         />
       </Box>
       {saveNotice && (

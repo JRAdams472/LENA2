@@ -93,18 +93,25 @@ const countSearchItems = `-- name: CountSearchItems :one
 SELECT COUNT(*)
 FROM inventory.item
 WHERE (status = 'approved' OR submitted_by_user_id = $1)
-  AND ($2::text IS NULL OR lower(name) LIKE '%' || lower($2) || '%')
-  AND ($3::bigint IS NULL OR brand_id = $3)
+  AND ($2::bool IS TRUE OR deprecated_at IS NULL)
+  AND ($3::text IS NULL OR lower(name) LIKE '%' || lower($3) || '%')
+  AND ($4::bigint IS NULL OR brand_id = $4)
 `
 
 type CountSearchItemsParams struct {
 	SubmittedByUserID pgtype.Int8 `json:"submitted_by_user_id"`
+	IncludeDeprecated pgtype.Bool `json:"include_deprecated"`
 	Search            pgtype.Text `json:"search"`
 	BrandID           pgtype.Int8 `json:"brand_id"`
 }
 
 func (q *Queries) CountSearchItems(ctx context.Context, arg CountSearchItemsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countSearchItems, arg.SubmittedByUserID, arg.Search, arg.BrandID)
+	row := q.db.QueryRow(ctx, countSearchItems,
+		arg.SubmittedByUserID,
+		arg.IncludeDeprecated,
+		arg.Search,
+		arg.BrandID,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -115,21 +122,28 @@ SELECT count(*) FROM (
   SELECT DISTINCT ON (lower(name), brand_id) item_id
   FROM inventory.item
   WHERE (status = 'approved' OR submitted_by_user_id = $1)
-    AND lower(name) LIKE '%' || lower($2) || '%'
-    AND ($3::bigint IS NULL OR brand_id = $3)
+    AND ($2::bool IS TRUE OR deprecated_at IS NULL)
+    AND lower(name) LIKE '%' || lower($3) || '%'
+    AND ($4::bigint IS NULL OR brand_id = $4)
   ORDER BY lower(name), brand_id, name, item_id
 ) groups_count
 `
 
 type CountSearchItemsRankedParams struct {
 	SubmittedByUserID pgtype.Int8 `json:"submitted_by_user_id"`
+	IncludeDeprecated pgtype.Bool `json:"include_deprecated"`
 	Search            pgtype.Text `json:"search"`
 	BrandID           pgtype.Int8 `json:"brand_id"`
 }
 
 // Group-collapsed match count consistent with SearchItemsRanked paging.
 func (q *Queries) CountSearchItemsRanked(ctx context.Context, arg CountSearchItemsRankedParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countSearchItemsRanked, arg.SubmittedByUserID, arg.Search, arg.BrandID)
+	row := q.db.QueryRow(ctx, countSearchItemsRanked,
+		arg.SubmittedByUserID,
+		arg.IncludeDeprecated,
+		arg.Search,
+		arg.BrandID,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -476,7 +490,7 @@ func (q *Queries) CreateIngredient(ctx context.Context, arg CreateIngredientPara
 const createItem = `-- name: CreateItem :one
 INSERT INTO inventory.item (name, brand_id, upc12, upc14, category_id, unit_id, status, submitted_by_user_id, created_by, updated_by, net_weight, is_metric)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
+RETURNING item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
 `
 
 type CreateItemParams struct {
@@ -529,6 +543,14 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Invento
 		&i.NetWeight,
 		&i.IsMetric,
 		&i.IngredientID,
+		&i.Classification,
+		&i.ClassifiedAt,
+		&i.DeprecatedAt,
+		&i.DeprecatedByBatch,
+		&i.ServingSize,
+		&i.ServingUnitID,
+		&i.HouseholdServingText,
+		&i.IngredientsStatement,
 	)
 	return i, err
 }
@@ -881,6 +903,7 @@ const exactItemsByName = `-- name: ExactItemsByName :many
 SELECT item_id, name
 FROM inventory.item
 WHERE status = 'approved'
+  AND deprecated_at IS NULL
   AND lower(name) = lower($1::text)
 `
 
@@ -963,6 +986,64 @@ func (q *Queries) FindIngredientByNormalizedName(ctx context.Context, regexpRepl
 		&i.UpdatedBy,
 		&i.UpdatedAt,
 		&i.DefaultUnitID,
+	)
+	return i, err
+}
+
+const findItemConflict = `-- name: FindItemConflict :one
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+FROM inventory.item
+WHERE ($1::text IS NOT NULL AND upc12 = $1)
+   OR ($2::text IS NOT NULL AND upc14 = $2)
+   OR (name = $3::text AND brand_id IS NOT DISTINCT FROM $4::bigint)
+LIMIT 1
+`
+
+type FindItemConflictParams struct {
+	Upc12   pgtype.Text `json:"upc12"`
+	Upc14   pgtype.Text `json:"upc14"`
+	Name    pgtype.Text `json:"name"`
+	BrandID pgtype.Int8 `json:"brand_id"`
+}
+
+// Add-item duplicate detection (policy D6b): locate the row a create would
+// collide with — same barcode, or same (name, brand) identity — so a
+// deprecated match reactivates instead of erroring or duplicating.
+func (q *Queries) FindItemConflict(ctx context.Context, arg FindItemConflictParams) (InventoryItem, error) {
+	row := q.db.QueryRow(ctx, findItemConflict,
+		arg.Upc12,
+		arg.Upc14,
+		arg.Name,
+		arg.BrandID,
+	)
+	var i InventoryItem
+	err := row.Scan(
+		&i.ItemID,
+		&i.Name,
+		&i.BrandID,
+		&i.Upc12,
+		&i.Upc14,
+		&i.CategoryID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+		&i.UnitID,
+		&i.Status,
+		&i.SubmittedByUserID,
+		&i.ApprovedByUserID,
+		&i.ApprovedAt,
+		&i.NetWeight,
+		&i.IsMetric,
+		&i.IngredientID,
+		&i.Classification,
+		&i.ClassifiedAt,
+		&i.DeprecatedAt,
+		&i.DeprecatedByBatch,
+		&i.ServingSize,
+		&i.ServingUnitID,
+		&i.HouseholdServingText,
+		&i.IngredientsStatement,
 	)
 	return i, err
 }
@@ -1294,7 +1375,7 @@ func (q *Queries) GetIngredientsByIDs(ctx context.Context, ingredientIds []int64
 }
 
 const getItemByID = `-- name: GetItemByID :one
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
 FROM inventory.item
 WHERE item_id = $1
 `
@@ -1321,12 +1402,20 @@ func (q *Queries) GetItemByID(ctx context.Context, itemID int64) (InventoryItem,
 		&i.NetWeight,
 		&i.IsMetric,
 		&i.IngredientID,
+		&i.Classification,
+		&i.ClassifiedAt,
+		&i.DeprecatedAt,
+		&i.DeprecatedByBatch,
+		&i.ServingSize,
+		&i.ServingUnitID,
+		&i.HouseholdServingText,
+		&i.IngredientsStatement,
 	)
 	return i, err
 }
 
 const getItemByUpc = `-- name: GetItemByUpc :one
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
 FROM inventory.item
 WHERE (upc12 = $1 OR upc14 = $1)
   AND (status = 'approved' OR submitted_by_user_id = $2)
@@ -1361,6 +1450,14 @@ func (q *Queries) GetItemByUpc(ctx context.Context, arg GetItemByUpcParams) (Inv
 		&i.NetWeight,
 		&i.IsMetric,
 		&i.IngredientID,
+		&i.Classification,
+		&i.ClassifiedAt,
+		&i.DeprecatedAt,
+		&i.DeprecatedByBatch,
+		&i.ServingSize,
+		&i.ServingUnitID,
+		&i.HouseholdServingText,
+		&i.IngredientsStatement,
 	)
 	return i, err
 }
@@ -1438,7 +1535,7 @@ func (q *Queries) GetItemIngredientsForItems(ctx context.Context, arg GetItemIng
 }
 
 const getItemsByIDs = `-- name: GetItemsByIDs :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
 FROM inventory.item
 WHERE item_id = ANY($1::bigint[])
 `
@@ -1471,6 +1568,14 @@ func (q *Queries) GetItemsByIDs(ctx context.Context, itemIds []int64) ([]Invento
 			&i.NetWeight,
 			&i.IsMetric,
 			&i.IngredientID,
+			&i.Classification,
+			&i.ClassifiedAt,
+			&i.DeprecatedAt,
+			&i.DeprecatedByBatch,
+			&i.ServingSize,
+			&i.ServingUnitID,
+			&i.HouseholdServingText,
+			&i.IngredientsStatement,
 		); err != nil {
 			return nil, err
 		}
@@ -2221,7 +2326,7 @@ func (q *Queries) ListItemAllergensByItems(ctx context.Context, itemIds []int64)
 }
 
 const listItems = `-- name: ListItems :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
 FROM inventory.item
 WHERE status = 'approved' OR submitted_by_user_id = $1
 ORDER BY name, item_id
@@ -2265,6 +2370,14 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]Invento
 			&i.NetWeight,
 			&i.IsMetric,
 			&i.IngredientID,
+			&i.Classification,
+			&i.ClassifiedAt,
+			&i.DeprecatedAt,
+			&i.DeprecatedByBatch,
+			&i.ServingSize,
+			&i.ServingUnitID,
+			&i.HouseholdServingText,
+			&i.IngredientsStatement,
 		); err != nil {
 			return nil, err
 		}
@@ -2277,7 +2390,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]Invento
 }
 
 const listItemsForIngredient = `-- name: ListItemsForIngredient :many
-SELECT i.item_id, i.name, i.brand_id, i.upc12, i.upc14, i.category_id, i.created_by, i.created_at, i.updated_by, i.updated_at, i.unit_id, i.status, i.submitted_by_user_id, i.approved_by_user_id, i.approved_at, i.net_weight, i.is_metric, i.ingredient_id
+SELECT i.item_id, i.name, i.brand_id, i.upc12, i.upc14, i.category_id, i.created_by, i.created_at, i.updated_by, i.updated_at, i.unit_id, i.status, i.submitted_by_user_id, i.approved_by_user_id, i.approved_at, i.net_weight, i.is_metric, i.ingredient_id, i.classification, i.classified_at, i.deprecated_at, i.deprecated_by_batch, i.serving_size, i.serving_unit_id, i.household_serving_text, i.ingredients_statement
 FROM inventory.item i
 LEFT JOIN userprefs.household_item_ingredient o
        ON o.item_id = i.item_id
@@ -2324,6 +2437,14 @@ func (q *Queries) ListItemsForIngredient(ctx context.Context, arg ListItemsForIn
 			&i.NetWeight,
 			&i.IsMetric,
 			&i.IngredientID,
+			&i.Classification,
+			&i.ClassifiedAt,
+			&i.DeprecatedAt,
+			&i.DeprecatedByBatch,
+			&i.ServingSize,
+			&i.ServingUnitID,
+			&i.HouseholdServingText,
+			&i.IngredientsStatement,
 		); err != nil {
 			return nil, err
 		}
@@ -2412,7 +2533,7 @@ func (q *Queries) ListPendingBrands(ctx context.Context, arg ListPendingBrandsPa
 }
 
 const listPendingItems = `-- name: ListPendingItems :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
 FROM inventory.item
 WHERE status = 'pending'
 ORDER BY created_at
@@ -2452,6 +2573,14 @@ func (q *Queries) ListPendingItems(ctx context.Context, arg ListPendingItemsPara
 			&i.NetWeight,
 			&i.IsMetric,
 			&i.IngredientID,
+			&i.Classification,
+			&i.ClassifiedAt,
+			&i.DeprecatedAt,
+			&i.DeprecatedByBatch,
+			&i.ServingSize,
+			&i.ServingUnitID,
+			&i.HouseholdServingText,
+			&i.IngredientsStatement,
 		); err != nil {
 			return nil, err
 		}
@@ -2795,16 +2924,18 @@ func (q *Queries) MergeIngredientRefsUsual(ctx context.Context, arg MergeIngredi
 }
 
 const rankedItems = `-- name: RankedItems :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
 FROM inventory.item
 WHERE (status = 'approved' OR submitted_by_user_id = $1)
-  AND ($2::text IS NULL OR lower(name) LIKE '%' || lower($2) || '%')
-  AND ($3::bigint IS NULL OR brand_id = $3)
-  AND item_id IN (SELECT unnest($4::bigint[]))
+  AND ($2::bool IS TRUE OR deprecated_at IS NULL)
+  AND ($3::text IS NULL OR lower(name) LIKE '%' || lower($3) || '%')
+  AND ($4::bigint IS NULL OR brand_id = $4)
+  AND item_id IN (SELECT unnest($5::bigint[]))
 `
 
 type RankedItemsParams struct {
 	SubmittedByUserID pgtype.Int8 `json:"submitted_by_user_id"`
+	IncludeDeprecated pgtype.Bool `json:"include_deprecated"`
 	Search            pgtype.Text `json:"search"`
 	BrandID           pgtype.Int8 `json:"brand_id"`
 	EngagedIds        []int64     `json:"engaged_ids"`
@@ -2817,6 +2948,7 @@ type RankedItemsParams struct {
 func (q *Queries) RankedItems(ctx context.Context, arg RankedItemsParams) ([]InventoryItem, error) {
 	rows, err := q.db.Query(ctx, rankedItems,
 		arg.SubmittedByUserID,
+		arg.IncludeDeprecated,
 		arg.Search,
 		arg.BrandID,
 		arg.EngagedIds,
@@ -2847,6 +2979,14 @@ func (q *Queries) RankedItems(ctx context.Context, arg RankedItemsParams) ([]Inv
 			&i.NetWeight,
 			&i.IsMetric,
 			&i.IngredientID,
+			&i.Classification,
+			&i.ClassifiedAt,
+			&i.DeprecatedAt,
+			&i.DeprecatedByBatch,
+			&i.ServingSize,
+			&i.ServingUnitID,
+			&i.HouseholdServingText,
+			&i.IngredientsStatement,
 		); err != nil {
 			return nil, err
 		}
@@ -2856,6 +2996,23 @@ func (q *Queries) RankedItems(ctx context.Context, arg RankedItemsParams) ([]Inv
 		return nil, err
 	}
 	return items, nil
+}
+
+const reactivateItem = `-- name: ReactivateItem :execrows
+UPDATE inventory.item
+SET deprecated_at = NULL, deprecated_by_batch = NULL
+WHERE item_id = $1 AND deprecated_at IS NOT NULL
+`
+
+// Exact-barcode evidence reactivates a deprecated row (policy D6b): scanning
+// a physical product is proof of existence, so the deprecation state and its
+// batch attribution clear together.
+func (q *Queries) ReactivateItem(ctx context.Context, itemID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, reactivateItem, itemID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const searchBrands = `-- name: SearchBrands :many
@@ -2927,6 +3084,76 @@ func (q *Queries) SearchBrands(ctx context.Context, arg SearchBrandsParams) ([]I
 			&i.ApprovedByUserID,
 			&i.ApprovedAt,
 			&i.NameNormalized,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchImportableItems = `-- name: SearchImportableItems :many
+SELECT s.batch_id, s.fdc_id, s.description_raw, s.brand_owner, s.brand_name,
+       s.subbrand_name, s.branded_category, s.serving_size, s.serving_size_unit,
+       s.household_serving_text, s.gtin14
+FROM inventory.item_source s
+JOIN inventory.import_batch b ON b.batch_id = s.batch_id
+WHERE s.activation IS NULL
+  AND b.status = 'completed'
+  AND lower(s.description_raw) LIKE '%' || lower($1) || '%'
+ORDER BY similarity(lower(s.description_raw), lower($1)) DESC,
+         length(s.description_raw), s.fdc_id
+LIMIT $2::int
+`
+
+type SearchImportableItemsParams struct {
+	Search string `json:"search"`
+	Cap    int32  `json:"cap"`
+}
+
+type SearchImportableItemsRow struct {
+	BatchID              int64          `json:"batch_id"`
+	FdcID                int64          `json:"fdc_id"`
+	DescriptionRaw       pgtype.Text    `json:"description_raw"`
+	BrandOwner           pgtype.Text    `json:"brand_owner"`
+	BrandName            pgtype.Text    `json:"brand_name"`
+	SubbrandName         pgtype.Text    `json:"subbrand_name"`
+	BrandedCategory      pgtype.Text    `json:"branded_category"`
+	ServingSize          pgtype.Numeric `json:"serving_size"`
+	ServingSizeUnit      pgtype.Text    `json:"serving_size_unit"`
+	HouseholdServingText pgtype.Text    `json:"household_serving_text"`
+	Gtin14               pgtype.Text    `json:"gtin14"`
+}
+
+// Import-on-pick staging search (LEN-199): unactivated FDC rows from
+// completed batches, trigram-indexed over the raw description with
+// similarity ordering and a hard cap — the picker never scans the staging
+// table. Enriched/materialized rows are excluded because the canonical
+// catalog already carries them.
+func (q *Queries) SearchImportableItems(ctx context.Context, arg SearchImportableItemsParams) ([]SearchImportableItemsRow, error) {
+	rows, err := q.db.Query(ctx, searchImportableItems, arg.Search, arg.Cap)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchImportableItemsRow{}
+	for rows.Next() {
+		var i SearchImportableItemsRow
+		if err := rows.Scan(
+			&i.BatchID,
+			&i.FdcID,
+			&i.DescriptionRaw,
+			&i.BrandOwner,
+			&i.BrandName,
+			&i.SubbrandName,
+			&i.BrandedCategory,
+			&i.ServingSize,
+			&i.ServingSizeUnit,
+			&i.HouseholdServingText,
+			&i.Gtin14,
 		); err != nil {
 			return nil, err
 		}
@@ -3018,37 +3245,39 @@ func (q *Queries) SearchIngredients(ctx context.Context, arg SearchIngredientsPa
 }
 
 const searchItemsRanked = `-- name: SearchItemsRanked :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id FROM (
-  SELECT DISTINCT ON (lower(name), brand_id) item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement FROM (
+  SELECT DISTINCT ON (lower(name), brand_id) item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
   FROM inventory.item
   WHERE (status = 'approved' OR submitted_by_user_id = $1)
-    AND lower(name) LIKE '%' || lower($2) || '%'
-    AND ($3::bigint IS NULL OR brand_id = $3)
-    AND item_id NOT IN (SELECT unnest($4::bigint[]))
+    AND ($2::bool IS TRUE OR deprecated_at IS NULL)
+    AND lower(name) LIKE '%' || lower($3) || '%'
+    AND ($4::bigint IS NULL OR brand_id = $4)
+    AND item_id NOT IN (SELECT unnest($5::bigint[]))
   ORDER BY lower(name), brand_id,
     CASE
-      WHEN lower(name) = lower($2) THEN 0
-      WHEN lower(name) LIKE lower($2) || '%' THEN 1
-      WHEN lower(name) LIKE '% ' || lower($2) || '%' THEN 2
+      WHEN lower(name) = lower($3) THEN 0
+      WHEN lower(name) LIKE lower($3) || '%' THEN 1
+      WHEN lower(name) LIKE '% ' || lower($3) || '%' THEN 2
       ELSE 3
     END,
-    word_similarity(lower($2), lower(name)) DESC,
+    word_similarity(lower($3), lower(name)) DESC,
     length(name), name, item_id
 ) dedup
 ORDER BY
   CASE
-    WHEN lower(name) = lower($2) THEN 0
-    WHEN lower(name) LIKE lower($2) || '%' THEN 1
-    WHEN lower(name) LIKE '% ' || lower($2) || '%' THEN 2
+    WHEN lower(name) = lower($3) THEN 0
+    WHEN lower(name) LIKE lower($3) || '%' THEN 1
+    WHEN lower(name) LIKE '% ' || lower($3) || '%' THEN 2
     ELSE 3
   END,
-  word_similarity(lower($2), lower(name)) DESC,
+  word_similarity(lower($3), lower(name)) DESC,
   length(name), name, item_id
-LIMIT $6::int OFFSET $5::int
+LIMIT $7::int OFFSET $6::int
 `
 
 type SearchItemsRankedParams struct {
 	SubmittedByUserID pgtype.Int8 `json:"submitted_by_user_id"`
+	IncludeDeprecated pgtype.Bool `json:"include_deprecated"`
 	Search            pgtype.Text `json:"search"`
 	BrandID           pgtype.Int8 `json:"brand_id"`
 	EngagedIds        []int64     `json:"engaged_ids"`
@@ -3069,6 +3298,7 @@ type SearchItemsRankedParams struct {
 func (q *Queries) SearchItemsRanked(ctx context.Context, arg SearchItemsRankedParams) ([]InventoryItem, error) {
 	rows, err := q.db.Query(ctx, searchItemsRanked,
 		arg.SubmittedByUserID,
+		arg.IncludeDeprecated,
 		arg.Search,
 		arg.BrandID,
 		arg.EngagedIds,
@@ -3101,6 +3331,14 @@ func (q *Queries) SearchItemsRanked(ctx context.Context, arg SearchItemsRankedPa
 			&i.NetWeight,
 			&i.IsMetric,
 			&i.IngredientID,
+			&i.Classification,
+			&i.ClassifiedAt,
+			&i.DeprecatedAt,
+			&i.DeprecatedByBatch,
+			&i.ServingSize,
+			&i.ServingUnitID,
+			&i.HouseholdServingText,
+			&i.IngredientsStatement,
 		); err != nil {
 			return nil, err
 		}
@@ -3113,21 +3351,23 @@ func (q *Queries) SearchItemsRanked(ctx context.Context, arg SearchItemsRankedPa
 }
 
 const searchItemsRemainder = `-- name: SearchItemsRemainder :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
 FROM inventory.item
 WHERE (status = 'approved' OR submitted_by_user_id = $1)
-  AND ($2::text IS NULL OR lower(name) LIKE '%' || lower($2) || '%')
-  AND ($3::bigint IS NULL OR brand_id = $3)
-  AND item_id NOT IN (SELECT unnest($4::bigint[]))
+  AND ($2::bool IS TRUE OR deprecated_at IS NULL)
+  AND ($3::text IS NULL OR lower(name) LIKE '%' || lower($3) || '%')
+  AND ($4::bigint IS NULL OR brand_id = $4)
+  AND item_id NOT IN (SELECT unnest($5::bigint[]))
 ORDER BY
-  CASE WHEN $5::text = 'name' AND $6::bool THEN name END DESC NULLS LAST,
-  CASE WHEN $5::text = 'name' AND NOT $6::bool THEN name END ASC NULLS LAST,
+  CASE WHEN $6::text = 'name' AND $7::bool THEN name END DESC NULLS LAST,
+  CASE WHEN $6::text = 'name' AND NOT $7::bool THEN name END ASC NULLS LAST,
   name, item_id
-LIMIT $8::int OFFSET $7::int
+LIMIT $9::int OFFSET $8::int
 `
 
 type SearchItemsRemainderParams struct {
 	SubmittedByUserID pgtype.Int8 `json:"submitted_by_user_id"`
+	IncludeDeprecated pgtype.Bool `json:"include_deprecated"`
 	Search            pgtype.Text `json:"search"`
 	BrandID           pgtype.Int8 `json:"brand_id"`
 	EngagedIds        []int64     `json:"engaged_ids"`
@@ -3146,6 +3386,7 @@ type SearchItemsRemainderParams struct {
 func (q *Queries) SearchItemsRemainder(ctx context.Context, arg SearchItemsRemainderParams) ([]InventoryItem, error) {
 	rows, err := q.db.Query(ctx, searchItemsRemainder,
 		arg.SubmittedByUserID,
+		arg.IncludeDeprecated,
 		arg.Search,
 		arg.BrandID,
 		arg.EngagedIds,
@@ -3180,6 +3421,14 @@ func (q *Queries) SearchItemsRemainder(ctx context.Context, arg SearchItemsRemai
 			&i.NetWeight,
 			&i.IsMetric,
 			&i.IngredientID,
+			&i.Classification,
+			&i.ClassifiedAt,
+			&i.DeprecatedAt,
+			&i.DeprecatedByBatch,
+			&i.ServingSize,
+			&i.ServingUnitID,
+			&i.HouseholdServingText,
+			&i.IngredientsStatement,
 		); err != nil {
 			return nil, err
 		}
@@ -3195,6 +3444,7 @@ const selectItemCandidates = `-- name: SelectItemCandidates :many
 SELECT item_id, name
 FROM inventory.item
 WHERE status = 'approved'
+  AND deprecated_at IS NULL
   AND lower(name) LIKE '%' || lower($1) || '%'
 ORDER BY similarity(lower(name), lower($2::text)) DESC, length(name), name
 LIMIT $3::int
