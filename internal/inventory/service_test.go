@@ -1352,8 +1352,10 @@ func TestSearchItems_MapsRankParams(t *testing.T) {
 		{ItemID: 1, Name: "Fav Milk"},
 	}, nil)
 	// Page of 7 takes all six ranked rows then fills from the remainder at
-	// remainder-offset 0.
-	q.EXPECT().SearchItemsRemainder(ctx, sqlc.SearchItemsRemainderParams{
+	// remainder-offset 0. A term is present and no explicit sort was
+	// requested, so the fill comes from the relevance-ranked,
+	// variant-collapsed query (LEN-198) rather than the plain browse scan.
+	q.EXPECT().SearchItemsRanked(ctx, sqlc.SearchItemsRankedParams{
 		SubmittedByUserID: user,
 		Search:            search,
 		EngagedIds:        engaged,

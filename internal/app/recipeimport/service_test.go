@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -388,6 +389,36 @@ func (f *fakeInventory) GetUnitByName(_ context.Context, name string) (inventory
 		}
 	}
 	return inventory.Unit{}, errors.New("not found")
+}
+
+// ExactItemsByName mirrors the indexed SQL lookup: case-insensitive equality
+// over the tiny in-memory list.
+func (f *fakeInventory) ExactItemsByName(_ context.Context, name string) ([]inventory.ItemCandidate, error) {
+	var out []inventory.ItemCandidate
+	for _, it := range f.items {
+		if it.Status == inventory.ItemStatusApproved && strings.EqualFold(strings.TrimSpace(it.Name), strings.TrimSpace(name)) {
+			out = append(out, inventory.ItemCandidate{ItemID: it.ItemID, Name: it.Name})
+		}
+	}
+	return out, nil
+}
+
+// SelectItemCandidates mirrors the trigram-preselection semantics at test
+// scale: approved rows substring-matching the word, hard-capped.
+func (f *fakeInventory) SelectItemCandidates(_ context.Context, word, _ string, maxCandidates int32) ([]inventory.ItemCandidate, error) {
+	var out []inventory.ItemCandidate
+	for _, it := range f.items {
+		if it.Status != inventory.ItemStatusApproved {
+			continue
+		}
+		if strings.Contains(strings.ToLower(it.Name), strings.ToLower(word)) {
+			out = append(out, inventory.ItemCandidate{ItemID: it.ItemID, Name: it.Name})
+			if len(out) >= int(maxCandidates) {
+				break
+			}
+		}
+	}
+	return out, nil
 }
 
 func TestService_buildRecipe(t *testing.T) {

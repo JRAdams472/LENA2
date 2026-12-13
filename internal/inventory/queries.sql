@@ -179,6 +179,78 @@ ORDER BY
   name, item_id
 LIMIT sqlc.arg('limit')::int OFFSET sqlc.arg('offset')::int;
 
+-- name: SearchItemsRanked :many
+-- The term-present search path (LEN-198): relevance-ranked and
+-- variant-collapsed. Exact matches outrank prefix matches outrank
+-- word-boundary matches outrank interior substring noise, with trigram
+-- word-similarity (query-extent-in-name) plus a length preference as the
+-- in-tier ordering — compact canonical names outrank noise-laden ones.
+-- Rows are collapsed one-per-
+-- (lower(name), brand) group so package-size variants cannot dominate a
+-- result page; the representative is the group's best-ranked row. The
+-- trigram GIN index serves the leading-wildcard match predicate, so the
+-- collapsed sort runs over the match set rather than the catalog.
+SELECT * FROM (
+  SELECT DISTINCT ON (lower(name), brand_id) *
+  FROM inventory.item
+  WHERE (status = 'approved' OR submitted_by_user_id = $1)
+    AND lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%'
+    AND (sqlc.narg('brand_id')::bigint IS NULL OR brand_id = sqlc.narg('brand_id'))
+    AND item_id NOT IN (SELECT unnest(sqlc.arg(engaged_ids)::bigint[]))
+  ORDER BY lower(name), brand_id,
+    CASE
+      WHEN lower(name) = lower(sqlc.narg('search')) THEN 0
+      WHEN lower(name) LIKE lower(sqlc.narg('search')) || '%' THEN 1
+      WHEN lower(name) LIKE '% ' || lower(sqlc.narg('search')) || '%' THEN 2
+      ELSE 3
+    END,
+    word_similarity(lower(sqlc.narg('search')), lower(name)) DESC,
+    length(name), name, item_id
+) dedup
+ORDER BY
+  CASE
+    WHEN lower(name) = lower(sqlc.narg('search')) THEN 0
+    WHEN lower(name) LIKE lower(sqlc.narg('search')) || '%' THEN 1
+    WHEN lower(name) LIKE '% ' || lower(sqlc.narg('search')) || '%' THEN 2
+    ELSE 3
+  END,
+  word_similarity(lower(sqlc.narg('search')), lower(name)) DESC,
+  length(name), name, item_id
+LIMIT sqlc.arg('limit')::int OFFSET sqlc.arg('offset')::int;
+
+-- name: CountSearchItemsRanked :one
+-- Group-collapsed match count consistent with SearchItemsRanked paging.
+SELECT count(*) FROM (
+  SELECT DISTINCT ON (lower(name), brand_id) item_id
+  FROM inventory.item
+  WHERE (status = 'approved' OR submitted_by_user_id = $1)
+    AND lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%'
+    AND (sqlc.narg('brand_id')::bigint IS NULL OR brand_id = sqlc.narg('brand_id'))
+  ORDER BY lower(name), brand_id, name, item_id
+) groups_count;
+
+-- name: ExactItemsByName :many
+-- Exact normalized-name item lookup (LEN-198) — the OCR fast path. Served
+-- by the btree on lower(name); returns every approved row sharing the
+-- exact normalized name (there can be several UPC variants).
+SELECT item_id, name
+FROM inventory.item
+WHERE status = 'approved'
+  AND lower(name) = lower(sqlc.arg('exact')::text);
+
+-- name: SelectItemCandidates :many
+-- Bounded OCR candidate preselection (LEN-198): rows substring-matching
+-- ONE content word, ordered by trigram similarity to the full phrase so
+-- the cap keeps the most plausible candidates. The trigram index bounds
+-- the scan; the cap bounds memory. This replaces the unbounded in-memory
+-- catalog sweep.
+SELECT item_id, name
+FROM inventory.item
+WHERE status = 'approved'
+  AND lower(name) LIKE '%' || lower(sqlc.arg('word')) || '%'
+ORDER BY similarity(lower(name), lower(sqlc.arg('phrase')::text)) DESC, length(name), name
+LIMIT sqlc.arg('cap')::int;
+
 -- name: CountSearchItems :one
 SELECT COUNT(*)
 FROM inventory.item

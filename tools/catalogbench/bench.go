@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -60,6 +61,8 @@ type report struct {
 	OCR            ocrMetrics         `json:"ocr"`
 	Storage        storageMetrics     `json:"storage"`
 	NoiseProbes    []noiseProbeResult `json:"noiseProbes"`
+	Scale          *scaleLoadReport   `json:"scale,omitempty"`
+	ExplainPlans   map[string]string  `json:"explainPlans,omitempty"`
 }
 
 type catalogCounts struct {
@@ -103,6 +106,8 @@ type ocrMetrics struct {
 	SnapshotBuildMs int64  `json:"snapshotBuildMs"`
 	SnapshotHeapBytes uint64 `json:"snapshotHeapBytes"`
 	SnapshotItems  int     `json:"snapshotItems"`
+	MeanCandidates float64 `json:"meanCandidatesPerLine"`
+	MaxCandidates  int     `json:"maxCandidatesPerLine"`
 	Failures       []ocrFailure `json:"failures,omitempty"`
 }
 
@@ -127,7 +132,7 @@ type noiseProbeResult struct {
 }
 
 func loadBenchmark(path string) (*benchmark, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // G304: benchmark-definition path is the operator-supplied purpose of the tool flag.
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +217,82 @@ func runBenchmark(ctx context.Context, pool *pgxpool.Pool, b *benchmark) (*repor
 	if err := measureStorage(ctx, pool, r); err != nil {
 		return nil, err
 	}
+	if err := measureExplainPlans(ctx, pool, b, r); err != nil {
+		return nil, err
+	}
 	return r, nil
+}
+
+// measureExplainPlans captures EXPLAIN (ANALYZE, BUFFERS) output for the
+// query shapes that carry the scaling risk, executed with the worst-case
+// high-frequency probe terms from the judgment set. The plans are the
+// production-safety evidence: index usage and bounded row counts at full
+// catalog scale, not small-fixture optimism.
+func measureExplainPlans(ctx context.Context, pool *pgxpool.Pool, b *benchmark, r *report) error {
+	probe := "cheese"
+	if len(b.NoiseProbes) > 0 {
+		probe = b.NoiseProbes[0]
+	}
+	plans := map[string]string{
+		"rankedSearch": fmt.Sprintf(`
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT * FROM (
+  SELECT DISTINCT ON (lower(name), brand_id) *
+  FROM inventory.item
+  WHERE (status = 'approved' OR submitted_by_user_id = 0)
+    AND lower(name) LIKE '%%' || lower('%s') || '%%'
+    AND item_id NOT IN (SELECT unnest(ARRAY[]::bigint[]))
+  ORDER BY lower(name), brand_id,
+    CASE
+      WHEN lower(name) = lower('%[1]s') THEN 0
+      WHEN lower(name) LIKE lower('%[1]s') || '%%' THEN 1
+      WHEN lower(name) LIKE '%% ' || lower('%[1]s') || '%%' THEN 2
+      ELSE 3
+    END,
+    similarity(lower(name), lower('%[1]s')) DESC,
+    name, item_id
+) dedup
+ORDER BY
+  CASE
+    WHEN lower(name) = lower('%[1]s') THEN 0
+    WHEN lower(name) LIKE lower('%[1]s') || '%%' THEN 1
+    WHEN lower(name) LIKE '%% ' || lower('%[1]s') || '%%' THEN 2
+    ELSE 3
+  END,
+  similarity(lower(name), lower('%[1]s')) DESC,
+  name, item_id
+LIMIT 10`, probe),
+		"ocrCandidatePreselection": fmt.Sprintf(`
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT item_id, name
+FROM inventory.item
+WHERE status = 'approved'
+  AND lower(name) LIKE '%%' || lower('%s') || '%%'
+ORDER BY similarity(lower(name), lower('%[1]s')) DESC, length(name), name
+LIMIT 200`, probe),
+		"exactBarcodeLookup": `
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT item_id, name FROM inventory.item WHERE (upc12 = '0030000473208' OR upc14 = '0030000473208') LIMIT 5`,
+	}
+	r.ExplainPlans = map[string]string{}
+	for name, q := range plans {
+		rows, err := pool.Query(ctx, q)
+		if err != nil {
+			return fmt.Errorf("explain %s: %w", name, err)
+		}
+		var lines []string
+		for rows.Next() {
+			var line string
+			if err := rows.Scan(&line); err != nil {
+				rows.Close()
+				return err
+			}
+			lines = append(lines, line)
+		}
+		rows.Close()
+		r.ExplainPlans[name] = strings.Join(lines, "\n")
+	}
+	return nil
 }
 
 func measureCounts(ctx context.Context, pool *pgxpool.Pool, r *report) error {
@@ -242,7 +322,7 @@ func measureUPC(ctx context.Context, pool *pgxpool.Pool, b *benchmark, r *report
 		err := pool.QueryRow(ctx,
 			"SELECT item_id FROM inventory.item WHERE upc12 = $1 OR upc14 = $1", c.UPC).Scan(&itemID)
 		hit := err == nil
-		if err != nil && err != pgx.ErrNoRows {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("upc lookup: %w", err)
 		}
 		m.Total++
@@ -347,6 +427,11 @@ func (u benchUnit) ID() string           { return fmt.Sprint(u.id) }
 func (u benchUnit) Name() string         { return u.name }
 func (u benchUnit) Abbreviation() string { return u.abbr }
 
+// measureOCR exercises the bounded production matching path (LEN-198): the
+// snapshot carries only units/ingredients, and item candidates are
+// preselected database-side per line — mirroring recipeimport's
+// mapDraftItemBounded. Latency, memory, and candidate counts are the proof
+// that cost is bounded per line regardless of catalog size.
 func measureOCR(ctx context.Context, pool *pgxpool.Pool, b *benchmark, r *report) error {
 	// Memory baseline before snapshot construction.
 	var memBefore runtime.MemStats
@@ -354,19 +439,6 @@ func measureOCR(ctx context.Context, pool *pgxpool.Pool, b *benchmark, r *report
 
 	buildStart := time.Now()
 	cat := &ocrimport.StaticCatalog{}
-	itemRows, err := pool.Query(ctx, "SELECT item_id, name FROM inventory.item")
-	if err != nil {
-		return fmt.Errorf("load items: %w", err)
-	}
-	for itemRows.Next() {
-		var it benchItem
-		if err := itemRows.Scan(&it.id, &it.name); err != nil {
-			itemRows.Close()
-			return err
-		}
-		cat.ItemsField = append(cat.ItemsField, it)
-	}
-	itemRows.Close()
 	ingRows, err := pool.Query(ctx, "SELECT ingredient_id, name FROM inventory.ingredient")
 	if err != nil {
 		return fmt.Errorf("load ingredients: %w", err)
@@ -404,12 +476,20 @@ func measureOCR(ctx context.Context, pool *pgxpool.Pool, b *benchmark, r *report
 		SnapshotHeapBytes: memAfter.HeapAlloc - memBefore.HeapAlloc,
 		SnapshotItems:     len(cat.ItemsField),
 	}
+	svc := inventory.NewService(pool)
 	var latencies []float64
 	correct := 0
 	for _, c := range b.OCRCases {
 		start := time.Now()
-		res := snap.MatchItem(c.Line, b.AutoAccept, b.ReviewThresh)
+		res, ncand, err := matchLineBounded(ctx, svc, snap, c.Line, b.AutoAccept, b.ReviewThresh)
+		if err != nil {
+			return fmt.Errorf("ocr line %q: %w", c.Line, err)
+		}
 		latencies = append(latencies, float64(time.Since(start).Microseconds())/1000)
+		m.MeanCandidates += float64(ncand)
+		if ncand > m.MaxCandidates {
+			m.MaxCandidates = ncand
+		}
 		m.Cases++
 		switch res.Status {
 		case "accepted":
@@ -434,9 +514,84 @@ func measureOCR(ctx context.Context, pool *pgxpool.Pool, b *benchmark, r *report
 		m.ExpectationRate = float64(correct) / float64(m.Cases)
 		m.MeanLatencyMs = mean(latencies)
 		m.P95LatencyMs = percentile(latencies, 0.95)
+		m.MeanCandidates /= float64(m.Cases)
 	}
 	r.OCR = m
 	return nil
+}
+
+// benchCandidateCap mirrors the production cap in recipeimport.
+const benchCandidateCap = 200
+
+// matchLineBounded replicates recipeimport's bounded per-line matching flow
+// (LEN-198): exact item lookup, exact generic-ingredient lookup, then
+// trigram-preselected candidates scored with the original similarity logic.
+// Returns the match result and the number of item candidates scored — the
+// boundedness evidence.
+func matchLineBounded(ctx context.Context, svc *inventory.Service, snap *ocrimport.CatalogSnapshot, line string, autoAccept, reviewThresh float64) (ocrimport.MatchResult, int, error) {
+	matchText := ocrimport.MatchTextForRaw(line)
+	query := ocrimport.NormalizeName(matchText)
+	if query == "" {
+		return ocrimport.MatchResult{Status: "unmatched", Notes: "empty ingredient"}, 0, nil
+	}
+
+	// Ingredient-exact deliberately outranks item-exact, mirroring
+	// recipeimport (LEN-198): a recipe line means the generic food.
+	if ing, ok := snap.ExactIngredient(query); ok {
+		return ocrimport.MatchResult{
+			ItemName:   ing.Name(),
+			Confidence: 1.0,
+			Status:     "suggested",
+			Notes:      "matched generic ingredient",
+			Suggestions: []ocrimport.Suggestion{{ID: ing.ID(), Name: ing.Name(), Kind: "ingredient", Score: 1.0}},
+		}, 0, nil
+	}
+
+	if exact, err := svc.ExactItemsByName(ctx, matchText); err == nil && len(exact) > 0 {
+		return ocrimport.MatchResult{
+			ItemID:     fmt.Sprint(exact[0].ItemID),
+			ItemKind:   "item",
+			ItemName:   exact[0].Name,
+			Confidence: 1.0,
+			Status:     "accepted",
+		}, 1, nil
+	}
+
+	words := rankedContentWordsBench(snap, matchText)
+	var cands []inventory.ItemCandidate
+	for _, w := range words {
+		if len(cands) > 0 {
+			break
+		}
+		found, err := svc.SelectItemCandidates(ctx, w, matchText, benchCandidateCap)
+		if err != nil {
+			return ocrimport.MatchResult{}, 0, fmt.Errorf("select candidates: %w", err)
+		}
+		cands = found
+	}
+	items := make([]ocrimport.CatalogItem, 0, len(cands))
+	for _, cd := range cands {
+		items = append(items, benchItem{id: cd.ItemID, name: cd.Name})
+	}
+	return snap.ScoreItemCandidates(matchText, items, snap.Ingredients, autoAccept, reviewThresh), len(items), nil
+}
+
+// rankedContentWordsBench mirrors recipeimport.rankedContentWords.
+func rankedContentWordsBench(snap *ocrimport.CatalogSnapshot, matchText string) []string {
+	words := make([]string, 0, 8)
+	for w := range snap.ContentWords(matchText) {
+		words = append(words, w)
+	}
+	sort.Slice(words, func(i, j int) bool {
+		if len(words[i]) != len(words[j]) {
+			return len(words[i]) > len(words[j])
+		}
+		return words[i] < words[j]
+	})
+	if len(words) > 3 {
+		words = words[:3]
+	}
+	return words
 }
 
 func measureStorage(ctx context.Context, pool *pgxpool.Pool, r *report) error {

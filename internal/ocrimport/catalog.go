@@ -196,6 +196,13 @@ var matchStopwords = map[string]bool{
 	"fresh": true, "dried": true, "chopped": true, "minced": true, "sliced": true,
 }
 
+// ContentWords returns the normalized tokens that are meaningful for
+// matching — the exported wrapper used by bounded database-side candidate
+// preselection (LEN-198).
+func (s *CatalogSnapshot) ContentWords(str string) map[string]bool {
+	return s.contentWords(str)
+}
+
 // contentWords returns the normalized tokens that are meaningful for matching:
 // at least 3 chars, not purely numeric, and not a catalog unit (name,
 // abbreviation, or alias) or generic cooking verb/stopword.
@@ -293,6 +300,101 @@ func (s *CatalogSnapshot) MatchItem(raw string, autoAccept, reviewThreshold floa
 	return s.fuzzyMatch(result, matchText, autoAccept, reviewThreshold)
 }
 
+// MatchTextForRaw strips a leading quantity/unit from a raw OCR line —
+// the same noise reduction MatchItem applies before fuzzy scoring.
+// Exported so database-candidate matchers (LEN-198) score identical text.
+func MatchTextForRaw(raw string) string {
+	matchText := raw
+	if qty, _, _, rest := splitLeadingQuantity(raw); qty != nil && strings.TrimSpace(rest) != "" {
+		matchText = rest
+	}
+	return matchText
+}
+
+// ExactIngredient reports whether the normalized query exactly matches a
+// generic ingredient in the snapshot — the ingredient fast path of
+// MatchItem, exported for database-candidate matching flows.
+func (s *CatalogSnapshot) ExactIngredient(query string) (CatalogIngredient, bool) {
+	if ings, ok := s.ingredientIndex[query]; ok && len(ings) > 0 {
+		return ings[0], true
+	}
+	return nil, false
+}
+
+// ScoreItemCandidates runs the fuzzy matching pipeline over a bounded,
+// database-preselected candidate list instead of the snapshot sweep
+// (LEN-198). Exact normalized matches inside the candidate set win at
+// confidence 1.0; everything else follows the same thresholds, content-word
+// gate, ingredient boost, and suggestion shaping as the legacy sweep. The
+// adapter supplies generic-ingredient candidates through the ingredients
+// parameter so the boost semantics are preserved.
+func (s *CatalogSnapshot) ScoreItemCandidates(matchText string, items []CatalogItem, ingredients []CatalogIngredient, autoAccept, reviewThreshold float64) MatchResult {
+	result := MatchResult{Status: "unmatched"}
+	query := NormalizeName(matchText)
+
+	for _, it := range items {
+		if NormalizeName(it.Name()) == query {
+			return MatchResult{
+				ItemID:     it.ID(),
+				ItemKind:   "item",
+				ItemName:   it.Name(),
+				Confidence: 1.0,
+				Status:     "accepted",
+			}
+		}
+	}
+	for _, in := range ingredients {
+		if NormalizeName(in.Name()) == query {
+			return MatchResult{
+				ItemID:      "",
+				ItemName:    in.Name(),
+				Confidence:  1.0,
+				Status:      "suggested",
+				Notes:       fmt.Sprintf("matched generic ingredient %s; create or choose a catalog item", in.ID()),
+				Suggestions: []Suggestion{{ID: in.ID(), Name: in.Name(), Kind: "ingredient", Score: 1.0}},
+			}
+		}
+	}
+
+	candidates := s.scoreCandidateList(matchText, items, ingredients)
+	if len(candidates) == 0 {
+		return result
+	}
+	best := candidates[0]
+	if best.score >= autoAccept && best.kind == "item" {
+		return MatchResult{
+			ItemID:     best.id,
+			ItemKind:   "item",
+			ItemName:   best.name,
+			Confidence: best.score,
+			Status:     "accepted",
+		}
+	}
+
+	suggestions := make([]Suggestion, 0, 3)
+	for _, c := range candidates {
+		if c.score < reviewThreshold || len(suggestions) >= 3 {
+			break
+		}
+		suggestions = append(suggestions, Suggestion{ID: c.id, Name: c.name, Kind: c.kind, Score: c.score})
+	}
+	result.Suggestions = suggestions
+
+	if best.score < reviewThreshold {
+		return result
+	}
+	result.Status = "suggested"
+	if best.kind == "item" {
+		result.ItemID = best.id
+		result.ItemKind = "item"
+		result.ItemName = best.name
+		result.Confidence = best.score
+	} else {
+		result.Notes = fmt.Sprintf("matched generic ingredient %s; create or choose a catalog item", best.id)
+	}
+	return result
+}
+
 // scoredCandidate is one fuzzy-match contender.
 type scoredCandidate struct {
 	id    string
@@ -348,16 +450,22 @@ func (s *CatalogSnapshot) fuzzyMatch(result MatchResult, matchText string, autoA
 // fuzzyCandidates scores every item/ingredient that shares a content word
 // with the query, ranked by boosted score.
 func (s *CatalogSnapshot) fuzzyCandidates(matchText string) []scoredCandidate {
-	candidates := make([]scoredCandidate, 0, len(s.Items)+len(s.Ingredients))
+	return s.scoreCandidateList(matchText, s.Items, s.Ingredients)
+}
+
+// scoreCandidateList is the candidate-list core shared by the legacy
+// full-snapshot sweep and the bounded database-preselection path.
+func (s *CatalogSnapshot) scoreCandidateList(matchText string, items []CatalogItem, ingredients []CatalogIngredient) []scoredCandidate {
+	candidates := make([]scoredCandidate, 0, len(items)+len(ingredients))
 	queryWords := s.contentWords(matchText)
 
-	for _, it := range s.Items {
+	for _, it := range items {
 		if !s.sharesContentWord(queryWords, it.Name()) {
 			continue
 		}
 		candidates = append(candidates, scoredCandidate{it.ID(), it.Name(), "item", Similarity(matchText, it.Name())})
 	}
-	for _, in := range s.Ingredients {
+	for _, in := range ingredients {
 		if !s.sharesContentWord(queryWords, in.Name()) {
 			continue
 		}

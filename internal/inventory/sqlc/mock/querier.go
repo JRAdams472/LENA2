@@ -147,6 +147,21 @@ func (mr *MockQuerierMockRecorder) CountSearchItems(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountSearchItems", reflect.TypeOf((*MockQuerier)(nil).CountSearchItems), ctx, arg)
 }
 
+// CountSearchItemsRanked mocks base method.
+func (m *MockQuerier) CountSearchItemsRanked(ctx context.Context, arg sqlc.CountSearchItemsRankedParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountSearchItemsRanked", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountSearchItemsRanked indicates an expected call of CountSearchItemsRanked.
+func (mr *MockQuerierMockRecorder) CountSearchItemsRanked(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountSearchItemsRanked", reflect.TypeOf((*MockQuerier)(nil).CountSearchItemsRanked), ctx, arg)
+}
+
 // CreateAllergen mocks base method.
 func (m *MockQuerier) CreateAllergen(ctx context.Context, arg sqlc.CreateAllergenParams) (sqlc.InventoryAllergen, error) {
 	m.ctrl.T.Helper()
@@ -628,6 +643,21 @@ func (m *MockQuerier) DemoteIngredientRefsRecipeItem(ctx context.Context, ingred
 func (mr *MockQuerierMockRecorder) DemoteIngredientRefsRecipeItem(ctx, ingredientID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DemoteIngredientRefsRecipeItem", reflect.TypeOf((*MockQuerier)(nil).DemoteIngredientRefsRecipeItem), ctx, ingredientID)
+}
+
+// ExactItemsByName mocks base method.
+func (m *MockQuerier) ExactItemsByName(ctx context.Context, exact string) ([]sqlc.ExactItemsByNameRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExactItemsByName", ctx, exact)
+	ret0, _ := ret[0].([]sqlc.ExactItemsByNameRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExactItemsByName indicates an expected call of ExactItemsByName.
+func (mr *MockQuerierMockRecorder) ExactItemsByName(ctx, exact any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExactItemsByName", reflect.TypeOf((*MockQuerier)(nil).ExactItemsByName), ctx, exact)
 }
 
 // FindBrandByNormalizedName mocks base method.
@@ -1491,6 +1521,21 @@ func (mr *MockQuerierMockRecorder) SearchIngredients(ctx, arg any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchIngredients", reflect.TypeOf((*MockQuerier)(nil).SearchIngredients), ctx, arg)
 }
 
+// SearchItemsRanked mocks base method.
+func (m *MockQuerier) SearchItemsRanked(ctx context.Context, arg sqlc.SearchItemsRankedParams) ([]sqlc.InventoryItem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SearchItemsRanked", ctx, arg)
+	ret0, _ := ret[0].([]sqlc.InventoryItem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SearchItemsRanked indicates an expected call of SearchItemsRanked.
+func (mr *MockQuerierMockRecorder) SearchItemsRanked(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchItemsRanked", reflect.TypeOf((*MockQuerier)(nil).SearchItemsRanked), ctx, arg)
+}
+
 // SearchItemsRemainder mocks base method.
 func (m *MockQuerier) SearchItemsRemainder(ctx context.Context, arg sqlc.SearchItemsRemainderParams) ([]sqlc.InventoryItem, error) {
 	m.ctrl.T.Helper()
@@ -1504,6 +1549,21 @@ func (m *MockQuerier) SearchItemsRemainder(ctx context.Context, arg sqlc.SearchI
 func (mr *MockQuerierMockRecorder) SearchItemsRemainder(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchItemsRemainder", reflect.TypeOf((*MockQuerier)(nil).SearchItemsRemainder), ctx, arg)
+}
+
+// SelectItemCandidates mocks base method.
+func (m *MockQuerier) SelectItemCandidates(ctx context.Context, arg sqlc.SelectItemCandidatesParams) ([]sqlc.SelectItemCandidatesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SelectItemCandidates", ctx, arg)
+	ret0, _ := ret[0].([]sqlc.SelectItemCandidatesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SelectItemCandidates indicates an expected call of SelectItemCandidates.
+func (mr *MockQuerierMockRecorder) SelectItemCandidates(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SelectItemCandidates", reflect.TypeOf((*MockQuerier)(nil).SelectItemCandidates), ctx, arg)
 }
 
 // SetAllergenSuggestionStatus mocks base method.

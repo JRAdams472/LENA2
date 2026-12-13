@@ -614,13 +614,20 @@ func TestIntegrationSearchItemsRanking(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(6), total)
 
-	t.Run("cold start falls back to alphabetical", func(t *testing.T) {
-		got, err := svc.SearchItems(ctx, uid, "qz9", nil, RankParams{}, "", false, 20, 0)
+	t.Run("cold start ranks by match quality", func(t *testing.T) {
+		// No engagement signals: the relevance tiers decide ordering
+		// (LEN-198). Exact beats prefix beats word-boundary beats interior
+		// substring — never alphabetical noise.
+		tierTerm := "qz9tier"
+		exactID := mkItem(tierTerm)
+		interiorID := mkItem("xx" + tierTerm + "xx")
+		boundaryID := mkItem("other " + tierTerm + " thing")
+		prefixID := mkItem(tierTerm + " prefixed")
+		got, err := svc.SearchItems(ctx, uid, tierTerm, nil, RankParams{}, "", false, 20, 0)
 		require.NoError(t, err)
-		require.Len(t, got, 6)
-		for i, it := range got {
-			assert.Equal(t, []int64{alphaID, globalID, searchedID, householdItemID, personalID, favID}[i], it.ItemID)
-		}
+		require.Len(t, got, 4)
+		assert.Equal(t, []int64{exactID, prefixID, boundaryID, interiorID},
+			[]int64{got[0].ItemID, got[1].ItemID, got[2].ItemID, got[3].ItemID})
 	})
 
 	t.Run("term scopes the ranked window", func(t *testing.T) {
@@ -912,4 +919,54 @@ func TestIntegrationItemIngredientBatchResolution(t *testing.T) {
 	usuals, err = upSvc.GetUsualItemsForIngredients(ctx, hhOther, []int64{corn.IngredientID})
 	require.NoError(t, err)
 	assert.Empty(t, usuals, "usuals are household-scoped")
+}
+
+// TestIntegrationCandidatePreselection proves the bounded OCR candidate
+// contract (LEN-198) against the real seeded catalog: a high-frequency term
+// with thousands of matches returns at most cap rows — never the unbounded
+// match set the legacy in-memory sweep scored.
+func TestIntegrationCandidatePreselection(t *testing.T) {
+	ctx := context.Background()
+	svc, pool := newIntegrationServiceWithPool(t, ctx)
+
+	// Seed-scale evidence: 'cheese' matches thousands of catalog rows. The
+	// cap must hold regardless.
+	var cheeseCount int64
+	require.NoError(t, pool.QueryRow(ctx,
+		"SELECT count(*) FROM inventory.item WHERE status = 'approved' AND lower(name) LIKE '%cheese%'").Scan(&cheeseCount))
+	t.Logf("seed catalog cheese-matching approved rows: %d", cheeseCount)
+
+	cands, err := svc.SelectItemCandidates(ctx, "cheese", "shredded cheddar cheese", 200)
+	require.NoError(t, err)
+	assert.LessOrEqual(t, len(cands), 200, "candidate count is hard-capped")
+	if cheeseCount > 200 {
+		assert.Len(t, cands, 200, "high-frequency term saturates the cap exactly")
+	}
+	for _, c := range cands {
+		assert.Contains(t, strings.ToLower(c.Name), "cheese", "candidates satisfy the word predicate")
+	}
+
+	// Rare selective terms return the full (small) match set.
+	cat, err := svc.CreateCategory(ctx, "IT Cand Category", "", false, itBy)
+	require.NoError(t, err)
+	g := unitID(t, ctx, svc, "g")
+	rare, err := svc.CreateItem(ctx, Item{Name: "Zxqvfp Rare Test Item", CategoryID: cat.CategoryID, UnitID: g}, itBy)
+	require.NoError(t, err)
+	cands, err = svc.SelectItemCandidates(ctx, "zxqvfp", "zxqvfp rare", 200)
+	require.NoError(t, err)
+	require.Len(t, cands, 1, "selective term returns the whole match set")
+	assert.Equal(t, rare.ItemID, cands[0].ItemID)
+
+	// ExactItemsByName: case-insensitive equality over the indexed
+	// expression — the OCR exact-match fast path.
+	exact, err := svc.ExactItemsByName(ctx, "zxqvfp rare test item")
+	require.NoError(t, err)
+	require.Len(t, exact, 1)
+	assert.Equal(t, rare.ItemID, exact[0].ItemID)
+	exact, err = svc.ExactItemsByName(ctx, "ZXQVFP RARE TEST ITEM")
+	require.NoError(t, err)
+	require.Len(t, exact, 1, "case variants hit the same lower() index")
+	exact, err = svc.ExactItemsByName(ctx, "no such item exists anywhere")
+	require.NoError(t, err)
+	assert.Empty(t, exact)
 }

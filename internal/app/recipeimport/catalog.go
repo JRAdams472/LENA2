@@ -19,12 +19,11 @@ type InventoryReader interface {
 	GetIngredientByID(ctx context.Context, ingredientID int64) (inventory.Ingredient, error)
 	GetUnitByID(ctx context.Context, unitID int64) (inventory.Unit, error)
 	GetUnitByName(ctx context.Context, name string) (inventory.Unit, error)
+	// Bounded item-matching paths (LEN-198): exact normalized lookup and
+	// trigram-indexed candidate preselection replace the full-catalog sweep.
+	ExactItemsByName(ctx context.Context, name string) ([]inventory.ItemCandidate, error)
+	SelectItemCandidates(ctx context.Context, word, phrase string, maxCandidates int32) ([]inventory.ItemCandidate, error)
 }
-
-type catalogItem struct{ inv inventory.Item }
-
-func (i catalogItem) ID() string   { return fmt.Sprintf("%d", i.inv.ItemID) }
-func (i catalogItem) Name() string { return i.inv.Name }
 
 type catalogUnit struct{ inv inventory.Unit }
 
@@ -49,26 +48,12 @@ func newCatalogSnapshot(ctx context.Context, inv InventoryReader) (*ocrimport.Ca
 	// snapshot build inside the mapping stage timeout.
 	const pageSize int32 = 1000
 
-	totalItems, err := inv.CountItems(ctx, 0)
-	if err != nil {
-		return nil, fmt.Errorf("count items: %w", err)
-	}
-	if totalItems > maxInt32 {
-		totalItems = maxInt32
-	}
-	items := make([]ocrimport.CatalogItem, 0, totalItems)
-	for offset := int64(0); offset < totalItems; offset += int64(pageSize) {
-		page, err := inv.ListItems(ctx, 0, pageSize, int32(offset))
-		if err != nil {
-			return nil, fmt.Errorf("list items page offset %d: %w", offset, err)
-		}
-		for _, it := range page {
-			if it.Status != inventory.ItemStatusApproved {
-				continue
-			}
-			items = append(items, catalogItem{inv: it})
-		}
-	}
+	// Items are deliberately NOT loaded into the snapshot (LEN-198): at
+	// post-activation catalog scale the in-memory sweep is unbounded in both
+	// heap and per-line latency. Item candidates are preselected database-
+	// side per line instead; only the small units/ingredients catalogs are
+	// cached here.
+	var items []ocrimport.CatalogItem
 
 	totalIngs, err := inv.CountIngredients(ctx)
 	if err != nil {
