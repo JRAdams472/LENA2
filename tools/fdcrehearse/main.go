@@ -66,6 +66,23 @@ type precisionProbe struct {
 	PostRecall5   float64 `json:"postMeanRecallAt5"`
 	PreZeroCases  int     `json:"preZeroResultCases"`
 	PostZeroCases int     `json:"postZeroResultCases"`
+	// Post-activation precision with include-legacy ON — the control that
+	// isolates ranking quality from deliberate deprecation hiding. If this
+	// holds baseline while the default measurement drops, the regression is
+	// visibility policy (working as designed), not ranking damage.
+	PostLegacyP5 float64               `json:"postIncludeLegacyPrecisionAt5"`
+	Details      []precisionCaseDetail `json:"details,omitempty"`
+}
+
+// precisionCaseDetail explains per-case movement: how many judged-relevant
+// rows were deprecated by activation (policy-intended hiding) vs. ranking
+// movement on rows that remain visible.
+type precisionCaseDetail struct {
+	Query              string  `json:"query"`
+	PreP5              float64 `json:"preP5"`
+	PostP5             float64 `json:"postP5"`
+	RelevantTotal      int     `json:"relevantTotal"`
+	RelevantDeprecated int     `json:"relevantDeprecated"`
 }
 
 type judgmentCase struct {
@@ -177,8 +194,11 @@ func main() {
 		}
 		pcs = append(pcs, precisionCase{query: jc.Query, relevantIDs: ids})
 	}
-	preP5, preR5, preZero := measurePrecision(ctx, pool, pcs)
-	rr.Precision = &precisionProbe{Cases: len(pcs), PreMeanP5: preP5, PreRecall5: preR5, PreZeroCases: preZero}
+	preP5, preR5, preZero, preCaseP5 := measurePrecision(ctx, pool, pcs, false)
+	rr.Precision = &precisionProbe{Cases: len(pcs), PreMeanP5: preP5, PreRecall5: preR5, PreZeroCases: preZero, Details: []precisionCaseDetail{}}
+	for _, pc := range pcs {
+		rr.Precision.Details = append(rr.Precision.Details, precisionCaseDetail{Query: pc.query, PreP5: preCaseP5[pc.query], RelevantTotal: len(pc.relevantIDs)})
+	}
 
 	imp := fdcimport.New(pool)
 	var batchIDs []int64
@@ -266,10 +286,27 @@ func main() {
 		rr.SearchProbes[term] = pr
 	}
 
-	postP5, postR5, postZero := measurePrecision(ctx, pool, pcs)
+	postP5, postR5, postZero, postCaseP5 := measurePrecision(ctx, pool, pcs, false)
+	legacyP5, _, _, _ := measurePrecision(ctx, pool, pcs, true)
+	rr.Precision.PostLegacyP5 = legacyP5
 	rr.Precision.PostMeanP5 = postP5
 	rr.Precision.PostRecall5 = postR5
 	rr.Precision.PostZeroCases = postZero
+	for i := range rr.Precision.Details {
+		d := &rr.Precision.Details[i]
+		d.PostP5 = postCaseP5[d.Query]
+		for _, pc := range pcs {
+			if pc.query != d.Query {
+				continue
+			}
+			for id := range pc.relevantIDs {
+				var dep bool
+				if err := pool.QueryRow(ctx, `SELECT deprecated_at IS NOT NULL FROM inventory.item WHERE item_id = $1`, id).Scan(&dep); err == nil && dep {
+					d.RelevantDeprecated++
+				}
+			}
+		}
+	}
 	if postP5+0.001 < preP5 {
 		rr.Notes = append(rr.Notes, fmt.Sprintf("WARNING: precision@5 regressed across activation: %.3f -> %.3f", preP5, postP5))
 	}
@@ -361,11 +398,12 @@ func loadJudgments(path string) []judgmentCase {
 
 // measurePrecision runs the production ranked search for each judgment query
 // and scores precision/recall at 5 against the pre-resolved relevant item ids.
-func measurePrecision(ctx context.Context, pool *pgxpool.Pool, pcs []precisionCase) (meanP5, meanR5 float64, zeroCases int) {
+func measurePrecision(ctx context.Context, pool *pgxpool.Pool, pcs []precisionCase, includeLegacy bool) (meanP5, meanR5 float64, zeroCases int, perCase map[string]float64) {
 	svc := inventory.NewService(pool)
+	perCase = map[string]float64{}
 	var n int
 	for _, pc := range pcs {
-		items, err := svc.SearchItems(ctx, 0, pc.query, nil, inventory.RankParams{}, "", false, false, 10, 0)
+		items, err := svc.SearchItems(ctx, 0, pc.query, nil, inventory.RankParams{}, "", false, includeLegacy, 10, 0)
 		if err != nil {
 			continue
 		}
@@ -383,9 +421,12 @@ func measurePrecision(ctx context.Context, pool *pgxpool.Pool, pcs []precisionCa
 			}
 		}
 		n5 := min(len(items), 5)
+		var p5 float64
 		if n5 > 0 {
-			meanP5 += float64(hits5) / float64(n5)
+			p5 = float64(hits5) / float64(n5)
+			meanP5 += p5
 		}
+		perCase[pc.query] = p5
 		if len(pc.relevantIDs) > 0 {
 			meanR5 += float64(hits5) / float64(len(pc.relevantIDs))
 		}
@@ -394,5 +435,5 @@ func measurePrecision(ctx context.Context, pool *pgxpool.Pool, pcs []precisionCa
 		meanP5 /= float64(n)
 		meanR5 /= float64(n)
 	}
-	return meanP5, meanR5, zeroCases
+	return meanP5, meanR5, zeroCases, perCase
 }
