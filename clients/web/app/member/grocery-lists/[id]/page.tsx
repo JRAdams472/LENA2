@@ -885,6 +885,10 @@ export default function GroceryListDetailPage({
       setAddInput("");
       queryClient.invalidateQueries({ queryKey: ["groceryList", listId] });
       queryClient.invalidateQueries({ queryKey: ["routeGroups", listId] });
+      // A USDA pick changes what the picker offers: the staging row is now
+      // linked, and the materialized catalog row is an ordinary match.
+      queryClient.invalidateQueries({ queryKey: ["grocery-add-importable"] });
+      queryClient.invalidateQueries({ queryKey: ["grocery-add-items"] });
     },
   });
 

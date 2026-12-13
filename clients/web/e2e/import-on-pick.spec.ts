@@ -5,6 +5,11 @@ import { graphql, mintToken } from "./helpers";
 // grocery-list picker badged "new from USDA"; picking one materializes the
 // catalog row and adds the line in a single flow. Relies on the demo staging
 // seed (migrations/seed/0003_fdc_staging_demo.sql).
+//
+// The test is state-aware because materialization is one-way: once a demo
+// row is materialized it never appears as a staging offer again. With two
+// seeded rows, retries exercise the second row; once both are materialized
+// the test validates the converged end state instead of the flow.
 test.describe("import-on-pick", () => {
   test("USDA staging offer materializes and lands on the list", async ({
     page,
@@ -13,7 +18,6 @@ test.describe("import-on-pick", () => {
     test.setTimeout(90_000);
     const token = await mintToken(request);
 
-    // A grocery list to add into — generated without a meal plan.
     const list = await graphql<{ generateGroceryList: { id: string } }>(
       request,
       token,
@@ -21,50 +25,69 @@ test.describe("import-on-pick", () => {
     );
     const listId = list.generateGroceryList.id;
 
-    // The staging rows must be searchable before touching the UI — guards
-    // against a missing demo seed failing the test in a confusing place.
     const offers = await graphql<{
       importableItems: { displayName: string }[];
     }>(
       request,
       token,
       `query ($search: String!) { importableItems(search: $search) { displayName } }`,
-      { search: "E2E Demo Crunchy" }
+      { search: "E2E Demo" }
     );
-    expect(
-      offers.importableItems.some((o) => o.displayName.includes("Crunchy Granola")),
-      "demo staging seed offers the granola row"
-    ).toBeTruthy();
+
+    // The combobox input, not the listbox that inherits its label.
+    const input = page.getByRole("combobox", { name: "Ingredient or item" });
+
+    if (offers.importableItems.length === 0) {
+      // Both demo rows already materialized (retry-after-success): the
+      // converged state must hold — no badges, ordinary catalog options.
+      await page.goto(`/member/grocery-lists/${listId}`);
+      await input.click();
+      await input.fill("E2E Demo");
+      await expect(
+        page.getByRole("option").filter({ hasText: "new from USDA" })
+      ).toHaveCount(0, { timeout: 10_000 });
+      await expect(
+        page.getByRole("option").filter({ hasText: "E2e Demo" }).first()
+      ).toBeVisible();
+      return;
+    }
+
+    const target = offers.importableItems[0].displayName;
+    const distinctive = target.split(",")[0]; // leading segment is distinctive enough for filtering
 
     await page.goto(`/member/grocery-lists/${listId}`);
-
-    const input = page.getByLabel("Ingredient or item");
     await input.click();
-    await input.fill("E2E Demo Crunchy");
+    await input.fill("E2E Demo");
 
     // The badged staging offer appears after catalog results.
-    const offer = page.getByRole("option").filter({ hasText: "new from USDA" }).first();
+    const offer = page
+      .getByRole("option")
+      .filter({ hasText: "new from USDA" })
+      .filter({ hasText: distinctive })
+      .first();
     await expect(offer).toBeVisible({ timeout: 10_000 });
-    await expect(offer).toContainText("E2e Demo Crunchy Granola Clusters");
     await offer.click();
 
-    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page
+      .locator(".MuiPaper-root", { has: page.getByRole("combobox", { name: "Ingredient or item" }) })
+      .getByRole("button", { name: "Add", exact: true })
+      .click();
 
     // The line lands with the composed display name — never the raw FDC caps.
     await expect(
-      page.getByTestId(/^grocery-row-/).filter({ hasText: "Crunchy Granola Clusters" }).first()
+      page.getByTestId(/^grocery-row-/).filter({ hasText: distinctive }).first()
     ).toBeVisible({ timeout: 10_000 });
 
     // Materialization is idempotent and the row is now a real catalog row:
     // the staging offer no longer appears for the same search.
     await input.click();
-    await input.fill("E2E Demo Crunchy");
+    await input.fill("E2E Demo");
     await expect(
-      page.getByRole("option").filter({ hasText: "new from USDA" })
+      page.getByRole("option").filter({ hasText: "new from USDA" }).filter({ hasText: distinctive })
     ).toHaveCount(0, { timeout: 10_000 });
     // Instead the materialized catalog row is an ordinary option.
     await expect(
-      page.getByRole("option").filter({ hasText: "Crunchy Granola Clusters" }).first()
+      page.getByRole("option").filter({ hasText: distinctive }).first()
     ).toBeVisible();
   });
 });
