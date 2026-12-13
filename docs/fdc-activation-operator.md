@@ -88,12 +88,13 @@ on the 2026-10-29 archives:
 | full rehearsal wall time (import + activation) | 7m16s, 99 MB peak heap |
 | user-sovereign flags | 0 on seed data — production users' submissions are the real population |
 
-**Growth impact** (measured in rehearsal, production will differ by user-data
-volume): staging storage ~2.2 GB for the branded archive (nutrient rows
-dominate); canonical `food_nutrient` grew from zero rows to 370k (~40 MB);
-the `lpad(upc12)` expression index and trigram indexes are tens of MB.
-Backup growth is dominated by staging, which is why batch deactivation —
-not row deletion — is the retention lever. Activation peak heap: 99 MB.
+**Growth impact** (measured on the rehearsal database, production will differ
+by user-data volume): staging storage is dominated by raw nutrients —
+`source_nutrient` ~1.1 GB, `item_source` ~343 MB; canonical `food_nutrient`
+grew from zero rows to 370k (~16 MB including indexes); all `item` indexes
+together ~53 MB. Backup growth is dominated by staging, which is why batch
+deactivation — not row deletion — is the retention lever. Activation peak
+heap: 99 MB.
 
 **Convergence note:** a second enrichment pass is expected to retry the
 conflicted population (they are unlinked by definition) and may successfully
