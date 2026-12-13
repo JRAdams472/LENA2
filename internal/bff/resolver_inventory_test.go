@@ -271,22 +271,23 @@ func TestResolver_Inventory_Item(t *testing.T) {
 
 func TestResolver_Inventory_Items(t *testing.T) {
 	type pageArgs = struct {
-		Page     int32
-		PageSize int32
-		Search   *string
-		BrandID  *graphql.ID
-		Sort     *string
-		SortDesc *bool
+		Page          int32
+		PageSize      int32
+		Search        *string
+		BrandID       *graphql.ID
+		Sort          *string
+		SortDesc      *bool
+		IncludeLegacy *bool
 	}
 
 	t.Run("happy path", func(t *testing.T) {
 		inv := newInvMock(t)
 		up := mock.NewMockUserPrefsService(gomock.NewController(t))
-		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "", (*int64)(nil), inventory.RankParams{FavoriteIDs: []int64{2}}, "", false, int32(10), int32(10)).Return([]inventory.Item{
+		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "", (*int64)(nil), inventory.RankParams{FavoriteIDs: []int64{2}}, "", false, false, int32(10), int32(10)).Return([]inventory.Item{
 			{ItemID: 1, Name: "Milk"},
 			{ItemID: 2, Name: "Eggs"},
 		}, nil)
-		inv.EXPECT().CountSearchItems(gomock.Any(), int64(7), "", (*int64)(nil)).Return(int64(5), nil)
+		inv.EXPECT().CountSearchItems(gomock.Any(), int64(7), "", (*int64)(nil), false).Return(int64(5), nil)
 		up.EXPECT().ListFavoriteItemIDs(gomock.Any(), int64(7)).Return([]int64{2}, nil)
 		inv.EXPECT().GetCategoriesByIDs(gomock.Any(), []int64{0}).Return(nil, nil)
 		inv.EXPECT().ListFoodNutrientsByItems(gomock.Any(), []int64{1, 2}).Return(nil, nil)
@@ -308,8 +309,8 @@ func TestResolver_Inventory_Items(t *testing.T) {
 		inv := newInvMock(t)
 		up := mock.NewMockUserPrefsService(gomock.NewController(t))
 		up.EXPECT().ListFavoriteItemIDs(gomock.Any(), int64(7)).Return(nil, nil)
-		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "", (*int64)(nil), inventory.RankParams{}, "", false, int32(100), int32(0)).Return([]inventory.Item{}, nil)
-		inv.EXPECT().CountSearchItems(gomock.Any(), int64(7), "", (*int64)(nil)).Return(int64(0), nil)
+		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "", (*int64)(nil), inventory.RankParams{}, "", false, false, int32(100), int32(0)).Return([]inventory.Item{}, nil)
+		inv.EXPECT().CountSearchItems(gomock.Any(), int64(7), "", (*int64)(nil), false).Return(int64(0), nil)
 		r := &Resolver{InventoryService: inv, UserPrefsService: up}
 		res, err := r.Items(invCtx(), pageArgs{Page: 0, PageSize: 500})
 		require.NoError(t, err)
@@ -329,7 +330,7 @@ func TestResolver_Inventory_Items(t *testing.T) {
 		inv := newInvMock(t)
 		up := mock.NewMockUserPrefsService(gomock.NewController(t))
 		up.EXPECT().ListFavoriteItemIDs(gomock.Any(), int64(7)).Return(nil, nil)
-		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "", (*int64)(nil), inventory.RankParams{}, "", false, int32(10), int32(0)).Return(nil, errInvBoom)
+		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "", (*int64)(nil), inventory.RankParams{}, "", false, false, int32(10), int32(0)).Return(nil, errInvBoom)
 		r := &Resolver{InventoryService: inv, UserPrefsService: up}
 		_, err := r.Items(invCtx(), pageArgs{Page: 1, PageSize: 10})
 		require.ErrorIs(t, err, errInvBoom)
@@ -339,8 +340,8 @@ func TestResolver_Inventory_Items(t *testing.T) {
 		inv := newInvMock(t)
 		up := mock.NewMockUserPrefsService(gomock.NewController(t))
 		up.EXPECT().ListFavoriteItemIDs(gomock.Any(), int64(7)).Return(nil, nil)
-		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "milk", (*int64)(nil), inventory.RankParams{}, "", false, int32(25), int32(0)).Return([]inventory.Item{}, nil)
-		inv.EXPECT().CountSearchItems(gomock.Any(), int64(7), "milk", (*int64)(nil)).Return(int64(0), nil)
+		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "milk", (*int64)(nil), inventory.RankParams{}, "", false, false, int32(25), int32(0)).Return([]inventory.Item{}, nil)
+		inv.EXPECT().CountSearchItems(gomock.Any(), int64(7), "milk", (*int64)(nil), false).Return(int64(0), nil)
 		r := &Resolver{InventoryService: inv, UserPrefsService: up}
 		res, err := r.Items(invCtx(), pageArgs{Page: 1, PageSize: 25, Search: invStrPtr("  milk  ")})
 		require.NoError(t, err)
@@ -352,8 +353,8 @@ func TestResolver_Inventory_Items(t *testing.T) {
 		up := mock.NewMockUserPrefsService(gomock.NewController(t))
 		up.EXPECT().ListFavoriteItemIDs(gomock.Any(), int64(7)).Return(nil, nil)
 		brand := int64(42)
-		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "", &brand, inventory.RankParams{}, "", false, int32(25), int32(0)).Return([]inventory.Item{}, nil)
-		inv.EXPECT().CountSearchItems(gomock.Any(), int64(7), "", &brand).Return(int64(0), nil)
+		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "", &brand, inventory.RankParams{}, "", false, false, int32(25), int32(0)).Return([]inventory.Item{}, nil)
+		inv.EXPECT().CountSearchItems(gomock.Any(), int64(7), "", &brand, false).Return(int64(0), nil)
 		r := &Resolver{InventoryService: inv, UserPrefsService: up}
 		bid := graphql.ID("42")
 		res, err := r.Items(invCtx(), pageArgs{Page: 1, PageSize: 25, BrandID: &bid})
@@ -365,8 +366,8 @@ func TestResolver_Inventory_Items(t *testing.T) {
 		inv := newInvMock(t)
 		up := mock.NewMockUserPrefsService(gomock.NewController(t))
 		up.EXPECT().ListFavoriteItemIDs(gomock.Any(), int64(7)).Return(nil, nil)
-		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "", (*int64)(nil), inventory.RankParams{}, "name", true, int32(25), int32(0)).Return([]inventory.Item{}, nil)
-		inv.EXPECT().CountSearchItems(gomock.Any(), int64(7), "", (*int64)(nil)).Return(int64(0), nil)
+		inv.EXPECT().SearchItems(gomock.Any(), int64(7), "", (*int64)(nil), inventory.RankParams{}, "name", true, false, int32(25), int32(0)).Return([]inventory.Item{}, nil)
+		inv.EXPECT().CountSearchItems(gomock.Any(), int64(7), "", (*int64)(nil), false).Return(int64(0), nil)
 		r := &Resolver{InventoryService: inv, UserPrefsService: up}
 		res, err := r.Items(invCtx(), pageArgs{Page: 1, PageSize: 25, Sort: invStrPtr("name"), SortDesc: invBoolPtr(true)})
 		require.NoError(t, err)
@@ -1525,5 +1526,67 @@ func TestResolver_Inventory_SearchBrands(t *testing.T) {
 			Limit int32
 		}{Term: "x", Limit: 5})
 		require.ErrorContains(t, err, "unauthorized")
+	})
+}
+
+func TestResolver_ImportableItems(t *testing.T) {
+	type args = struct {
+		Search string
+		Cap    int32
+	}
+
+	t.Run("returns composed offers", func(t *testing.T) {
+		inv := newInvMock(t)
+		inv.EXPECT().SearchImportableItems(gomock.Any(), "granola", int32(10)).
+			Return([]inventory.ImportableItem{
+				{BatchID: 3, FdcID: 555, DisplayName: "Chocolate Chip Granola Bar", BrandDisplay: "Quaker", Category: "Snacks", ServingSizeUnit: "g", Gtin14: "00012345678905"},
+			}, nil)
+		r := &Resolver{InventoryService: inv}
+		res, err := r.ImportableItems(invUserCtx(), args{Search: "granola", Cap: 10})
+		require.NoError(t, err)
+		require.Len(t, res, 1)
+		assert.Equal(t, "Chocolate Chip Granola Bar", res[0].DisplayName())
+		assert.Equal(t, graphql.ID("555"), res[0].FdcID())
+		assert.Equal(t, graphql.ID("3"), res[0].BatchID())
+	})
+
+	t.Run("blank search short-circuits without a service call", func(t *testing.T) {
+		inv := newInvMock(t)
+		r := &Resolver{InventoryService: inv}
+		res, err := r.ImportableItems(invUserCtx(), args{Search: "  ", Cap: 10})
+		require.NoError(t, err)
+		assert.Empty(t, res)
+	})
+}
+
+func TestResolver_MaterializeImportableItem(t *testing.T) {
+	type args = struct {
+		BatchID graphql.ID
+		FdcID   graphql.ID
+	}
+
+	t.Run("materializes and returns the catalog row", func(t *testing.T) {
+		inv := newInvMock(t)
+		inv.EXPECT().MaterializeImportableItem(gomock.Any(), int64(3), int64(555), "user:7").
+			Return(int64(42), nil)
+		inv.EXPECT().GetItemByID(gomock.Any(), int64(42)).
+			Return(inventory.Item{ItemID: 42, Name: "Chocolate Chip Granola Bar", Status: inventory.ItemStatusApproved}, nil)
+		r := &Resolver{InventoryService: inv}
+		res, err := r.MaterializeImportableItem(invUserCtx(), args{BatchID: "3", FdcID: "555"})
+		require.NoError(t, err)
+		require.NotNil(t, res)
+		assert.Equal(t, graphql.ID("42"), res.ID())
+	})
+
+	t.Run("idempotent re-pick returns the same item", func(t *testing.T) {
+		inv := newInvMock(t)
+		inv.EXPECT().MaterializeImportableItem(gomock.Any(), int64(3), int64(555), "user:7").
+			Return(int64(42), nil)
+		inv.EXPECT().GetItemByID(gomock.Any(), int64(42)).
+			Return(inventory.Item{ItemID: 42}, nil)
+		r := &Resolver{InventoryService: inv}
+		res, err := r.MaterializeImportableItem(invUserCtx(), args{BatchID: "3", FdcID: "555"})
+		require.NoError(t, err)
+		assert.Equal(t, graphql.ID("42"), res.ID())
 	})
 }

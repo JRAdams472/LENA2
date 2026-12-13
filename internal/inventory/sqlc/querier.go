@@ -72,6 +72,10 @@ type Querier interface {
 	// Free-create dedupe: matches the normalized unique index expression so
 	// "Carrots", " carrots  ", and "CARROTS" all resolve to the same row.
 	FindIngredientByNormalizedName(ctx context.Context, regexpReplace string) (InventoryIngredient, error)
+	// Add-item duplicate detection (policy D6b): locate the row a create would
+	// collide with — same barcode, or same (name, brand) identity — so a
+	// deprecated match reactivates instead of erroring or duplicating.
+	FindItemConflict(ctx context.Context, arg FindItemConflictParams) (InventoryItem, error)
 	GetAllergenByID(ctx context.Context, allergenID int64) (InventoryAllergen, error)
 	GetAllergenSuggestion(ctx context.Context, allergenSuggestionID int64) (GetAllergenSuggestionRow, error)
 	GetAllergensByIDs(ctx context.Context, allergenIds []int64) ([]InventoryAllergen, error)
@@ -157,12 +161,22 @@ type Querier interface {
 	// most a few thousand rows — fetched whole and tier-sorted in Go, which is
 	// far cheaper than ORDER BY CASE over the full ~110k-row catalog.
 	RankedItems(ctx context.Context, arg RankedItemsParams) ([]InventoryItem, error)
+	// Exact-barcode evidence reactivates a deprecated row (policy D6b): scanning
+	// a physical product is proof of existence, so the deprecation state and its
+	// batch attribution clear together.
+	ReactivateItem(ctx context.Context, itemID int64) (int64, error)
 	// Engagement-ranked brand picker search. Tiers come from ID arrays the BFF
 	// computes from analytics/userprefs (other schemas — SQL never crosses them):
 	//   0 personal-used, 1 household-used, 2 prior-search-term match,
 	//   3 global-popular, 4 rest. The score arrays arrive pre-sorted so
 	//   array_position doubles as the in-tier tiebreaker.
 	SearchBrands(ctx context.Context, arg SearchBrandsParams) ([]InventoryBrand, error)
+	// Import-on-pick staging search (LEN-199): unactivated FDC rows from
+	// completed batches, trigram-indexed over the raw description with
+	// similarity ordering and a hard cap — the picker never scans the staging
+	// table. Enriched/materialized rows are excluded because the canonical
+	// catalog already carries them.
+	SearchImportableItems(ctx context.Context, arg SearchImportableItemsParams) ([]SearchImportableItemsRow, error)
 	// Engagement-ranked ingredient browse/search — same tier pattern as
 	// SearchItems minus favorites (ingredients have no favorite store).
 	SearchIngredients(ctx context.Context, arg SearchIngredientsParams) ([]InventoryIngredient, error)

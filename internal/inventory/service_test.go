@@ -1341,6 +1341,7 @@ func TestSearchItems_MapsRankParams(t *testing.T) {
 	// the tier sort (deliberately reversed here).
 	q.EXPECT().RankedItems(ctx, sqlc.RankedItemsParams{
 		SubmittedByUserID: user,
+		IncludeDeprecated: pgtype.Bool{Bool: false, Valid: true},
 		Search:            search,
 		EngagedIds:        engaged,
 	}).Return([]sqlc.InventoryItem{
@@ -1357,13 +1358,14 @@ func TestSearchItems_MapsRankParams(t *testing.T) {
 	// variant-collapsed query (LEN-198) rather than the plain browse scan.
 	q.EXPECT().SearchItemsRanked(ctx, sqlc.SearchItemsRankedParams{
 		SubmittedByUserID: user,
+		IncludeDeprecated: pgtype.Bool{Bool: false, Valid: true},
 		Search:            search,
 		EngagedIds:        engaged,
 		Limit:             1,
 		Offset:            0,
 	}).Return([]sqlc.InventoryItem{{ItemID: 42, Name: "Plain Milk"}}, nil)
 
-	got, err := s.SearchItems(ctx, 7, "milk", nil, rank, "", false, 7, 0)
+	got, err := s.SearchItems(ctx, 7, "milk", nil, rank, "", false, false, 7, 0)
 	require.NoError(t, err)
 	require.Len(t, got, 7)
 	// Tier order: favorite 1, personal 2 then 3, household 4, searched 6,
@@ -1383,6 +1385,7 @@ func TestSearchItems_PageIntoRemainder(t *testing.T) {
 	engaged := []int64{9}
 	q.EXPECT().RankedItems(ctx, sqlc.RankedItemsParams{
 		SubmittedByUserID: user,
+		IncludeDeprecated: pgtype.Bool{Bool: false, Valid: true},
 		Search:            pgtype.Text{Valid: false},
 		EngagedIds:        engaged,
 	}).Return([]sqlc.InventoryItem{{ItemID: 9, Name: "Used"}}, nil)
@@ -1390,6 +1393,7 @@ func TestSearchItems_PageIntoRemainder(t *testing.T) {
 	// whole page at remainder-offset 1.
 	q.EXPECT().SearchItemsRemainder(ctx, sqlc.SearchItemsRemainderParams{
 		SubmittedByUserID: user,
+		IncludeDeprecated: pgtype.Bool{Bool: false, Valid: true},
 		Search:            pgtype.Text{Valid: false},
 		EngagedIds:        engaged,
 		Limit:             3,
@@ -1400,7 +1404,7 @@ func TestSearchItems_PageIntoRemainder(t *testing.T) {
 		{ItemID: 12, Name: "D"},
 	}, nil)
 
-	got, err := s.SearchItems(ctx, 7, "", nil, rank, "", false, 3, 2)
+	got, err := s.SearchItems(ctx, 7, "", nil, rank, "", false, false, 3, 2)
 	require.NoError(t, err)
 	require.Len(t, got, 3)
 	assert.Equal(t, int64(10), got[0].ItemID)
@@ -1413,13 +1417,14 @@ func TestSearchItems_NoEngagement(t *testing.T) {
 	// remainder serves the page directly (cold start).
 	q.EXPECT().SearchItemsRemainder(ctx, sqlc.SearchItemsRemainderParams{
 		SubmittedByUserID: pgtype.Int8{Int64: 7, Valid: true},
+		IncludeDeprecated: pgtype.Bool{Bool: false, Valid: true},
 		Search:            pgtype.Text{Valid: false},
 		EngagedIds:        nil,
 		Limit:             2,
 		Offset:            0,
 	}).Return([]sqlc.InventoryItem{{ItemID: 1, Name: "A"}, {ItemID: 2, Name: "B"}}, nil)
 
-	got, err := s.SearchItems(ctx, 7, "", nil, RankParams{}, "", false, 2, 0)
+	got, err := s.SearchItems(ctx, 7, "", nil, RankParams{}, "", false, false, 2, 0)
 	require.NoError(t, err)
 	require.Len(t, got, 2)
 }

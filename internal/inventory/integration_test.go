@@ -602,7 +602,7 @@ func TestIntegrationSearchItemsRanking(t *testing.T) {
 		GlobalIDs:    []int64{globalID},
 		SearchTerms:  []string{"qz9 ccc"},
 	}
-	got, err := svc.SearchItems(ctx, uid, "qz9", nil, rank, "", false, 20, 0)
+	got, err := svc.SearchItems(ctx, uid, "qz9", nil, rank, "", false, false, 20, 0)
 	require.NoError(t, err)
 	require.Len(t, got, 6)
 	order := []int64{favID, personalID, householdItemID, searchedID, globalID, alphaID}
@@ -610,7 +610,7 @@ func TestIntegrationSearchItemsRanking(t *testing.T) {
 		assert.Equal(t, order[i], it.ItemID, "position %d", i)
 	}
 
-	total, err := svc.CountSearchItems(ctx, uid, "qz9", nil)
+	total, err := svc.CountSearchItems(ctx, uid, "qz9", nil, false)
 	require.NoError(t, err)
 	assert.Equal(t, int64(6), total)
 
@@ -623,7 +623,7 @@ func TestIntegrationSearchItemsRanking(t *testing.T) {
 		interiorID := mkItem("xx" + tierTerm + "xx")
 		boundaryID := mkItem("other " + tierTerm + " thing")
 		prefixID := mkItem(tierTerm + " prefixed")
-		got, err := svc.SearchItems(ctx, uid, tierTerm, nil, RankParams{}, "", false, 20, 0)
+		got, err := svc.SearchItems(ctx, uid, tierTerm, nil, RankParams{}, "", false, false, 20, 0)
 		require.NoError(t, err)
 		require.Len(t, got, 4)
 		assert.Equal(t, []int64{exactID, prefixID, boundaryID, interiorID},
@@ -631,7 +631,7 @@ func TestIntegrationSearchItemsRanking(t *testing.T) {
 	})
 
 	t.Run("term scopes the ranked window", func(t *testing.T) {
-		got, err := svc.SearchItems(ctx, uid, "qz9 eee", nil, rank, "", false, 20, 0)
+		got, err := svc.SearchItems(ctx, uid, "qz9 eee", nil, rank, "", false, false, 20, 0)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, personalID, got[0].ItemID)
@@ -651,11 +651,11 @@ func TestIntegrationSearchItemsRanking(t *testing.T) {
 			require.NoError(t, err)
 			return it.ItemID
 		}()
-		got, err := svc.SearchItems(ctx, uid, "qz9", &brand.BrandID, rank, "", false, 20, 0)
+		got, err := svc.SearchItems(ctx, uid, "qz9", &brand.BrandID, rank, "", false, false, 20, 0)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, brandedID, got[0].ItemID)
-		total, err := svc.CountSearchItems(ctx, uid, "qz9", &brand.BrandID)
+		total, err := svc.CountSearchItems(ctx, uid, "qz9", &brand.BrandID, false)
 		require.NoError(t, err)
 		assert.Equal(t, int64(1), total)
 	})
@@ -969,4 +969,75 @@ func TestIntegrationCandidatePreselection(t *testing.T) {
 	exact, err = svc.ExactItemsByName(ctx, "no such item exists anywhere")
 	require.NoError(t, err)
 	assert.Empty(t, exact)
+}
+
+// TestIntegrationDeprecationPolicy proves the D6b mechanics end to end:
+// deprecated rows vanish from default search and OCR candidates, resurface
+// under the include-legacy flag, reactivate on exact barcode scan, and
+// reactivate instead of duplicating when a create collides with them.
+func TestIntegrationDeprecationPolicy(t *testing.T) {
+	ctx := context.Background()
+	svc, pool := newIntegrationServiceWithPool(t, ctx)
+
+	uid := testutil.MustUser(ctx, t, pool, "deprecation@example.com")
+	cat, err := svc.CreateCategory(ctx, "IT Deprecation Category", "", false, itBy)
+	require.NoError(t, err)
+	g := unitID(t, ctx, svc, "g")
+
+	it, err := svc.CreateItem(ctx, Item{
+		Name: "Zxqvfp Deprecated Cereal", CategoryID: cat.CategoryID, UnitID: g, Upc12: "555000111222",
+	}, itBy)
+	require.NoError(t, err)
+
+	// Deprecate it directly — activation's effect, without running activation.
+	_, err = pool.Exec(ctx, `UPDATE inventory.item SET deprecated_at = now() WHERE item_id = $1`, it.ItemID)
+	require.NoError(t, err)
+
+	// Default search hides it; include-legacy surfaces it.
+	found, err := svc.SearchItems(ctx, uid, "zxqvfp deprecated", nil, RankParams{}, "", false, false, 25, 0)
+	require.NoError(t, err)
+	assert.Empty(t, found, "deprecated rows hidden from default search")
+	found, err = svc.SearchItems(ctx, uid, "zxqvfp deprecated", nil, RankParams{}, "", false, true, 25, 0)
+	require.NoError(t, err)
+	require.Len(t, found, 1, "include-legacy surfaces deprecated rows")
+
+	// OCR candidate selection excludes deprecated rows entirely.
+	cands, err := svc.SelectItemCandidates(ctx, "zxqvfp", "zxqvfp deprecated cereal", 200)
+	require.NoError(t, err)
+	for _, c := range cands {
+		assert.NotEqual(t, it.ItemID, c.ItemID, "OCR never matches deprecated rows")
+	}
+
+	// Exact barcode scan surfaces and reactivates (policy D6b: physical
+	// evidence beats the deprecation heuristic).
+	scanned, err := svc.GetItemByUpc(ctx, "555000111222", uid)
+	require.NoError(t, err)
+	assert.Equal(t, it.ItemID, scanned.ItemID, "scan finds deprecated rows")
+	var deprecated bool
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT deprecated_at IS NOT NULL FROM inventory.item WHERE item_id = $1`, it.ItemID).Scan(&deprecated))
+	assert.False(t, deprecated, "scan reactivates the row")
+
+	// Default search finds it again after reactivation.
+	found, err = svc.SearchItems(ctx, uid, "zxqvfp deprecated", nil, RankParams{}, "", false, false, 25, 0)
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+
+	// Add-item collision with a deprecated row: reactivates instead of
+	// erroring or duplicating. Re-deprecate first.
+	_, err = pool.Exec(ctx, `UPDATE inventory.item SET deprecated_at = now() WHERE item_id = $1`, it.ItemID)
+	require.NoError(t, err)
+	created, err := svc.CreateItem(ctx, Item{
+		Name: "Zxqvfp Deprecated Cereal", CategoryID: cat.CategoryID, UnitID: g, Upc12: "555000111222",
+	}, itBy)
+	require.NoError(t, err, "collision with a deprecated row resolves by reactivation, not error")
+	assert.Equal(t, it.ItemID, created.ItemID, "same row returns — no duplicate created")
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT deprecated_at IS NOT NULL FROM inventory.item WHERE item_id = $1`, it.ItemID).Scan(&deprecated))
+	assert.False(t, deprecated, "create-collision reactivates")
+
+	var total int64
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT count(*) FROM inventory.item WHERE name = 'Zxqvfp Deprecated Cereal'`).Scan(&total))
+	assert.Equal(t, int64(1), total, "exactly one row exists — no duplicate")
 }

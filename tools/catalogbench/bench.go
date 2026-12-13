@@ -354,7 +354,7 @@ func measureSearch(ctx context.Context, pool *pgxpool.Pool, b *benchmark, r *rep
 	var latencies []float64
 	for _, c := range b.SearchCases {
 		start := time.Now()
-		items, err := svc.SearchItems(ctx, 0, c.Query, nil, inventory.RankParams{}, "", false, 10, 0)
+		items, err := svc.SearchItems(ctx, 0, c.Query, nil, inventory.RankParams{}, "", false, false, 10, 0)
 		lat := float64(time.Since(start).Microseconds()) / 1000
 		if err != nil {
 			return fmt.Errorf("search %q: %w", c.Query, err)

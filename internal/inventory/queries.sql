@@ -156,6 +156,7 @@ WHERE status = 'approved' OR submitted_by_user_id = $1;
 SELECT *
 FROM inventory.item
 WHERE (status = 'approved' OR submitted_by_user_id = $1)
+  AND (sqlc.narg('include_deprecated')::bool IS TRUE OR deprecated_at IS NULL)
   AND (sqlc.narg('search')::text IS NULL OR lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%')
   AND (sqlc.narg('brand_id')::bigint IS NULL OR brand_id = sqlc.narg('brand_id'))
   AND item_id IN (SELECT unnest(sqlc.arg(engaged_ids)::bigint[]));
@@ -170,6 +171,7 @@ WHERE (status = 'approved' OR submitted_by_user_id = $1)
 SELECT *
 FROM inventory.item
 WHERE (status = 'approved' OR submitted_by_user_id = $1)
+  AND (sqlc.narg('include_deprecated')::bool IS TRUE OR deprecated_at IS NULL)
   AND (sqlc.narg('search')::text IS NULL OR lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%')
   AND (sqlc.narg('brand_id')::bigint IS NULL OR brand_id = sqlc.narg('brand_id'))
   AND item_id NOT IN (SELECT unnest(sqlc.arg(engaged_ids)::bigint[]))
@@ -194,6 +196,7 @@ SELECT * FROM (
   SELECT DISTINCT ON (lower(name), brand_id) *
   FROM inventory.item
   WHERE (status = 'approved' OR submitted_by_user_id = $1)
+    AND (sqlc.narg('include_deprecated')::bool IS TRUE OR deprecated_at IS NULL)
     AND lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%'
     AND (sqlc.narg('brand_id')::bigint IS NULL OR brand_id = sqlc.narg('brand_id'))
     AND item_id NOT IN (SELECT unnest(sqlc.arg(engaged_ids)::bigint[]))
@@ -224,6 +227,7 @@ SELECT count(*) FROM (
   SELECT DISTINCT ON (lower(name), brand_id) item_id
   FROM inventory.item
   WHERE (status = 'approved' OR submitted_by_user_id = $1)
+    AND (sqlc.narg('include_deprecated')::bool IS TRUE OR deprecated_at IS NULL)
     AND lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%'
     AND (sqlc.narg('brand_id')::bigint IS NULL OR brand_id = sqlc.narg('brand_id'))
   ORDER BY lower(name), brand_id, name, item_id
@@ -236,6 +240,7 @@ SELECT count(*) FROM (
 SELECT item_id, name
 FROM inventory.item
 WHERE status = 'approved'
+  AND deprecated_at IS NULL
   AND lower(name) = lower(sqlc.arg('exact')::text);
 
 -- name: SelectItemCandidates :many
@@ -247,6 +252,7 @@ WHERE status = 'approved'
 SELECT item_id, name
 FROM inventory.item
 WHERE status = 'approved'
+  AND deprecated_at IS NULL
   AND lower(name) LIKE '%' || lower(sqlc.arg('word')) || '%'
 ORDER BY similarity(lower(name), lower(sqlc.arg('phrase')::text)) DESC, length(name), name
 LIMIT sqlc.arg('cap')::int;
@@ -255,6 +261,7 @@ LIMIT sqlc.arg('cap')::int;
 SELECT COUNT(*)
 FROM inventory.item
 WHERE (status = 'approved' OR submitted_by_user_id = $1)
+  AND (sqlc.narg('include_deprecated')::bool IS TRUE OR deprecated_at IS NULL)
   AND (sqlc.narg('search')::text IS NULL OR lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%')
   AND (sqlc.narg('brand_id')::bigint IS NULL OR brand_id = sqlc.narg('brand_id'));
 
@@ -272,6 +279,24 @@ WHERE (status = 'approved' OR submitted_by_user_id = $1)
   )
 LIMIT 500;
 
+-- name: SearchImportableItems :many
+-- Import-on-pick staging search (LEN-199): unactivated FDC rows from
+-- completed batches, trigram-indexed over the raw description with
+-- similarity ordering and a hard cap — the picker never scans the staging
+-- table. Enriched/materialized rows are excluded because the canonical
+-- catalog already carries them.
+SELECT s.batch_id, s.fdc_id, s.description_raw, s.brand_owner, s.brand_name,
+       s.subbrand_name, s.branded_category, s.serving_size, s.serving_size_unit,
+       s.household_serving_text, s.gtin14
+FROM inventory.item_source s
+JOIN inventory.import_batch b ON b.batch_id = s.batch_id
+WHERE s.activation IS NULL
+  AND b.status = 'completed'
+  AND lower(s.description_raw) LIKE '%' || lower(sqlc.arg('search')) || '%'
+ORDER BY similarity(lower(s.description_raw), lower(sqlc.arg('search'))) DESC,
+         length(s.description_raw), s.fdc_id
+LIMIT sqlc.arg('cap')::int;
+
 -- name: GetItemByUpc :one
 -- Barcode lookup: the caller passes the normalized code plus their user id
 -- so pending items they submitted are still found.
@@ -279,6 +304,25 @@ SELECT *
 FROM inventory.item
 WHERE (upc12 = $1 OR upc14 = $1)
   AND (status = 'approved' OR submitted_by_user_id = $2);
+
+-- name: FindItemConflict :one
+-- Add-item duplicate detection (policy D6b): locate the row a create would
+-- collide with — same barcode, or same (name, brand) identity — so a
+-- deprecated match reactivates instead of erroring or duplicating.
+SELECT *
+FROM inventory.item
+WHERE (sqlc.narg('upc12')::text IS NOT NULL AND upc12 = sqlc.narg('upc12'))
+   OR (sqlc.narg('upc14')::text IS NOT NULL AND upc14 = sqlc.narg('upc14'))
+   OR (name = sqlc.narg('name')::text AND brand_id IS NOT DISTINCT FROM sqlc.narg('brand_id')::bigint)
+LIMIT 1;
+
+-- name: ReactivateItem :execrows
+-- Exact-barcode evidence reactivates a deprecated row (policy D6b): scanning
+-- a physical product is proof of existence, so the deprecation state and its
+-- batch attribution clear together.
+UPDATE inventory.item
+SET deprecated_at = NULL, deprecated_by_batch = NULL
+WHERE item_id = $1 AND deprecated_at IS NOT NULL;
 
 -- name: ListPendingItems :many
 SELECT *

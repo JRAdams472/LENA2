@@ -127,6 +127,7 @@ describe("api client: items", () => {
       pageSize: 10,
       search: "milk",
       brandId: "3",
+      includeLegacy: null,
       sort: null,
       sortDesc: null,
     });

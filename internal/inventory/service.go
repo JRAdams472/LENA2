@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/JRAdams472/LENA2/internal/app/fdcactivate"
 	"github.com/JRAdams472/LENA2/internal/inventory/sqlc"
 	"github.com/JRAdams472/LENA2/internal/platform/dbtx"
 	"github.com/JRAdams472/LENA2/internal/platform/domainerr"
@@ -564,6 +565,39 @@ type Item struct {
 	IngredientID *int64
 }
 
+// resolveDeprecatedConflict implements the add-item half of policy D6b:
+// when a create collides with an existing row, a deprecated match
+// reactivates and returns itself — scanning/typing proof that the product
+// exists beats the deprecation heuristic. A non-deprecated conflict is a
+// genuine duplicate and the original error propagates.
+func (s *Service) resolveDeprecatedConflict(ctx context.Context, arg Item, cause error) (Item, error) {
+	row, err := s.q.FindItemConflict(ctx, sqlc.FindItemConflictParams{
+		Upc12:   textOrNull(arg.Upc12),
+		Upc14:   textOrNull(arg.Upc14),
+		Name:    textOrNull(arg.Name),
+		BrandID: optInt64(arg.BrandID),
+	})
+	if err != nil || !row.DeprecatedAt.Valid {
+		return Item{}, cause
+	}
+	if _, err := s.q.ReactivateItem(ctx, row.ItemID); err != nil {
+		return Item{}, fmt.Errorf("reactivate conflicting item: %w", err)
+	}
+	// Fresh read so the returned row reflects the cleared deprecation.
+	fresh, err := s.q.GetItemByID(ctx, row.ItemID)
+	if err != nil {
+		return Item{}, fmt.Errorf("reload reactivated item: %w", err)
+	}
+	s.noteCatalogChange()
+	return toItem(fresh), nil
+}
+
+// isUniqueErr reports whether err is a postgres unique-constraint violation.
+func isUniqueErr(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
 // CreateItem adds a new item to the catalog. The item is immediately
 // approved; this is the trusted (admin) create path.
 func (s *Service) CreateItem(ctx context.Context, arg Item, by string) (Item, error) {
@@ -586,6 +620,9 @@ func (s *Service) CreateItem(ctx context.Context, arg Item, by string) (Item, er
 		IsMetric:          arg.IsMetric,
 	})
 	if err != nil {
+		if isUniqueErr(err) {
+			return s.resolveDeprecatedConflict(ctx, arg, fmt.Errorf("create item: %w", err))
+		}
 		return Item{}, fmt.Errorf("create item: %w", err)
 	}
 	s.noteCatalogChange()
@@ -614,10 +651,77 @@ func (s *Service) SubmitItem(ctx context.Context, arg Item, userID int64, by str
 		IsMetric:          arg.IsMetric,
 	})
 	if err != nil {
+		if isUniqueErr(err) {
+			return s.resolveDeprecatedConflict(ctx, arg, fmt.Errorf("submit item: %w", err))
+		}
 		return Item{}, fmt.Errorf("submit item: %w", err)
 	}
 	s.noteCatalogChange()
 	return toItem(row), nil
+}
+
+// ImportableItem is a staged FDC row offered in pickers for lazy
+// materialization (LEN-199 import-on-pick): the display name and brand are
+// the composed forms the catalog row will carry, so users never read raw
+// FDC caps-case noise.
+type ImportableItem struct {
+	BatchID          int64
+	FdcID            int64
+	DisplayName      string
+	BrandDisplay     string
+	Category         string
+	ServingSize      *float64
+	ServingSizeUnit  string
+	HouseholdServing string
+	Gtin14           string
+}
+
+// SearchImportableItems searches unactivated staging rows for the picker's
+// import-on-pick offers. The display composition happens here so every
+// client renders the same canonical form. Cap is hard — the staging table
+// is hundreds of thousands of rows.
+func (s *Service) SearchImportableItems(ctx context.Context, term string, limit int32) ([]ImportableItem, error) {
+	rows, err := s.q.SearchImportableItems(ctx, sqlc.SearchImportableItemsParams{
+		Search: term,
+		Cap:    limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("search importable items: %w", err)
+	}
+	out := make([]ImportableItem, 0, len(rows))
+	for _, row := range rows {
+		var serving *float64
+		if row.ServingSize.Valid {
+			f, err := row.ServingSize.Float64Value()
+			if err == nil {
+				serving = &f.Float64
+			}
+		}
+		out = append(out, ImportableItem{
+			BatchID:          row.BatchID,
+			FdcID:            row.FdcID,
+			DisplayName:      fdcactivate.DisplayName(row.DescriptionRaw.String),
+			BrandDisplay:     fdcactivate.BrandDisplay(row.SubbrandName.String, row.BrandName.String, row.BrandOwner.String),
+			Category:         row.BrandedCategory.String,
+			ServingSize:      serving,
+			ServingSizeUnit:  row.ServingSizeUnit.String,
+			HouseholdServing: row.HouseholdServingText.String,
+			Gtin14:           row.Gtin14.String,
+		})
+	}
+	return out, nil
+}
+
+// MaterializeImportableItem inserts the canonical catalog row for a staged
+// FDC row (or links an existing barcode twin) — the pick itself. Idempotent:
+// a re-pick of an already materialized row returns the same item. The
+// operator attribution records which user triggered the materialization.
+func (s *Service) MaterializeImportableItem(ctx context.Context, batchID, fdcID int64, by string) (int64, error) {
+	res, err := fdcactivate.NewEngine(s.pool, by).Materialize(ctx, batchID, fdcID, "")
+	if err != nil {
+		return 0, fmt.Errorf("materialize importable item: %w", err)
+	}
+	return res.ItemID, nil
 }
 
 // GetItemByUpc returns the item whose upc12 or upc14 equals the normalized
@@ -630,6 +734,15 @@ func (s *Service) GetItemByUpc(ctx context.Context, code string, userID int64) (
 	})
 	if err != nil {
 		return Item{}, fmt.Errorf("get item by upc: %w", domainerr.FromStorage(err))
+	}
+	// Policy D6b: an exact barcode scan is proof the product exists, so a
+	// deprecated row reactivates on scan. The lookup itself never filters
+	// deprecated rows — deprecation hides rows from search, not from
+	// physical evidence.
+	if row.DeprecatedAt.Valid {
+		if _, err := s.q.ReactivateItem(ctx, row.ItemID); err != nil {
+			return Item{}, fmt.Errorf("reactivate scanned item: %w", err)
+		}
 	}
 	return toItem(row), nil
 }
@@ -756,7 +869,7 @@ type RankParams struct {
 // A non-empty sort key (validated against the BFF allowlist) bypasses the
 // engagement machinery entirely: the remainder query runs with an empty
 // exclusion set and its CASE arms order the whole visible catalog.
-func (s *Service) SearchItems(ctx context.Context, userID int64, term string, brandID *int64, rank RankParams, sort string, desc bool, limit, offset int32) ([]Item, error) {
+func (s *Service) SearchItems(ctx context.Context, userID int64, term string, brandID *int64, rank RankParams, sort string, desc bool, includeDeprecated bool, limit, offset int32) ([]Item, error) {
 	user := pgtype.Int8{Int64: userID, Valid: true}
 	search := textOrNull(term)
 	brand := pgtype.Int8{Valid: brandID != nil}
@@ -767,7 +880,7 @@ func (s *Service) SearchItems(ctx context.Context, userID int64, term string, br
 	// User-requested sort: one index-ordered pass over the full match set —
 	// no engagement ID resolution or ranked merge.
 	if sort != "" {
-		return s.remainderItems(ctx, user, search, brand, nil, sort, desc, limit, offset)
+		return s.remainderItems(ctx, user, search, brand, nil, sort, desc, includeDeprecated, limit, offset)
 	}
 
 	// Resolve the prior-search-term tier to IDs only when the user has
@@ -785,6 +898,7 @@ func (s *Service) SearchItems(ctx context.Context, userID int64, term string, br
 	if len(engagedIDs) > 0 {
 		rows, err := s.q.RankedItems(ctx, sqlc.RankedItemsParams{
 			SubmittedByUserID: user,
+			IncludeDeprecated: pgtype.Bool{Bool: includeDeprecated, Valid: true},
 			Search:            search,
 			BrandID:           brand,
 			EngagedIds:        engagedIDs,
@@ -809,7 +923,7 @@ func (s *Service) SearchItems(ctx context.Context, userID int64, term string, br
 
 	// Fill the rest of the page from the index-ordered remainder.
 	if intToInt32(len(out)) < limit {
-		rem, err := s.remainderItems(ctx, user, search, brand, engagedIDs, "", false, limit-intToInt32(len(out)), offset-intToInt32(len(ranked)))
+		rem, err := s.remainderItems(ctx, user, search, brand, engagedIDs, "", false, includeDeprecated, limit-intToInt32(len(out)), offset-intToInt32(len(ranked)))
 		if err != nil {
 			return nil, err
 		}
@@ -843,7 +957,7 @@ func (s *Service) searchedItemIDs(ctx context.Context, user pgtype.Int8, search 
 //   - browsing without a term: plain (name, item_id) index order — ranking
 //     is meaningless without a term and the index scan avoids sorting the
 //     entire catalog per page.
-func (s *Service) remainderItems(ctx context.Context, user pgtype.Int8, search pgtype.Text, brand pgtype.Int8, engagedIDs []int64, sort string, desc bool, limit, offset int32) ([]Item, error) {
+func (s *Service) remainderItems(ctx context.Context, user pgtype.Int8, search pgtype.Text, brand pgtype.Int8, engagedIDs []int64, sort string, desc bool, includeDeprecated bool, limit, offset int32) ([]Item, error) {
 	if offset < 0 {
 		offset = 0
 	}
@@ -853,6 +967,7 @@ func (s *Service) remainderItems(ctx context.Context, user pgtype.Int8, search p
 	if sort == "" && search.Valid && strings.TrimSpace(search.String) != "" {
 		rows, err := s.q.SearchItemsRanked(ctx, sqlc.SearchItemsRankedParams{
 			SubmittedByUserID: user,
+			IncludeDeprecated: pgtype.Bool{Bool: includeDeprecated, Valid: true},
 			Search:            search,
 			BrandID:           brand,
 			EngagedIds:        engagedIDs,
@@ -871,6 +986,7 @@ func (s *Service) remainderItems(ctx context.Context, user pgtype.Int8, search p
 
 	rows, err := s.q.SearchItemsRemainder(ctx, sqlc.SearchItemsRemainderParams{
 		SubmittedByUserID: user,
+		IncludeDeprecated: pgtype.Bool{Bool: includeDeprecated, Valid: true},
 		Search:            search,
 		BrandID:           brand,
 		EngagedIds:        engagedIDs,
@@ -993,13 +1109,14 @@ func (s *Service) SelectItemCandidates(ctx context.Context, word, phrase string,
 
 // CountSearchItems returns the un-paged match count for the same visibility,
 // term, and brand filters as SearchItems.
-func (s *Service) CountSearchItems(ctx context.Context, userID int64, term string, brandID *int64) (int64, error) {
+func (s *Service) CountSearchItems(ctx context.Context, userID int64, term string, brandID *int64, includeDeprecated bool) (int64, error) {
 	brand := pgtype.Int8{Valid: brandID != nil}
 	if brandID != nil {
 		brand.Int64 = *brandID
 	}
 	params := sqlc.CountSearchItemsParams{
 		SubmittedByUserID: pgtype.Int8{Int64: userID, Valid: true},
+		IncludeDeprecated: pgtype.Bool{Bool: includeDeprecated, Valid: true},
 		Search:            textOrNull(term),
 		BrandID:           brand,
 	}

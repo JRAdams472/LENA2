@@ -1182,18 +1182,18 @@ func (mr *MockItemReaderMockRecorder) CountSearchIngredients(ctx, term any) *gom
 }
 
 // CountSearchItems mocks base method.
-func (m *MockItemReader) CountSearchItems(ctx context.Context, userID int64, term string, brandID *int64) (int64, error) {
+func (m *MockItemReader) CountSearchItems(ctx context.Context, userID int64, term string, brandID *int64, includeDeprecated bool) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CountSearchItems", ctx, userID, term, brandID)
+	ret := m.ctrl.Call(m, "CountSearchItems", ctx, userID, term, brandID, includeDeprecated)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CountSearchItems indicates an expected call of CountSearchItems.
-func (mr *MockItemReaderMockRecorder) CountSearchItems(ctx, userID, term, brandID any) *gomock.Call {
+func (mr *MockItemReaderMockRecorder) CountSearchItems(ctx, userID, term, brandID, includeDeprecated any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountSearchItems", reflect.TypeOf((*MockItemReader)(nil).CountSearchItems), ctx, userID, term, brandID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountSearchItems", reflect.TypeOf((*MockItemReader)(nil).CountSearchItems), ctx, userID, term, brandID, includeDeprecated)
 }
 
 // GetAllergenByID mocks base method.
@@ -1706,6 +1706,21 @@ func (mr *MockItemReaderMockRecorder) MatchItemIDsByBrand(ctx, brandID, userID a
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MatchItemIDsByBrand", reflect.TypeOf((*MockItemReader)(nil).MatchItemIDsByBrand), ctx, brandID, userID)
 }
 
+// MaterializeImportableItem mocks base method.
+func (m *MockItemReader) MaterializeImportableItem(ctx context.Context, batchID, fdcID int64, by string) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MaterializeImportableItem", ctx, batchID, fdcID, by)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// MaterializeImportableItem indicates an expected call of MaterializeImportableItem.
+func (mr *MockItemReaderMockRecorder) MaterializeImportableItem(ctx, batchID, fdcID, by any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MaterializeImportableItem", reflect.TypeOf((*MockItemReader)(nil).MaterializeImportableItem), ctx, batchID, fdcID, by)
+}
+
 // ResolveIngredientItems mocks base method.
 func (m *MockItemReader) ResolveIngredientItems(ctx context.Context, householdID, ingredientID, userID int64) ([]inventory.Item, error) {
 	m.ctrl.T.Helper()
@@ -1766,6 +1781,21 @@ func (mr *MockItemReaderMockRecorder) SearchBrands(ctx, term, userID, rank, limi
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchBrands", reflect.TypeOf((*MockItemReader)(nil).SearchBrands), ctx, term, userID, rank, limit)
 }
 
+// SearchImportableItems mocks base method.
+func (m *MockItemReader) SearchImportableItems(ctx context.Context, term string, limit int32) ([]inventory.ImportableItem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SearchImportableItems", ctx, term, limit)
+	ret0, _ := ret[0].([]inventory.ImportableItem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SearchImportableItems indicates an expected call of SearchImportableItems.
+func (mr *MockItemReaderMockRecorder) SearchImportableItems(ctx, term, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchImportableItems", reflect.TypeOf((*MockItemReader)(nil).SearchImportableItems), ctx, term, limit)
+}
+
 // SearchIngredients mocks base method.
 func (m *MockItemReader) SearchIngredients(ctx context.Context, term string, rank inventory.RankParams, sort string, desc bool, limit, offset int32) ([]inventory.Ingredient, error) {
 	m.ctrl.T.Helper()
@@ -1782,18 +1812,18 @@ func (mr *MockItemReaderMockRecorder) SearchIngredients(ctx, term, rank, sort, d
 }
 
 // SearchItems mocks base method.
-func (m *MockItemReader) SearchItems(ctx context.Context, userID int64, term string, brandID *int64, rank inventory.RankParams, sort string, desc bool, limit, offset int32) ([]inventory.Item, error) {
+func (m *MockItemReader) SearchItems(ctx context.Context, userID int64, term string, brandID *int64, rank inventory.RankParams, sort string, desc, includeDeprecated bool, limit, offset int32) ([]inventory.Item, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SearchItems", ctx, userID, term, brandID, rank, sort, desc, limit, offset)
+	ret := m.ctrl.Call(m, "SearchItems", ctx, userID, term, brandID, rank, sort, desc, includeDeprecated, limit, offset)
 	ret0, _ := ret[0].([]inventory.Item)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // SearchItems indicates an expected call of SearchItems.
-func (mr *MockItemReaderMockRecorder) SearchItems(ctx, userID, term, brandID, rank, sort, desc, limit, offset any) *gomock.Call {
+func (mr *MockItemReaderMockRecorder) SearchItems(ctx, userID, term, brandID, rank, sort, desc, includeDeprecated, limit, offset any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchItems", reflect.TypeOf((*MockItemReader)(nil).SearchItems), ctx, userID, term, brandID, rank, sort, desc, limit, offset)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchItems", reflect.TypeOf((*MockItemReader)(nil).SearchItems), ctx, userID, term, brandID, rank, sort, desc, includeDeprecated, limit, offset)
 }
 
 // MockIngredientLinker is a mock of IngredientLinker interface.
@@ -2678,18 +2708,18 @@ func (mr *MockInventoryServiceMockRecorder) CountSearchIngredients(ctx, term any
 }
 
 // CountSearchItems mocks base method.
-func (m *MockInventoryService) CountSearchItems(ctx context.Context, userID int64, term string, brandID *int64) (int64, error) {
+func (m *MockInventoryService) CountSearchItems(ctx context.Context, userID int64, term string, brandID *int64, includeDeprecated bool) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CountSearchItems", ctx, userID, term, brandID)
+	ret := m.ctrl.Call(m, "CountSearchItems", ctx, userID, term, brandID, includeDeprecated)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CountSearchItems indicates an expected call of CountSearchItems.
-func (mr *MockInventoryServiceMockRecorder) CountSearchItems(ctx, userID, term, brandID any) *gomock.Call {
+func (mr *MockInventoryServiceMockRecorder) CountSearchItems(ctx, userID, term, brandID, includeDeprecated any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountSearchItems", reflect.TypeOf((*MockInventoryService)(nil).CountSearchItems), ctx, userID, term, brandID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountSearchItems", reflect.TypeOf((*MockInventoryService)(nil).CountSearchItems), ctx, userID, term, brandID, includeDeprecated)
 }
 
 // CreateAllergen mocks base method.
@@ -3553,6 +3583,21 @@ func (mr *MockInventoryServiceMockRecorder) MatchItemIDsByBrand(ctx, brandID, us
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MatchItemIDsByBrand", reflect.TypeOf((*MockInventoryService)(nil).MatchItemIDsByBrand), ctx, brandID, userID)
 }
 
+// MaterializeImportableItem mocks base method.
+func (m *MockInventoryService) MaterializeImportableItem(ctx context.Context, batchID, fdcID int64, by string) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MaterializeImportableItem", ctx, batchID, fdcID, by)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// MaterializeImportableItem indicates an expected call of MaterializeImportableItem.
+func (mr *MockInventoryServiceMockRecorder) MaterializeImportableItem(ctx, batchID, fdcID, by any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MaterializeImportableItem", reflect.TypeOf((*MockInventoryService)(nil).MaterializeImportableItem), ctx, batchID, fdcID, by)
+}
+
 // MergeIngredients mocks base method.
 func (m *MockInventoryService) MergeIngredients(ctx context.Context, sourceID, targetID int64) error {
 	m.ctrl.T.Helper()
@@ -3627,6 +3672,21 @@ func (mr *MockInventoryServiceMockRecorder) SearchBrands(ctx, term, userID, rank
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchBrands", reflect.TypeOf((*MockInventoryService)(nil).SearchBrands), ctx, term, userID, rank, limit)
 }
 
+// SearchImportableItems mocks base method.
+func (m *MockInventoryService) SearchImportableItems(ctx context.Context, term string, limit int32) ([]inventory.ImportableItem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SearchImportableItems", ctx, term, limit)
+	ret0, _ := ret[0].([]inventory.ImportableItem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SearchImportableItems indicates an expected call of SearchImportableItems.
+func (mr *MockInventoryServiceMockRecorder) SearchImportableItems(ctx, term, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchImportableItems", reflect.TypeOf((*MockInventoryService)(nil).SearchImportableItems), ctx, term, limit)
+}
+
 // SearchIngredients mocks base method.
 func (m *MockInventoryService) SearchIngredients(ctx context.Context, term string, rank inventory.RankParams, sort string, desc bool, limit, offset int32) ([]inventory.Ingredient, error) {
 	m.ctrl.T.Helper()
@@ -3643,18 +3703,18 @@ func (mr *MockInventoryServiceMockRecorder) SearchIngredients(ctx, term, rank, s
 }
 
 // SearchItems mocks base method.
-func (m *MockInventoryService) SearchItems(ctx context.Context, userID int64, term string, brandID *int64, rank inventory.RankParams, sort string, desc bool, limit, offset int32) ([]inventory.Item, error) {
+func (m *MockInventoryService) SearchItems(ctx context.Context, userID int64, term string, brandID *int64, rank inventory.RankParams, sort string, desc, includeDeprecated bool, limit, offset int32) ([]inventory.Item, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SearchItems", ctx, userID, term, brandID, rank, sort, desc, limit, offset)
+	ret := m.ctrl.Call(m, "SearchItems", ctx, userID, term, brandID, rank, sort, desc, includeDeprecated, limit, offset)
 	ret0, _ := ret[0].([]inventory.Item)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // SearchItems indicates an expected call of SearchItems.
-func (mr *MockInventoryServiceMockRecorder) SearchItems(ctx, userID, term, brandID, rank, sort, desc, limit, offset any) *gomock.Call {
+func (mr *MockInventoryServiceMockRecorder) SearchItems(ctx, userID, term, brandID, rank, sort, desc, includeDeprecated, limit, offset any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchItems", reflect.TypeOf((*MockInventoryService)(nil).SearchItems), ctx, userID, term, brandID, rank, sort, desc, limit, offset)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchItems", reflect.TypeOf((*MockInventoryService)(nil).SearchItems), ctx, userID, term, brandID, rank, sort, desc, includeDeprecated, limit, offset)
 }
 
 // SetBrandStatus mocks base method.
