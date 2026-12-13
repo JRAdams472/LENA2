@@ -78,11 +78,13 @@ type precisionProbe struct {
 // rows were deprecated by activation (policy-intended hiding) vs. ranking
 // movement on rows that remain visible.
 type precisionCaseDetail struct {
-	Query              string  `json:"query"`
-	PreP5              float64 `json:"preP5"`
-	PostP5             float64 `json:"postP5"`
-	RelevantTotal      int     `json:"relevantTotal"`
-	RelevantDeprecated int     `json:"relevantDeprecated"`
+	Query              string   `json:"query"`
+	PreP5              float64  `json:"preP5"`
+	PostP5             float64  `json:"postP5"`
+	RelevantTotal      int      `json:"relevantTotal"`
+	RelevantDeprecated int      `json:"relevantDeprecated"`
+	PreTop5            []string `json:"preTop5,omitempty"`
+	PostTop5           []string `json:"postTop5,omitempty"`
 }
 
 type judgmentCase struct {
@@ -194,10 +196,10 @@ func main() {
 		}
 		pcs = append(pcs, precisionCase{query: jc.Query, relevantIDs: ids})
 	}
-	preP5, preR5, preZero, preCaseP5 := measurePrecision(ctx, pool, pcs, false)
+	preP5, preR5, preZero, preCaseP5, preTop5 := measurePrecision(ctx, pool, pcs, false)
 	rr.Precision = &precisionProbe{Cases: len(pcs), PreMeanP5: preP5, PreRecall5: preR5, PreZeroCases: preZero, Details: []precisionCaseDetail{}}
 	for _, pc := range pcs {
-		rr.Precision.Details = append(rr.Precision.Details, precisionCaseDetail{Query: pc.query, PreP5: preCaseP5[pc.query], RelevantTotal: len(pc.relevantIDs)})
+		rr.Precision.Details = append(rr.Precision.Details, precisionCaseDetail{Query: pc.query, PreP5: preCaseP5[pc.query], RelevantTotal: len(pc.relevantIDs), PreTop5: preTop5[pc.query]})
 	}
 
 	imp := fdcimport.New(pool)
@@ -286,8 +288,8 @@ func main() {
 		rr.SearchProbes[term] = pr
 	}
 
-	postP5, postR5, postZero, postCaseP5 := measurePrecision(ctx, pool, pcs, false)
-	legacyP5, _, _, _ := measurePrecision(ctx, pool, pcs, true)
+	postP5, postR5, postZero, postCaseP5, postTop5 := measurePrecision(ctx, pool, pcs, false)
+	legacyP5, _, _, _, _ := measurePrecision(ctx, pool, pcs, true)
 	rr.Precision.PostLegacyP5 = legacyP5
 	rr.Precision.PostMeanP5 = postP5
 	rr.Precision.PostRecall5 = postR5
@@ -295,6 +297,7 @@ func main() {
 	for i := range rr.Precision.Details {
 		d := &rr.Precision.Details[i]
 		d.PostP5 = postCaseP5[d.Query]
+		d.PostTop5 = postTop5[d.Query]
 		for _, pc := range pcs {
 			if pc.query != d.Query {
 				continue
@@ -398,14 +401,20 @@ func loadJudgments(path string) []judgmentCase {
 
 // measurePrecision runs the production ranked search for each judgment query
 // and scores precision/recall at 5 against the pre-resolved relevant item ids.
-func measurePrecision(ctx context.Context, pool *pgxpool.Pool, pcs []precisionCase, includeLegacy bool) (meanP5, meanR5 float64, zeroCases int, perCase map[string]float64) {
+func measurePrecision(ctx context.Context, pool *pgxpool.Pool, pcs []precisionCase, includeLegacy bool) (meanP5, meanR5 float64, zeroCases int, perCase map[string]float64, top5 map[string][]string) {
 	svc := inventory.NewService(pool)
 	perCase = map[string]float64{}
+	top5 = map[string][]string{}
 	var n int
 	for _, pc := range pcs {
 		items, err := svc.SearchItems(ctx, 0, pc.query, nil, inventory.RankParams{}, "", false, includeLegacy, 10, 0)
 		if err != nil {
 			continue
+		}
+		for i, it := range items {
+			if i < 5 {
+				top5[pc.query] = append(top5[pc.query], it.Name)
+			}
 		}
 		n++
 		if len(items) == 0 {
@@ -435,5 +444,5 @@ func measurePrecision(ctx context.Context, pool *pgxpool.Pool, pcs []precisionCa
 		meanP5 /= float64(n)
 		meanR5 /= float64(n)
 	}
-	return meanP5, meanR5, zeroCases, perCase
+	return meanP5, meanR5, zeroCases, perCase, top5
 }
