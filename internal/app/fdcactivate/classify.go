@@ -87,6 +87,14 @@ type uncoveredRow struct {
 }
 
 func (e *Engine) scanUncoveredChunk(ctx context.Context, batchID, afterID int64, limit int) ([]uncoveredRow, error) {
+	// Two separate NOT EXISTS anti-joins rather than one OR-ed condition:
+	// an OR inside the anti-join defeats parameterized index usage and
+	// postgres materializes the whole staged gtin set, linear-scanning it
+	// per canonical row (observed in the P6 production-shape rehearsal at
+	// the 512MiB/0.5CPU cap — 7+ minutes per 1000-row chunk). Written as
+	// two equality probes, the lpad side is a direct index scan and the
+	// upc14 side hashes once per chunk. The bpchar casts match gtin14's
+	// column type so the comparisons are index-eligible.
 	rows, err := e.pool.Query(ctx, `
 		SELECT i.item_id, i.name, coalesce(c.name, ''),
 		       (i.upc12 IS NOT NULL OR i.upc14 IS NOT NULL) AS has_barcode,
@@ -98,7 +106,12 @@ func (e *Engine) scanUncoveredChunk(ctx context.Context, batchID, afterID int64,
 		  AND NOT EXISTS (
 		    SELECT 1 FROM inventory.item_source s
 		    WHERE s.batch_id = $1 AND s.gtin14 IS NOT NULL
-		      AND (s.gtin14 = i.upc14 OR s.gtin14 = lpad(i.upc12, 14, '0'))
+		      AND s.gtin14 = i.upc14::bpchar
+		  )
+		  AND NOT EXISTS (
+		    SELECT 1 FROM inventory.item_source s
+		    WHERE s.batch_id = $1 AND s.gtin14 IS NOT NULL
+		      AND s.gtin14 = lpad(i.upc12, 14, '0')::bpchar
 		  )
 		ORDER BY i.item_id
 		LIMIT $3`, batchID, afterID, limit)
