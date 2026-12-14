@@ -53,7 +53,7 @@ func emitJSON(reportOut string, report any) int {
 		fmt.Println(string(data))
 		return 0
 	}
-	if err := os.WriteFile(reportOut, data, 0o600); err != nil {
+	if err := os.WriteFile(reportOut, data, 0o600); err != nil { //nolint:gosec // operator-supplied output path is the tool's input
 		fmt.Fprintf(os.Stderr, "error: write report: %v\n", err)
 		return 1
 	}
