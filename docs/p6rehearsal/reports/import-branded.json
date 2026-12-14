@@ -1,0 +1,32 @@
+{
+  "batchId": 4,
+  "sourceType": "branded",
+  "archiveFile": "FoodData_Central_branded_food_json_2026-10-29.json",
+  "archiveSha256": "149e0bce3477e90953d90b65b1af69b16407bfadc86926a9f4e16ba7dc227f4e",
+  "archiveBytes": 195941393,
+  "archiveVersion": "2026-10-29",
+  "status": "completed",
+  "operator": "p6rehearsal",
+  "dryRun": false,
+  "resumed": false,
+  "resumedFromRow": 0,
+  "alreadyComplete": false,
+  "rowsScanned": 434001,
+  "rowsStaged": 434001,
+  "rowsRejected": 0,
+  "rowsConflicted": 7428,
+  "nutrientRows": 5960717,
+  "portionRows": 0,
+  "overlapMatches": 29958,
+  "conflictsByType": {
+    "gtin_duplicate": 1,
+    "gtin_nonnumeric": 19,
+    "name_brand_conflict": 3719,
+    "overlong_field": 671,
+    "upc_collision": 3042
+  },
+  "storageEstimateBytes": 2200191788,
+  "durationMs": 98883,
+  "startedAt": "2026-12-14T18:40:44Z",
+  "completedAt": "2026-12-14T18:42:23Z"
+}
