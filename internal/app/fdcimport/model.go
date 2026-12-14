@@ -31,7 +31,7 @@ type FoodPortion struct {
 	// SR Legacy carries the portion's size/count text in `modifier`
 	// ("large", "medium") with measureUnit typically "undetermined" —
 	// without reading it the size vocabulary never reaches the catalog.
-	Modifier   string `json:"modifier"`
+	Modifier    string `json:"modifier"`
 	MeasureUnit struct {
 		Name string `json:"name"`
 	} `json:"measureUnit"`
