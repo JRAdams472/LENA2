@@ -542,6 +542,42 @@ LIMIT $1 OFFSET $2;
 SELECT COUNT(*)
 FROM inventory.ingredient;
 
+-- name: ListIngredientAliases :many
+-- Every alias row with its owning ingredient, for the OCR import snapshot
+-- (LEN-200). Aliases make USDA canonical forms and number variants resolve
+-- on the exact-match path.
+SELECT alias_id, ingredient_id, alias, source
+FROM inventory.ingredient_alias
+ORDER BY ingredient_id, alias_id;
+
+-- name: GetIngredientNutrients :many
+-- One ingredient's nutrient panel with basis, for nutrition resolution
+-- (LEN-200): ingredient-first lines use direct nutrient data when present.
+SELECT n.ingredient_id, n.nutrient_id, t.name, t.unit, n.amount, n.basis_quantity, n.basis_unit_id
+FROM inventory.ingredient_nutrient n
+JOIN inventory.nutrient_type t ON t.nutrient_id = n.nutrient_id
+WHERE n.ingredient_id = $1;
+
+-- name: GetIngredientNutrientsBatch :many
+-- Batch form for plan-level nutrition aggregation.
+SELECT n.ingredient_id, n.nutrient_id, t.name, t.unit, n.amount, n.basis_quantity, n.basis_unit_id
+FROM inventory.ingredient_nutrient n
+JOIN inventory.nutrient_type t ON t.nutrient_id = n.nutrient_id
+WHERE n.ingredient_id = ANY(sqlc.arg(ingredient_ids)::bigint[]);
+
+-- name: GetIngredientPortions :many
+-- Portion rows bridging count/volume units to grams for one ingredient.
+SELECT ingredient_id, seq, amount, gram_weight, portion_description, measure_unit
+FROM inventory.ingredient_portion
+WHERE ingredient_id = $1
+ORDER BY seq;
+
+-- name: GetIngredientPortionsBatch :many
+SELECT ingredient_id, seq, amount, gram_weight, portion_description, measure_unit
+FROM inventory.ingredient_portion
+WHERE ingredient_id = ANY(sqlc.arg(ingredient_ids)::bigint[])
+ORDER BY ingredient_id, seq;
+
 -- name: SearchIngredients :many
 -- Engagement-ranked ingredient browse/search — same tier pattern as
 -- SearchItems minus favorites (ingredients have no favorite store).

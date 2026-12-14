@@ -3,6 +3,7 @@ package mealplan
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // Nutrition aggregation types are deliberately neutral (no imports of
@@ -39,6 +40,15 @@ type NutritionUnit struct {
 type NutritionItem struct {
 	UnitID    int64
 	NetWeight *float64
+	// PortionGrams bridges count/volume lines to mass for ingredient-direct
+	// nutrition (LEN-200): gram weight of one portion keyed by lowercase
+	// portion or measure-unit name ("large", "tbsp", "cup"). Unlike
+	// NetWeight these values are already grams — no unit conversion needed
+	// beyond the final hop into the nutrient basis.
+	PortionGrams map[string]float64
+	// DefaultPortionGrams is the fallback per-count-unit mass when no
+	// portion name matches — the ingredient's first portion row.
+	DefaultPortionGrams *float64
 }
 
 // NutrientTotal is one aggregated nutrient row.
@@ -112,10 +122,26 @@ func convertToBasis(line NutritionLine, basisUnitID int64, items map[int64]Nutri
 	if q, ok := convertByFactor(line.Quantity, src, dst); ok {
 		return q, ""
 	}
+	// Portion bridges (LEN-200): a portion row matching the line's unit
+	// name converts count AND volume lines directly to grams — "1 cup"
+	// of rice is 185 g regardless of density math. The gram weight then
+	// converts into the basis unit like any mass.
+	if item, ok := items[line.ItemID]; ok && len(item.PortionGrams) > 0 {
+		if grams, hit := item.PortionGrams[strings.ToLower(src.Name)]; hit && grams > 0 {
+			if q, ok := gramsToBasis(line.Quantity*grams, dst, units); ok {
+				return q, ""
+			}
+		}
+	}
 	// Count units bridge through the item's net weight: N each × netWeight
 	// (in the item's canonical unit) → convert that weight to the basis.
 	if src.Kind == "count" {
 		item, ok := items[line.ItemID]
+		if ok && item.DefaultPortionGrams != nil && *item.DefaultPortionGrams > 0 {
+			if q, ok := gramsToBasis(line.Quantity**item.DefaultPortionGrams, dst, units); ok {
+				return q, ""
+			}
+		}
 		if !ok || item.NetWeight == nil || *item.NetWeight <= 0 {
 			return 0, fmt.Sprintf("item %d uses count unit %q but has no net weight; nutrient contribution skipped", line.ItemID, src.Name)
 		}
@@ -135,4 +161,21 @@ func convertByFactor(qty float64, src, dst NutritionUnit) (float64, bool) {
 		return 0, false
 	}
 	return qty * *src.ToBaseFactor / *dst.ToBaseFactor, true
+}
+
+// gramsToBasis converts a mass already expressed in grams into the
+// nutrient's basis unit. The gram unit is located by name because unit
+// ids are database-allocated, not fixed.
+func gramsToBasis(grams float64, dst NutritionUnit, units map[int64]NutritionUnit) (float64, bool) {
+	if dst.Name == "gram" {
+		return grams, true
+	}
+	for _, u := range units {
+		if u.Name == "gram" && u.ToBaseFactor != nil {
+			if q, ok := convertByFactor(grams, u, dst); ok {
+				return q, true
+			}
+		}
+	}
+	return 0, false
 }

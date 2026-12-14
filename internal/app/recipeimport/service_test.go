@@ -355,6 +355,10 @@ func (f *fakeInventory) CountItems(context.Context, int64) (int64, error) {
 func (f *fakeInventory) ListIngredients(context.Context, int32, int32) ([]inventory.Ingredient, error) {
 	return f.ingredients, nil
 }
+func (f *fakeInventory) ListIngredientAliases(context.Context) (map[int64][]string, error) {
+	return map[int64][]string{}, nil
+}
+
 func (f *fakeInventory) CountIngredients(context.Context) (int64, error) {
 	return int64(len(f.ingredients)), nil
 }

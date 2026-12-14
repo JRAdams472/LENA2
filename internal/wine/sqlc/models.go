@@ -466,6 +466,16 @@ type InventoryIngredient struct {
 	DefaultUnitID pgtype.Int8        `json:"default_unit_id"`
 }
 
+type InventoryIngredientAlias struct {
+	AliasID      int64       `json:"alias_id"`
+	IngredientID int64       `json:"ingredient_id"`
+	Alias        string      `json:"alias"`
+	Source       string      `json:"source"`
+	FdcID        pgtype.Int8 `json:"fdc_id"`
+	CreatedBy    string      `json:"created_by"`
+	CreatedAt    time.Time   `json:"created_at"`
+}
+
 type InventoryIngredientAllergen struct {
 	IngredientID int64              `json:"ingredient_id"`
 	AllergenID   int64              `json:"allergen_id"`
@@ -474,6 +484,29 @@ type InventoryIngredientAllergen struct {
 	CreatedAt    time.Time          `json:"created_at"`
 	UpdatedBy    pgtype.Text        `json:"updated_by"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type InventoryIngredientNutrient struct {
+	IngredientID  int64          `json:"ingredient_id"`
+	NutrientID    int64          `json:"nutrient_id"`
+	Amount        pgtype.Numeric `json:"amount"`
+	BasisQuantity pgtype.Numeric `json:"basis_quantity"`
+	BasisUnitID   int64          `json:"basis_unit_id"`
+	FdcID         pgtype.Int8    `json:"fdc_id"`
+	CreatedBy     string         `json:"created_by"`
+	CreatedAt     time.Time      `json:"created_at"`
+}
+
+type InventoryIngredientPortion struct {
+	IngredientID       int64          `json:"ingredient_id"`
+	Seq                int32          `json:"seq"`
+	Amount             pgtype.Numeric `json:"amount"`
+	GramWeight         pgtype.Numeric `json:"gram_weight"`
+	PortionDescription pgtype.Text    `json:"portion_description"`
+	MeasureUnit        pgtype.Text    `json:"measure_unit"`
+	FdcID              pgtype.Int8    `json:"fdc_id"`
+	CreatedBy          string         `json:"created_by"`
+	CreatedAt          time.Time      `json:"created_at"`
 }
 
 type InventoryIngredientSource struct {

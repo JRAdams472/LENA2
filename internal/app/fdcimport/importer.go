@@ -453,9 +453,20 @@ func (imp *Importer) flushChunk(ctx context.Context, batchID int64, sourceType s
 
 		if sourceType != "branded" {
 			for i, p := range sr.generic.FoodPortions {
+				// SR Legacy puts the portion text in `modifier` and the
+				// unit in measureUnit; Foundation prefers portionDescription.
+				// "undetermined" is the archives' junk unit — store NULL.
+				desc := p.PortionDescription
+				if desc == "" {
+					desc = p.Modifier
+				}
+				unit := p.MeasureUnit.Name
+				if unit == "undetermined" {
+					unit = ""
+				}
 				portionRows = append(portionRows, []any{
 					batchID, sr.fdcID, i, nilIfZero(p.Amount), nilIfZero(p.GramWeight),
-					nilIfEmpty(p.PortionDescription), nilIfEmpty(p.MeasureUnit.Name),
+					nilIfEmpty(desc), nilIfEmpty(unit),
 				})
 			}
 		}

@@ -1451,6 +1451,36 @@ func (mr *MockItemReaderMockRecorder) GetUnitsByIDs(ctx, unitIDs any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUnitsByIDs", reflect.TypeOf((*MockItemReader)(nil).GetUnitsByIDs), ctx, unitIDs)
 }
 
+// IngredientNutrientsBatch mocks base method.
+func (m *MockItemReader) IngredientNutrientsBatch(ctx context.Context, ingredientIDs []int64) (map[int64][]inventory.IngredientNutrient, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IngredientNutrientsBatch", ctx, ingredientIDs)
+	ret0, _ := ret[0].(map[int64][]inventory.IngredientNutrient)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IngredientNutrientsBatch indicates an expected call of IngredientNutrientsBatch.
+func (mr *MockItemReaderMockRecorder) IngredientNutrientsBatch(ctx, ingredientIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IngredientNutrientsBatch", reflect.TypeOf((*MockItemReader)(nil).IngredientNutrientsBatch), ctx, ingredientIDs)
+}
+
+// IngredientPortionsBatch mocks base method.
+func (m *MockItemReader) IngredientPortionsBatch(ctx context.Context, ingredientIDs []int64) (map[int64][]inventory.IngredientPortion, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IngredientPortionsBatch", ctx, ingredientIDs)
+	ret0, _ := ret[0].(map[int64][]inventory.IngredientPortion)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IngredientPortionsBatch indicates an expected call of IngredientPortionsBatch.
+func (mr *MockItemReaderMockRecorder) IngredientPortionsBatch(ctx, ingredientIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IngredientPortionsBatch", reflect.TypeOf((*MockItemReader)(nil).IngredientPortionsBatch), ctx, ingredientIDs)
+}
+
 // ListAllergens mocks base method.
 func (m *MockItemReader) ListAllergens(ctx context.Context) ([]inventory.Allergen, error) {
 	m.ctrl.T.Helper()
@@ -3281,6 +3311,36 @@ func (m *MockInventoryService) GetUnitsByIDs(ctx context.Context, unitIDs []int6
 func (mr *MockInventoryServiceMockRecorder) GetUnitsByIDs(ctx, unitIDs any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUnitsByIDs", reflect.TypeOf((*MockInventoryService)(nil).GetUnitsByIDs), ctx, unitIDs)
+}
+
+// IngredientNutrientsBatch mocks base method.
+func (m *MockInventoryService) IngredientNutrientsBatch(ctx context.Context, ingredientIDs []int64) (map[int64][]inventory.IngredientNutrient, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IngredientNutrientsBatch", ctx, ingredientIDs)
+	ret0, _ := ret[0].(map[int64][]inventory.IngredientNutrient)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IngredientNutrientsBatch indicates an expected call of IngredientNutrientsBatch.
+func (mr *MockInventoryServiceMockRecorder) IngredientNutrientsBatch(ctx, ingredientIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IngredientNutrientsBatch", reflect.TypeOf((*MockInventoryService)(nil).IngredientNutrientsBatch), ctx, ingredientIDs)
+}
+
+// IngredientPortionsBatch mocks base method.
+func (m *MockInventoryService) IngredientPortionsBatch(ctx context.Context, ingredientIDs []int64) (map[int64][]inventory.IngredientPortion, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IngredientPortionsBatch", ctx, ingredientIDs)
+	ret0, _ := ret[0].(map[int64][]inventory.IngredientPortion)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IngredientPortionsBatch indicates an expected call of IngredientPortionsBatch.
+func (mr *MockInventoryServiceMockRecorder) IngredientPortionsBatch(ctx, ingredientIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IngredientPortionsBatch", reflect.TypeOf((*MockInventoryService)(nil).IngredientPortionsBatch), ctx, ingredientIDs)
 }
 
 // ListAllergenSuggestions mocks base method.

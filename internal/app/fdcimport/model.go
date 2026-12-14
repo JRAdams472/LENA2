@@ -28,7 +28,11 @@ type FoodPortion struct {
 	Amount             float64 `json:"amount"`
 	GramWeight         float64 `json:"gramWeight"`
 	PortionDescription string  `json:"portionDescription"`
-	MeasureUnit        struct {
+	// SR Legacy carries the portion's size/count text in `modifier`
+	// ("large", "medium") with measureUnit typically "undetermined" —
+	// without reading it the size vocabulary never reaches the catalog.
+	Modifier    string `json:"modifier"`
+	MeasureUnit struct {
 		Name string `json:"name"`
 	} `json:"measureUnit"`
 }

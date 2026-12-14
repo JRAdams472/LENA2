@@ -840,6 +840,66 @@ func (mr *MockQuerierMockRecorder) GetIngredientByID(ctx, ingredientID any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetIngredientByID", reflect.TypeOf((*MockQuerier)(nil).GetIngredientByID), ctx, ingredientID)
 }
 
+// GetIngredientNutrients mocks base method.
+func (m *MockQuerier) GetIngredientNutrients(ctx context.Context, ingredientID int64) ([]sqlc.GetIngredientNutrientsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetIngredientNutrients", ctx, ingredientID)
+	ret0, _ := ret[0].([]sqlc.GetIngredientNutrientsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetIngredientNutrients indicates an expected call of GetIngredientNutrients.
+func (mr *MockQuerierMockRecorder) GetIngredientNutrients(ctx, ingredientID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetIngredientNutrients", reflect.TypeOf((*MockQuerier)(nil).GetIngredientNutrients), ctx, ingredientID)
+}
+
+// GetIngredientNutrientsBatch mocks base method.
+func (m *MockQuerier) GetIngredientNutrientsBatch(ctx context.Context, ingredientIds []int64) ([]sqlc.GetIngredientNutrientsBatchRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetIngredientNutrientsBatch", ctx, ingredientIds)
+	ret0, _ := ret[0].([]sqlc.GetIngredientNutrientsBatchRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetIngredientNutrientsBatch indicates an expected call of GetIngredientNutrientsBatch.
+func (mr *MockQuerierMockRecorder) GetIngredientNutrientsBatch(ctx, ingredientIds any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetIngredientNutrientsBatch", reflect.TypeOf((*MockQuerier)(nil).GetIngredientNutrientsBatch), ctx, ingredientIds)
+}
+
+// GetIngredientPortions mocks base method.
+func (m *MockQuerier) GetIngredientPortions(ctx context.Context, ingredientID int64) ([]sqlc.GetIngredientPortionsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetIngredientPortions", ctx, ingredientID)
+	ret0, _ := ret[0].([]sqlc.GetIngredientPortionsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetIngredientPortions indicates an expected call of GetIngredientPortions.
+func (mr *MockQuerierMockRecorder) GetIngredientPortions(ctx, ingredientID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetIngredientPortions", reflect.TypeOf((*MockQuerier)(nil).GetIngredientPortions), ctx, ingredientID)
+}
+
+// GetIngredientPortionsBatch mocks base method.
+func (m *MockQuerier) GetIngredientPortionsBatch(ctx context.Context, ingredientIds []int64) ([]sqlc.GetIngredientPortionsBatchRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetIngredientPortionsBatch", ctx, ingredientIds)
+	ret0, _ := ret[0].([]sqlc.GetIngredientPortionsBatchRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetIngredientPortionsBatch indicates an expected call of GetIngredientPortionsBatch.
+func (mr *MockQuerierMockRecorder) GetIngredientPortionsBatch(ctx, ingredientIds any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetIngredientPortionsBatch", reflect.TypeOf((*MockQuerier)(nil).GetIngredientPortionsBatch), ctx, ingredientIds)
+}
+
 // GetIngredientsByIDs mocks base method.
 func (m *MockQuerier) GetIngredientsByIDs(ctx context.Context, ingredientIds []int64) ([]sqlc.InventoryIngredient, error) {
 	m.ctrl.T.Helper()
@@ -1153,6 +1213,21 @@ func (m *MockQuerier) ListFoodNutrientsByItems(ctx context.Context, itemIds []in
 func (mr *MockQuerierMockRecorder) ListFoodNutrientsByItems(ctx, itemIds any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFoodNutrientsByItems", reflect.TypeOf((*MockQuerier)(nil).ListFoodNutrientsByItems), ctx, itemIds)
+}
+
+// ListIngredientAliases mocks base method.
+func (m *MockQuerier) ListIngredientAliases(ctx context.Context) ([]sqlc.ListIngredientAliasesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListIngredientAliases", ctx)
+	ret0, _ := ret[0].([]sqlc.ListIngredientAliasesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListIngredientAliases indicates an expected call of ListIngredientAliases.
+func (mr *MockQuerierMockRecorder) ListIngredientAliases(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListIngredientAliases", reflect.TypeOf((*MockQuerier)(nil).ListIngredientAliases), ctx)
 }
 
 // ListIngredientAllergens mocks base method.
