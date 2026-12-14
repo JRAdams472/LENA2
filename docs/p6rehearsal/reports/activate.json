@@ -1,0 +1,20 @@
+{
+  "batchId": 0,
+  "startedAt": "0001-01-01T00:00:00Z",
+  "durationMs": 427123,
+  "overlapCandidates": 1297,
+  "enriched": 4,
+  "skippedUserSovereign": 0,
+  "enrichConflicts": 1293,
+  "nutrientRowsWritten": 43,
+  "classifiedCounts": {
+    "beauty": 5038,
+    "cleaning": 2148,
+    "household": 2303,
+    "pet": 749
+  },
+  "deprecated": 73066,
+  "referencedPreserved": 0,
+  "deprecationExempt": 0,
+  "foodRows": 62828
+}

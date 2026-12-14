@@ -37,6 +37,7 @@ import (
 	"github.com/JRAdams472/LENA2/internal/inventory"
 	"github.com/JRAdams472/LENA2/internal/mealplan"
 	"github.com/JRAdams472/LENA2/internal/notifier"
+	"github.com/JRAdams472/LENA2/internal/ops"
 	"github.com/JRAdams472/LENA2/internal/platform/config"
 	"github.com/JRAdams472/LENA2/internal/platform/dbtx"
 	"github.com/JRAdams472/LENA2/internal/platform/instacartclient"
@@ -58,6 +59,12 @@ func main() {
 	// when /ready answers 200.
 	if len(os.Args) > 1 && os.Args[1] == "-healthcheck" {
 		os.Exit(healthcheck())
+	}
+	// Catalog-enrichment operator pipeline, embedded so the immutable
+	// production image can run import/activate/map/link as one-shot
+	// containers — production is distroless and compiles nothing.
+	if len(os.Args) > 2 && os.Args[1] == "ops" {
+		os.Exit(ops.Dispatch(os.Args[2], os.Args[3:]))
 	}
 	os.Exit(run())
 }

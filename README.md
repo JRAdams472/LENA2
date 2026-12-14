@@ -61,16 +61,17 @@ The web client (`clients/web`) serves two surfaces: a **public site** at `/` —
 
 ### Food inventory
 
-- `/inventory/items` — catalog of food items with ranked search, favorite, stock tracking, minimum-quantity thresholds, and CRUD.
+- `/inventory/items` — catalog of food items with trigram-ranked search, favorite, stock tracking, minimum-quantity thresholds, and CRUD. The catalog is enriched from USDA FoodData Central: branded products carry serving sizes, full nutrient panels, ingredient statements, and category metadata, and barcode lookup covers hundreds of thousands of additional branded products staged for materialization on pick. Noise duplicates are classified out of search; user-created rows are never touched by the enrichment pipeline.
 - `/inventory/brands` — product brand reference data (admin only).
 - `/inventory/categories` — item categories (admin only).
 - `/inventory/flavor-profiles` — flavor tags (admin only).
 - `/inventory/food-flavors` — item-to-flavor associations (admin only).
 - `/inventory/food-nutrients` — item-to-nutrient associations (admin only).
 - `/inventory/nutrient-types` — nutrient reference data (admin only).
-- `/inventory/ingredients` — generic-ingredient catalog (admin): search, create, edit, deactivate, and merge (the dedupe safety valve). Each ingredient and item carries `contains` / `may_contain` allergen flags, edited in the row dialogs.
+- `/inventory/ingredients` — generic-ingredient catalog (admin): search, create, edit, deactivate, and merge (the dedupe safety valve). Ingredients are mapped to canonical USDA Foundation/SR Legacy rows, so most staples carry a direct nutrient panel, portion table, and generated aliases (`large eggs`, `unsalted butter`) — recipe and meal-plan nutrition resolves ingredient-first. Each ingredient and item carries `contains` / `may_contain` allergen flags, edited in the row dialogs.
 - `/inventory/allergens` — the allergen registry (admin). Member records and entity flags both key on these rows; removal is deactivation so references stay resolvable.
-- `/inventory/allergen-suggestions` — the AI flag review queue (admin): run the assistant over a recipe, then accept or dismiss each proposed flag. Nothing applies without an explicit accept.
+- `/inventory/allergen-suggestions` — the flag review queue (admin): proposals arrive from the AI assistant over recipes and from ingredient-statement parsing of enriched branded products (provenance-tracked). Accept or dismiss each proposed flag; nothing applies without an explicit accept.
+- `/inventory/item-link-review` — the product-to-ingredient link review queue (admin): catalog rows the deterministic linker could not decide with high confidence, with candidate accept, correction to any ingredient, or dismissal. Auto-applied links never overwrite rows a human has decided.
 
 ### Recipes & planning
 
@@ -347,6 +348,8 @@ PNGs land in `clients/mobile/mobile-shots/` when the walk completes.
 
 - `docs/deployment.md` — full Docker Compose and environment setup.
 - `docs/production-rehearsal.md` — owner-executed VPS rehearsal, verification, resource measurement, and launch evidence runbook.
+- `docs/fdc-production-rollout.md` — master runbook for the USDA catalog-enrichment pipeline in production (archive verification, backup, import → activate → map → link, rollback).
+- `docs/fdc-import-operator.md`, `docs/fdc-activation-operator.md`, `docs/fdc-mapping-operator.md`, `docs/fdc-linking-operator.md` — per-phase operator runbooks for the enrichment pipeline.
 - `docs/backup-restore.md` — encrypted backup, isolated restore drill, retention, off-site copies, and rollback.
 - `docs/testing.md` — test suite details.
 - `docs/auth-oidc.md` — authentication flow.

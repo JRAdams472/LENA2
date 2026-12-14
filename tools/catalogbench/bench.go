@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"errors"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -23,13 +23,13 @@ import (
 
 // benchmark is the committed judgment-set definition.
 type benchmark struct {
-	Version       int          `json:"version"`
-	SearchCases   []searchCase `json:"searchCases"`
-	UPCCases      []upcCase    `json:"upcCases"`
-	OCRCases      []ocrCase    `json:"ocrCases"`
-	NoiseProbes   []string     `json:"noiseProbes"`
-	AutoAccept    float64      `json:"autoAccept"`
-	ReviewThresh  float64      `json:"reviewThreshold"`
+	Version      int          `json:"version"`
+	SearchCases  []searchCase `json:"searchCases"`
+	UPCCases     []upcCase    `json:"upcCases"`
+	OCRCases     []ocrCase    `json:"ocrCases"`
+	NoiseProbes  []string     `json:"noiseProbes"`
+	AutoAccept   float64      `json:"autoAccept"`
+	ReviewThresh float64      `json:"reviewThreshold"`
 }
 
 type searchCase struct {
@@ -39,10 +39,10 @@ type searchCase struct {
 }
 
 type upcCase struct {
-	UPC   string `json:"upc"`
+	UPC    string `json:"upc"`
 	Expect string `json:"expect"` // "hit" or "miss"
-	Slice string `json:"slice"`  // current-only, overlap, fdc-only, nonfood
-	Note  string `json:"note,omitempty"`
+	Slice  string `json:"slice"`  // current-only, overlap, fdc-only, nonfood
+	Note   string `json:"note,omitempty"`
 }
 
 type ocrCase struct {
@@ -53,16 +53,16 @@ type ocrCase struct {
 
 // report is the machine-readable output.
 type report struct {
-	GeneratedAt    string             `json:"generatedAt"`
-	DurationMs     int64              `json:"durationMs"`
-	CatalogCounts  catalogCounts      `json:"catalogCounts"`
-	UPC            upcMetrics         `json:"upc"`
-	Search         searchMetrics      `json:"search"`
-	OCR            ocrMetrics         `json:"ocr"`
-	Storage        storageMetrics     `json:"storage"`
-	NoiseProbes    []noiseProbeResult `json:"noiseProbes"`
-	Scale          *scaleLoadReport   `json:"scale,omitempty"`
-	ExplainPlans   map[string]string  `json:"explainPlans,omitempty"`
+	GeneratedAt   string             `json:"generatedAt"`
+	DurationMs    int64              `json:"durationMs"`
+	CatalogCounts catalogCounts      `json:"catalogCounts"`
+	UPC           upcMetrics         `json:"upc"`
+	Search        searchMetrics      `json:"search"`
+	OCR           ocrMetrics         `json:"ocr"`
+	Storage       storageMetrics     `json:"storage"`
+	NoiseProbes   []noiseProbeResult `json:"noiseProbes"`
+	Scale         *scaleLoadReport   `json:"scale,omitempty"`
+	ExplainPlans  map[string]string  `json:"explainPlans,omitempty"`
 }
 
 type catalogCounts struct {
@@ -85,44 +85,44 @@ type upcMetrics struct {
 }
 
 type searchMetrics struct {
-	Cases          int     `json:"cases"`
-	MeanPrecision5 float64 `json:"meanPrecisionAt5"`
+	Cases           int     `json:"cases"`
+	MeanPrecision5  float64 `json:"meanPrecisionAt5"`
 	MeanPrecision10 float64 `json:"meanPrecisionAt10"`
-	MeanRecall5    float64 `json:"meanRecallAt5"`
-	MeanRecall10   float64 `json:"meanRecallAt10"`
-	MeanLatencyMs  float64 `json:"meanLatencyMs"`
-	P95LatencyMs   float64 `json:"p95LatencyMs"`
-	ZeroResultCases int    `json:"zeroResultCases"`
+	MeanRecall5     float64 `json:"meanRecallAt5"`
+	MeanRecall10    float64 `json:"meanRecallAt10"`
+	MeanLatencyMs   float64 `json:"meanLatencyMs"`
+	P95LatencyMs    float64 `json:"p95LatencyMs"`
+	ZeroResultCases int     `json:"zeroResultCases"`
 }
 
 type ocrMetrics struct {
-	Cases          int     `json:"cases"`
-	Accepted       int     `json:"accepted"`
-	Suggested      int     `json:"suggested"`
-	Unmatched      int     `json:"unmatched"`
-	ExpectationRate float64 `json:"correctExpectationRate"`
-	MeanLatencyMs  float64 `json:"meanLatencyMs"`
-	P95LatencyMs   float64 `json:"p95LatencyMs"`
-	SnapshotBuildMs int64  `json:"snapshotBuildMs"`
-	SnapshotHeapBytes uint64 `json:"snapshotHeapBytes"`
-	SnapshotItems  int     `json:"snapshotItems"`
-	MeanCandidates float64 `json:"meanCandidatesPerLine"`
-	MaxCandidates  int     `json:"maxCandidatesPerLine"`
-	Failures       []ocrFailure `json:"failures,omitempty"`
+	Cases             int          `json:"cases"`
+	Accepted          int          `json:"accepted"`
+	Suggested         int          `json:"suggested"`
+	Unmatched         int          `json:"unmatched"`
+	ExpectationRate   float64      `json:"correctExpectationRate"`
+	MeanLatencyMs     float64      `json:"meanLatencyMs"`
+	P95LatencyMs      float64      `json:"p95LatencyMs"`
+	SnapshotBuildMs   int64        `json:"snapshotBuildMs"`
+	SnapshotHeapBytes uint64       `json:"snapshotHeapBytes"`
+	SnapshotItems     int          `json:"snapshotItems"`
+	MeanCandidates    float64      `json:"meanCandidatesPerLine"`
+	MaxCandidates     int          `json:"maxCandidatesPerLine"`
+	Failures          []ocrFailure `json:"failures,omitempty"`
 }
 
 type ocrFailure struct {
-	Line   string `json:"line"`
-	Expect string `json:"expect"`
-	Got    string `json:"got"`
+	Line    string `json:"line"`
+	Expect  string `json:"expect"`
+	Got     string `json:"got"`
 	Matched string `json:"matched,omitempty"`
 }
 
 type storageMetrics struct {
-	TableSizesBytes   map[string]int64 `json:"tableSizesBytes"`
-	IndexSizesBytes   map[string]int64 `json:"indexSizesBytes"`
-	TotalDatabaseBytes int64           `json:"totalDatabaseBytes"`
-	DumpBytes          int64           `json:"pgDumpBytes"`
+	TableSizesBytes    map[string]int64 `json:"tableSizesBytes"`
+	IndexSizesBytes    map[string]int64 `json:"indexSizesBytes"`
+	TotalDatabaseBytes int64            `json:"totalDatabaseBytes"`
+	DumpBytes          int64            `json:"pgDumpBytes"`
 }
 
 type noiseProbeResult struct {
@@ -416,12 +416,18 @@ func measureSearch(ctx context.Context, pool *pgxpool.Pool, b *benchmark, r *rep
 }
 
 // simple adapters for the OCR static catalog.
-type benchItem struct{ id int64; name string }
+type benchItem struct {
+	id   int64
+	name string
+}
 
 func (i benchItem) ID() string   { return fmt.Sprint(i.id) }
 func (i benchItem) Name() string { return i.name }
 
-type benchUnit struct{ id int64; name, abbr string }
+type benchUnit struct {
+	id         int64
+	name, abbr string
+}
 
 func (u benchUnit) ID() string           { return fmt.Sprint(u.id) }
 func (u benchUnit) Name() string         { return u.name }
@@ -539,10 +545,10 @@ func matchLineBounded(ctx context.Context, svc *inventory.Service, snap *ocrimpo
 	// recipeimport (LEN-198): a recipe line means the generic food.
 	if ing, ok := snap.ExactIngredient(query); ok {
 		return ocrimport.MatchResult{
-			ItemName:   ing.Name(),
-			Confidence: 1.0,
-			Status:     "suggested",
-			Notes:      "matched generic ingredient",
+			ItemName:    ing.Name(),
+			Confidence:  1.0,
+			Status:      "suggested",
+			Notes:       "matched generic ingredient",
 			Suggestions: []ocrimport.Suggestion{{ID: ing.ID(), Name: ing.Name(), Kind: "ingredient", Score: 1.0}},
 		}, 0, nil
 	}

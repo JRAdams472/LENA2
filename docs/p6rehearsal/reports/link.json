@@ -1,0 +1,20 @@
+{
+  "itemsScanned": 32999,
+  "autoLinked": 7918,
+  "reviewQueued": 2300,
+  "noLink": 22781,
+  "alreadyLinked": 0,
+  "statementsParsed": 31525,
+  "allergenSuggestionsWritten": 56440,
+  "linksByRule": {
+    "exact_name": 596,
+    "head_dominance": 6513,
+    "head_dominance_specific": 101,
+    "single_ingredient_statement": 708
+  },
+  "reviewReasons": {
+    "statement_first_needs_review": 2197,
+    "weak_evidence": 103
+  },
+  "durationSeconds": 59.188265799
+}

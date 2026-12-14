@@ -20,6 +20,8 @@ import (
 	"fmt"
 	"os"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -35,6 +37,7 @@ func run() error {
 	outMD := flag.String("md", "", "write human-readable Markdown report here")
 	keep := flag.Bool("keep-container", false, "do not terminate the postgres container (debugging)")
 	hold := flag.Bool("hold", false, "block after completion so a kept container stays debuggable (print connection details)")
+	externalDSN := flag.String("dsn", "", "measure an existing database as-is instead of starting a testcontainer (read-only)")
 	brandedArchive := flag.String("branded-archive", "", "optional FDC branded zip — stage + project rows into the catalog for full-scale measurement")
 	scaleRows := flag.Int64("scale-rows", 0, "cap projected scale rows (0 = all)")
 	flag.Parse()
@@ -43,21 +46,37 @@ func run() error {
 	start := time.Now()
 	var scaleInfo *scaleLoadReport
 
-	fmt.Fprintln(os.Stderr, "catalogbench: starting postgres container")
-	db, err := startBenchDB(ctx)
-	if err != nil {
-		return fmt.Errorf("start db: %w", err)
-	}
-	if !*keep {
-		defer func() {
-			fmt.Fprintln(os.Stderr, "catalogbench: terminating container")
-			_ = db.terminate()
-		}()
-	}
+	var db *benchDB
+	if *externalDSN != "" {
+		// External-DSN mode measures an operator-supplied database as-is —
+		// the P6 rehearsal uses it to compare latency before and after the
+		// enrichment pipeline against the same running instance. The harness
+		// is read-only either way: it never writes to the target.
+		fmt.Fprintln(os.Stderr, "catalogbench: connecting to external database (read-only measurement)")
+		pool, err := pgxpool.New(ctx, *externalDSN)
+		if err != nil {
+			return fmt.Errorf("connect external dsn: %w", err)
+		}
+		db = &benchDB{pool: pool}
+		defer pool.Close()
+	} else {
+		fmt.Fprintln(os.Stderr, "catalogbench: starting postgres container")
+		var err error
+		db, err = startBenchDB(ctx)
+		if err != nil {
+			return fmt.Errorf("start db: %w", err)
+		}
+		if !*keep {
+			defer func() {
+				fmt.Fprintln(os.Stderr, "catalogbench: terminating container")
+				_ = db.terminate()
+			}()
+		}
 
-	fmt.Fprintln(os.Stderr, "catalogbench: applying migrations + seeds (this takes a few minutes)")
-	if err := migrateAndSeed(ctx, db.pool); err != nil {
-		return fmt.Errorf("migrate: %w", err)
+		fmt.Fprintln(os.Stderr, "catalogbench: applying migrations + seeds (this takes a few minutes)")
+		if err := migrateAndSeed(ctx, db.pool); err != nil {
+			return fmt.Errorf("migrate: %w", err)
+		}
 	}
 
 	bench, err := loadBenchmark(*benchPath)
@@ -65,7 +84,7 @@ func run() error {
 		return fmt.Errorf("load benchmark: %w", err)
 	}
 
-	if *brandedArchive != "" {
+	if *brandedArchive != "" && *externalDSN == "" {
 		fmt.Fprintln(os.Stderr, "catalogbench: loading scale catalog (staging import + projection)")
 		scale, err := loadScaleCatalog(ctx, db.pool, *brandedArchive, *scaleRows)
 		if err != nil {
