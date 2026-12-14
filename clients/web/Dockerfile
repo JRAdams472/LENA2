@@ -62,7 +62,7 @@ CMD ["node", "server.js"]
 # attacker to pivot with. The image's entrypoint is node itself, and the
 # :nonroot tag runs as uid 65532. This is the production target and
 # intentionally the final stage.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6 AS runner
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
