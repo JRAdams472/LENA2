@@ -1,0 +1,1771 @@
+{
+ "generated_at": "2026-12-14T19:26:31.869359+00:00",
+ "measurements": {
+  "baseline": {
+   "db": {
+    "db_total_bytes": 89069247,
+    "top_tables": [
+     {
+      "relname": "item",
+      "total_bytes": 71114752,
+      "table_bytes": 18841600,
+      "index_bytes": 52232192
+     },
+     {
+      "relname": "brand",
+      "total_bytes": 4571136,
+      "table_bytes": 892928,
+      "index_bytes": 3637248
+     },
+     {
+      "relname": "ingredient",
+      "total_bytes": 180224,
+      "table_bytes": 40960,
+      "index_bytes": 114688
+     },
+     {
+      "relname": "item_source",
+      "total_bytes": 139264,
+      "table_bytes": 8192,
+      "index_bytes": 122880
+     },
+     {
+      "relname": "allergen",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "source_nutrient",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "category",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "import_batch",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "flavor_profile",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "unit",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "nutrient_type",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "allergen_suggestion",
+      "total_bytes": 40960,
+      "table_bytes": 0,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "ingredient_alias",
+      "total_bytes": 32768,
+      "table_bytes": 0,
+      "index_bytes": 24576
+     },
+     {
+      "relname": "ingredient_source",
+      "total_bytes": 32768,
+      "table_bytes": 0,
+      "index_bytes": 24576
+     },
+     {
+      "relname": "import_conflict",
+      "total_bytes": 24576,
+      "table_bytes": 0,
+      "index_bytes": 16384
+     }
+    ],
+    "counts": {
+     "items": 106065,
+     "item_source": 2,
+     "source_nutrient": 3,
+     "ingredients": 413,
+     "ingredient_source": 0,
+     "linked": 0,
+     "deprecated": 0
+    }
+   },
+   "backup_bytes": 3968352,
+   "bench": {
+    "generatedAt": "2026-12-14T18:40:31Z",
+    "durationMs": 221,
+    "catalogCounts": {
+     "items": 106065,
+     "brands": 8787,
+     "ingredients": 413,
+     "categories": 5,
+     "nutrientRows": 0
+    },
+    "upc": {
+     "total": 11,
+     "hits": 9,
+     "misses": 2,
+     "hitRate": 0.8181818181818182,
+     "correctExpectationRate": 0.9090909090909091,
+     "hitsBySlice": {
+      "current-only": 2,
+      "invalid": 1,
+      "nonfood": 3,
+      "overlap-candidate": 3
+     },
+     "totalsBySlice": {
+      "current-only": 2,
+      "fdc-only": 1,
+      "invalid": 2,
+      "nonfood": 3,
+      "overlap-candidate": 3
+     },
+     "failures": [
+      "000000000000 (invalid): expected miss, hit=true"
+     ]
+    },
+    "search": {
+     "cases": 13,
+     "meanPrecisionAt5": 0.3538461538461538,
+     "meanPrecisionAt10": 0.33388278388278386,
+     "meanRecallAt5": 0.5128205128205129,
+     "meanRecallAt10": 0.641025641025641,
+     "meanLatencyMs": 1.7333076923076924,
+     "p95LatencyMs": 4.829,
+     "zeroResultCases": 0
+    },
+    "ocr": {
+     "cases": 16,
+     "accepted": 2,
+     "suggested": 14,
+     "unmatched": 0,
+     "correctExpectationRate": 1,
+     "meanLatencyMs": 2.0437499999999997,
+     "p95LatencyMs": 12.526,
+     "snapshotBuildMs": 1,
+     "snapshotHeapBytes": 330776,
+     "snapshotItems": 0,
+     "meanCandidatesPerLine": 45,
+     "maxCandidatesPerLine": 200
+    },
+    "storage": {
+     "tableSizesBytes": {
+      "analytics.global_selection_count": 16384,
+      "analytics.interaction_event": 57344,
+      "analytics.recipe_recommendation": 24576,
+      "analytics.selection_score": 16384,
+      "analytics.user_selection_count": 16384,
+      "event.event_recipe": 24576,
+      "event.event_recipe_item": 24576,
+      "event.event_recipe_step": 32768,
+      "event.food_event": 16384,
+      "grocery.aisle_assignment": 32768,
+      "grocery.grocery_list": 16384,
+      "grocery.grocery_list_item": 16384,
+      "grocery.item_route": 40960,
+      "grocery.store": 24576,
+      "grocery.store_aisle": 24576,
+      "household.household_member": 16384,
+      "household.households": 8192,
+      "household.invites": 32768,
+      "household.notification_type": 24576,
+      "household.notifications": 40960,
+      "household.push_delivery": 40960,
+      "identity.device_token": 32768,
+      "identity.session": 40960,
+      "identity.user_login": 32768,
+      "identity.users": 49152,
+      "inventory.allergen": 49152,
+      "inventory.allergen_suggestion": 40960,
+      "inventory.brand": 4571136,
+      "inventory.category": 49152,
+      "inventory.flavor_profile": 40960,
+      "inventory.food_flavor": 8192,
+      "inventory.food_nutrient": 8192,
+      "inventory.import_batch": 49152,
+      "inventory.import_conflict": 24576,
+      "inventory.ingredient": 180224,
+      "inventory.ingredient_alias": 32768,
+      "inventory.ingredient_allergen": 16384,
+      "inventory.ingredient_nutrient": 8192,
+      "inventory.ingredient_portion": 16384,
+      "inventory.ingredient_source": 32768,
+      "inventory.item": 71114752,
+      "inventory.item_allergen": 16384,
+      "inventory.item_link_review": 16384,
+      "inventory.item_source": 139264,
+      "inventory.nutrient_type": 40960,
+      "inventory.source_nutrient": 49152,
+      "inventory.source_portion": 16384,
+      "inventory.unit": 40960,
+      "mealplan.meal_plan": 24576,
+      "mealplan.meal_slot": 40960,
+      "mealplan.meal_slot_item": 16384,
+      "platform.idempotency_key": 32768,
+      "public.schema_migrations": 24576,
+      "public.schema_seed": 32768,
+      "recipe.category": 40960,
+      "recipe.category_group": 40960,
+      "recipe.recipe": 40960,
+      "recipe.recipe_category": 16384,
+      "recipe.recipe_delta": 24576,
+      "recipe.recipe_delta_event": 24576,
+      "recipe.recipe_delta_item": 32768,
+      "recipe.recipe_delta_step": 32768,
+      "recipe.recipe_import": 49152,
+      "recipe.recipe_item": 24576,
+      "recipe.recipe_rating": 8192,
+      "recipe.recipe_step": 24576,
+      "userprefs.household_bottle": 24576,
+      "userprefs.household_ingredient_item": 8192,
+      "userprefs.household_item": 32768,
+      "userprefs.household_item_ingredient": 8192,
+      "userprefs.notification_pref": 8192,
+      "userprefs.user_allergen": 16384,
+      "userprefs.user_bottle_favorite": 8192,
+      "userprefs.user_item_favorite": 8192,
+      "userprefs.user_recipe_preference": 8192,
+      "wine.bottle": 16384,
+      "wine.bottle_flavor_profile": 8192,
+      "wine.bottle_grape_variety": 8192,
+      "wine.country": 49152,
+      "wine.flavor_profile": 49152,
+      "wine.grape_variety": 49152,
+      "wine.region": 32768,
+      "wine.type": 49152,
+      "wine.vintage": 49152
+     },
+     "indexSizesBytes": {
+      "analytics.global_selection_count": 16384,
+      "analytics.interaction_event": 49152,
+      "analytics.recipe_recommendation": 24576,
+      "analytics.selection_score": 16384,
+      "analytics.user_selection_count": 16384,
+      "event.event_recipe": 16384,
+      "event.event_recipe_item": 16384,
+      "event.event_recipe_step": 24576,
+      "event.food_event": 16384,
+      "grocery.aisle_assignment": 32768,
+      "grocery.grocery_list": 16384,
+      "grocery.grocery_list_item": 16384,
+      "grocery.item_route": 40960,
+      "grocery.store": 16384,
+      "grocery.store_aisle": 24576,
+      "household.household_member": 16384,
+      "household.households": 8192,
+      "household.invites": 32768,
+      "household.notification_type": 16384,
+      "household.notifications": 32768,
+      "household.push_delivery": 32768,
+      "identity.device_token": 24576,
+      "identity.session": 32768,
+      "identity.user_login": 24576,
+      "identity.users": 40960,
+      "inventory.allergen": 32768,
+      "inventory.allergen_suggestion": 32768,
+      "inventory.brand": 3637248,
+      "inventory.category": 32768,
+      "inventory.flavor_profile": 32768,
+      "inventory.food_flavor": 8192,
+      "inventory.food_nutrient": 8192,
+      "inventory.import_batch": 32768,
+      "inventory.import_conflict": 16384,
+      "inventory.ingredient": 114688,
+      "inventory.ingredient_alias": 24576,
+      "inventory.ingredient_allergen": 16384,
+      "inventory.ingredient_nutrient": 8192,
+      "inventory.ingredient_portion": 8192,
+      "inventory.ingredient_source": 24576,
+      "inventory.item": 52232192,
+      "inventory.item_allergen": 16384,
+      "inventory.item_link_review": 8192,
+      "inventory.item_source": 122880,
+      "inventory.nutrient_type": 32768,
+      "inventory.source_nutrient": 32768,
+      "inventory.source_portion": 8192,
+      "inventory.unit": 32768,
+      "mealplan.meal_plan": 24576,
+      "mealplan.meal_slot": 32768,
+      "mealplan.meal_slot_item": 16384,
+      "platform.idempotency_key": 24576,
+      "public.schema_migrations": 16384,
+      "public.schema_seed": 16384,
+      "recipe.category": 32768,
+      "recipe.category_group": 32768,
+      "recipe.recipe": 32768,
+      "recipe.recipe_category": 16384,
+      "recipe.recipe_delta": 24576,
+      "recipe.recipe_delta_event": 16384,
+      "recipe.recipe_delta_item": 24576,
+      "recipe.recipe_delta_step": 24576,
+      "recipe.recipe_import": 40960,
+      "recipe.recipe_item": 16384,
+      "recipe.recipe_rating": 8192,
+      "recipe.recipe_step": 16384,
+      "userprefs.household_bottle": 16384,
+      "userprefs.household_ingredient_item": 8192,
+      "userprefs.household_item": 24576,
+      "userprefs.household_item_ingredient": 8192,
+      "userprefs.notification_pref": 8192,
+      "userprefs.user_allergen": 16384,
+      "userprefs.user_bottle_favorite": 8192,
+      "userprefs.user_item_favorite": 8192,
+      "userprefs.user_recipe_preference": 8192,
+      "wine.bottle": 16384,
+      "wine.bottle_flavor_profile": 8192,
+      "wine.bottle_grape_variety": 8192,
+      "wine.country": 32768,
+      "wine.flavor_profile": 32768,
+      "wine.grape_variety": 32768,
+      "wine.region": 16384,
+      "wine.type": 32768,
+      "wine.vintage": 32768
+     },
+     "totalDatabaseBytes": 89069247,
+     "pgDumpBytes": 89069247
+    },
+    "noiseProbes": [
+     {
+      "query": "cheese",
+      "matchCount": 3785,
+      "latencyMs": 3.083
+     },
+     {
+      "query": "milk",
+      "matchCount": 1634,
+      "latencyMs": 1.52
+     },
+     {
+      "query": "chicken",
+      "matchCount": 1979,
+      "latencyMs": 1.676
+     },
+     {
+      "query": "rice",
+      "matchCount": 1665,
+      "latencyMs": 1.83
+     },
+     {
+      "query": "eggs",
+      "matchCount": 214,
+      "latencyMs": 0.331
+     },
+     {
+      "query": "sugar",
+      "matchCount": 1324,
+      "latencyMs": 1.228
+     }
+    ],
+    "explainPlans": {
+     "exactBarcodeLookup": "Limit  (cost=8.85..16.70 rows=2 width=47) (actual time=0.022..0.023 rows=0.00 loops=1)\n  Buffers: shared hit=6\n  ->  Bitmap Heap Scan on item  (cost=8.85..16.70 rows=2 width=47) (actual time=0.021..0.022 rows=0.00 loops=1)\n        Recheck Cond: (((upc12)::text = '0030000473208'::text) OR ((upc14)::text = '0030000473208'::text))\n        Buffers: shared hit=6\n        ->  BitmapOr  (cost=8.85..8.85 rows=2 width=0) (actual time=0.015..0.015 rows=0.00 loops=1)\n              Buffers: shared hit=6\n              ->  Bitmap Index Scan on item_upc12_key  (cost=0.00..4.43 rows=1 width=0) (actual time=0.009..0.009 rows=0.00 loops=1)\n                    Index Cond: ((upc12)::text = '0030000473208'::text)\n                    Index Searches: 1\n                    Buffers: shared hit=3\n              ->  Bitmap Index Scan on item_upc14_key  (cost=0.00..4.43 rows=1 width=0) (actual time=0.005..0.005 rows=0.00 loops=1)\n                    Index Cond: ((upc14)::text = '0030000473208'::text)\n                    Index Searches: 1\n                    Buffers: shared hit=3\nPlanning Time: 0.058 ms\nExecution Time: 0.030 ms",
+     "ocrCandidatePreselection": "Limit  (cost=2753.32..2753.82 rows=200 width=55) (actual time=62.441..62.454 rows=200.00 loops=1)\n  Buffers: shared hit=1459\n  ->  Sort  (cost=2753.32..2766.71 rows=5353 width=55) (actual time=62.440..62.445 rows=200.00 loops=1)\n        Sort Key: (similarity(lower((name)::text), 'cheese'::text)) DESC, (length((name)::text)), name\n        Sort Method: top-N heapsort  Memory: 58kB\n        Buffers: shared hit=1459\n        ->  Bitmap Heap Scan on item  (cost=88.15..2521.97 rows=5353 width=55) (actual time=0.517..61.566 rows=3785.00 loops=1)\n              Recheck Cond: (lower((name)::text) ~~ '%cheese%'::text)\n              Rows Removed by Index Recheck: 2\n              Filter: ((status)::text = 'approved'::text)\n              Heap Blocks: exact=1438\n              Buffers: shared hit=1459\n              ->  Bitmap Index Scan on idx_item_name_trgm  (cost=0.00..86.81 rows=5353 width=0) (actual time=0.418..0.418 rows=3787.00 loops=1)\n                    Index Cond: (lower((name)::text) ~~ '%cheese%'::text)\n                    Index Searches: 1\n                    Buffers: shared hit=21\nPlanning:\n  Buffers: shared hit=1\nPlanning Time: 0.094 ms\nExecution Time: 62.476 ms",
+     "rankedSearch": "Limit  (cost=2878.77..2878.79 rows=10 width=966) (actual time=35.778..35.782 rows=10.00 loops=1)\n  Buffers: shared hit=1459\n  ->  Sort  (cost=2878.77..2885.46 rows=2676 width=966) (actual time=35.778..35.780 rows=10.00 loops=1)\n        Sort Key: (CASE WHEN (lower((dedup.name)::text) = 'cheese'::text) THEN 0 WHEN (lower((dedup.name)::text) ~~ 'cheese%'::text) THEN 1 WHEN (lower((dedup.name)::text) ~~ '% cheese%'::text) THEN 2 ELSE 3 END), (similarity(lower((dedup.name)::text), 'cheese'::text)) DESC, dedup.name, dedup.item_id\n        Sort Method: top-N heapsort  Memory: 29kB\n        Buffers: shared hit=1459\n        ->  Subquery Scan on dedup  (cost=2720.58..2820.94 rows=2676 width=966) (actual time=21.121..34.657 rows=3785.00 loops=1)\n              Buffers: shared hit=1459\n              ->  Unique  (cost=2720.58..2740.66 rows=2676 width=998) (actual time=21.110..21.727 rows=3785.00 loops=1)\n                    Buffers: shared hit=1459\n                    ->  Sort  (cost=2720.58..2727.28 rows=2677 width=998) (actual time=21.109..21.258 rows=3785.00 loops=1)\n                          Sort Key: (lower((item.name)::text)), item.brand_id, (CASE WHEN (lower((item.name)::text) = 'cheese'::text) THEN 0 WHEN (lower((item.name)::text) ~~ 'cheese%'::text) THEN 1 WHEN (lower((item.name)::text) ~~ '% cheese%'::text) THEN 2 ELSE 3 END), (similarity(lower((item.name)::text), 'cheese'::text)) DESC, item.name, item.item_id\n                          Sort Method: quicksort  Memory: 865kB\n                          Buffers: shared hit=1459\n                          ->  Bitmap Heap Scan on item  (cost=87.50..2568.18 rows=2677 width=998) (actual time=0.613..16.671 rows=3785.00 loops=1)\n                                Recheck Cond: (lower((name)::text) ~~ '%cheese%'::text)\n                                Rows Removed by Index Recheck: 2\n                                Filter: ((NOT (ANY (item_id = (hashed SubPlan 1).col1))) AND (((status)::text = 'approved'::text) OR (submitted_by_user_id = 0)))\n                                Heap Blocks: exact=1438\n                                Buffers: shared hit=1459\n                                ->  Bitmap Index Scan on idx_item_name_trgm  (cost=0.00..86.81 rows=5353 width=0) (actual time=0.508..0.508 rows=3787.00 loops=1)\n                                      Index Cond: (lower((name)::text) ~~ '%cheese%'::text)\n                                      Index Searches: 1\n                                      Buffers: shared hit=21\n                                SubPlan 1\n                                  ->  ProjectSet  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.002 rows=0.00 loops=1)\n                                        ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.000..0.000 rows=1.00 loops=1)\nPlanning:\n  Buffers: shared hit=1\nPlanning Time: 0.288 ms\nExecution Time: 35.880 ms"
+    }
+   },
+   "at": "2026-12-14T18:40:32.870538+00:00"
+  },
+  "import_foundation": {
+   "duration_s": 1.1,
+   "stats": {
+    "samples": 1,
+    "db_mem_peak_mib": 214.5,
+    "db_mem_final_mib": 214.5
+   },
+   "report": {
+    "batchId": 2,
+    "sourceType": "foundation",
+    "archiveFile": "FoodData_Central_foundation_food_json_2026-10-29.json",
+    "archiveSha256": "dd414cc9f1a132626bad354ef6655972c78b44aff14f16114dc899708663c579",
+    "archiveBytes": 696866,
+    "archiveVersion": "2026-10-29",
+    "status": "completed",
+    "operator": "p6rehearsal",
+    "dryRun": false,
+    "resumed": false,
+    "resumedFromRow": 0,
+    "alreadyComplete": false,
+    "rowsScanned": 424,
+    "rowsStaged": 424,
+    "rowsRejected": 0,
+    "rowsConflicted": 0,
+    "nutrientRows": 22138,
+    "portionRows": 394,
+    "overlapMatches": 0,
+    "conflictsByType": {},
+    "storageEstimateBytes": 5809632,
+    "durationMs": 488,
+    "startedAt": "2026-12-14T18:40:33Z",
+    "completedAt": "2026-12-14T18:40:33Z"
+   },
+   "db_after": {
+    "db_total_bytes": 93181631,
+    "top_tables": [
+     {
+      "relname": "item",
+      "total_bytes": 71114752,
+      "table_bytes": 18841600,
+      "index_bytes": 52232192
+     },
+     {
+      "relname": "brand",
+      "total_bytes": 4571136,
+      "table_bytes": 892928,
+      "index_bytes": 3637248
+     },
+     {
+      "relname": "source_nutrient",
+      "total_bytes": 3923968,
+      "table_bytes": 2203648,
+      "index_bytes": 1687552
+     },
+     {
+      "relname": "ingredient_source",
+      "total_bytes": 188416,
+      "table_bytes": 73728,
+      "index_bytes": 81920
+     },
+     {
+      "relname": "ingredient",
+      "total_bytes": 180224,
+      "table_bytes": 40960,
+      "index_bytes": 114688
+     },
+     {
+      "relname": "item_source",
+      "total_bytes": 139264,
+      "table_bytes": 8192,
+      "index_bytes": 122880
+     },
+     {
+      "relname": "source_portion",
+      "total_bytes": 98304,
+      "table_bytes": 32768,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "allergen",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "category",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "import_batch",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "allergen_suggestion",
+      "total_bytes": 40960,
+      "table_bytes": 0,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "unit",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "flavor_profile",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "nutrient_type",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "ingredient_alias",
+      "total_bytes": 32768,
+      "table_bytes": 0,
+      "index_bytes": 24576
+     }
+    ],
+    "counts": {
+     "items": 106065,
+     "item_source": 2,
+     "source_nutrient": 22141,
+     "ingredients": 413,
+     "ingredient_source": 424,
+     "linked": 0,
+     "deprecated": 0
+    }
+   },
+   "at": "2026-12-14T18:40:34.875560+00:00"
+  },
+  "import_srlegacy": {
+   "duration_s": 8.6,
+   "stats": {
+    "samples": 2,
+    "db_mem_peak_mib": 257.4,
+    "db_mem_final_mib": 257.4
+   },
+   "report": {
+    "batchId": 3,
+    "sourceType": "srlegacy",
+    "archiveFile": "FoodData_Central_sr_legacy_food_json_2018-04.json",
+    "archiveSha256": "0fe8ae486a2c8eb42cb96413f058deb51863a46c8fb8eeb4b1fb45006dd338ef",
+    "archiveBytes": 13456312,
+    "archiveVersion": "2018-04",
+    "status": "completed",
+    "operator": "p6rehearsal",
+    "dryRun": false,
+    "resumed": false,
+    "resumedFromRow": 0,
+    "alreadyComplete": false,
+    "rowsScanned": 7793,
+    "rowsStaged": 7793,
+    "rowsRejected": 0,
+    "rowsConflicted": 0,
+    "nutrientRows": 644125,
+    "portionRows": 14449,
+    "overlapMatches": 0,
+    "conflictsByType": {},
+    "storageEstimateBytes": 160268384,
+    "durationMs": 8173,
+    "startedAt": "2026-12-14T18:40:35Z",
+    "completedAt": "2026-12-14T18:40:43Z"
+   },
+   "db_after": {
+    "db_total_bytes": 197097151,
+    "top_tables": [
+     {
+      "relname": "source_nutrient",
+      "total_bytes": 104185856,
+      "table_bytes": 51748864,
+      "index_bytes": 52396032
+     },
+     {
+      "relname": "item",
+      "total_bytes": 71114752,
+      "table_bytes": 18841600,
+      "index_bytes": 52232192
+     },
+     {
+      "relname": "brand",
+      "total_bytes": 4571136,
+      "table_bytes": 892928,
+      "index_bytes": 3637248
+     },
+     {
+      "relname": "ingredient_source",
+      "total_bytes": 2154496,
+      "table_bytes": 1556480,
+      "index_bytes": 565248
+     },
+     {
+      "relname": "source_portion",
+      "total_bytes": 1785856,
+      "table_bytes": 1130496,
+      "index_bytes": 622592
+     },
+     {
+      "relname": "ingredient",
+      "total_bytes": 180224,
+      "table_bytes": 40960,
+      "index_bytes": 114688
+     },
+     {
+      "relname": "item_source",
+      "total_bytes": 139264,
+      "table_bytes": 8192,
+      "index_bytes": 122880
+     },
+     {
+      "relname": "allergen",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "category",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "import_batch",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "allergen_suggestion",
+      "total_bytes": 40960,
+      "table_bytes": 0,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "unit",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "flavor_profile",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "nutrient_type",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "ingredient_alias",
+      "total_bytes": 32768,
+      "table_bytes": 0,
+      "index_bytes": 24576
+     }
+    ],
+    "counts": {
+     "items": 106065,
+     "item_source": 2,
+     "source_nutrient": 666266,
+     "ingredients": 413,
+     "ingredient_source": 8217,
+     "linked": 0,
+     "deprecated": 0
+    }
+   },
+   "at": "2026-12-14T18:40:44.036493+00:00"
+  },
+  "import_branded": {
+   "duration_s": 99.5,
+   "stats": {
+    "samples": 16,
+    "db_mem_peak_mib": 326.7,
+    "db_mem_final_mib": 290.2
+   },
+   "report": {
+    "batchId": 4,
+    "sourceType": "branded",
+    "archiveFile": "FoodData_Central_branded_food_json_2026-10-29.json",
+    "archiveSha256": "149e0bce3477e90953d90b65b1af69b16407bfadc86926a9f4e16ba7dc227f4e",
+    "archiveBytes": 195941393,
+    "archiveVersion": "2026-10-29",
+    "status": "completed",
+    "operator": "p6rehearsal",
+    "dryRun": false,
+    "resumed": false,
+    "resumedFromRow": 0,
+    "alreadyComplete": false,
+    "rowsScanned": 434001,
+    "rowsStaged": 434001,
+    "rowsRejected": 0,
+    "rowsConflicted": 7428,
+    "nutrientRows": 5960717,
+    "portionRows": 0,
+    "overlapMatches": 29958,
+    "conflictsByType": {
+     "gtin_duplicate": 1,
+     "gtin_nonnumeric": 19,
+     "name_brand_conflict": 3719,
+     "overlong_field": 671,
+     "upc_collision": 3042
+    },
+    "storageEstimateBytes": 2200191788,
+    "durationMs": 98883,
+    "startedAt": "2026-12-14T18:40:44Z",
+    "completedAt": "2026-12-14T18:42:23Z"
+   },
+   "db_after": {
+    "db_total_bytes": 1583404735,
+    "top_tables": [
+     {
+      "relname": "source_nutrient",
+      "total_bytes": 1133281280,
+      "table_bytes": 535683072,
+      "index_bytes": 597417984
+     },
+     {
+      "relname": "item_source",
+      "total_bytes": 355205120,
+      "table_bytes": 238485504,
+      "index_bytes": 116604928
+     },
+     {
+      "relname": "item",
+      "total_bytes": 71114752,
+      "table_bytes": 18841600,
+      "index_bytes": 52232192
+     },
+     {
+      "relname": "brand",
+      "total_bytes": 4571136,
+      "table_bytes": 892928,
+      "index_bytes": 3637248
+     },
+     {
+      "relname": "ingredient_source",
+      "total_bytes": 2162688,
+      "table_bytes": 1556480,
+      "index_bytes": 565248
+     },
+     {
+      "relname": "import_conflict",
+      "total_bytes": 2088960,
+      "table_bytes": 1777664,
+      "index_bytes": 270336
+     },
+     {
+      "relname": "source_portion",
+      "total_bytes": 1794048,
+      "table_bytes": 1130496,
+      "index_bytes": 622592
+     },
+     {
+      "relname": "ingredient",
+      "total_bytes": 180224,
+      "table_bytes": 40960,
+      "index_bytes": 114688
+     },
+     {
+      "relname": "allergen",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "category",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "import_batch",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "unit",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "flavor_profile",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "allergen_suggestion",
+      "total_bytes": 40960,
+      "table_bytes": 0,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "nutrient_type",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     }
+    ],
+    "counts": {
+     "items": 106065,
+     "item_source": 434003,
+     "source_nutrient": 6621766,
+     "ingredients": 413,
+     "ingredient_source": 8217,
+     "linked": 0,
+     "deprecated": 0
+    }
+   },
+   "at": "2026-12-14T18:42:29.057212+00:00"
+  },
+  "activate": {
+   "duration_s": 427.6,
+   "stats": {
+    "samples": 65,
+    "db_mem_peak_mib": 469.4,
+    "db_mem_final_mib": 326.5
+   },
+   "report": {
+    "batchId": 0,
+    "startedAt": "0001-01-01T00:00:00Z",
+    "durationMs": 427123,
+    "overlapCandidates": 1297,
+    "enriched": 4,
+    "skippedUserSovereign": 0,
+    "enrichConflicts": 1293,
+    "nutrientRowsWritten": 43,
+    "classifiedCounts": {
+     "beauty": 5038,
+     "cleaning": 2148,
+     "household": 2303,
+     "pet": 749
+    },
+    "deprecated": 73066,
+    "referencedPreserved": 0,
+    "deprecationExempt": 0,
+    "foodRows": 62828
+   },
+   "db_after": {
+    "db_total_bytes": 1704883903,
+    "top_tables": [
+     {
+      "relname": "source_nutrient",
+      "total_bytes": 1133281280,
+      "table_bytes": 535683072,
+      "index_bytes": 597417984
+     },
+     {
+      "relname": "item_source",
+      "total_bytes": 369475584,
+      "table_bytes": 247865344,
+      "index_bytes": 121495552
+     },
+     {
+      "relname": "item",
+      "total_bytes": 124534784,
+      "table_bytes": 46342144,
+      "index_bytes": 78143488
+     },
+     {
+      "relname": "food_nutrient",
+      "total_bytes": 52027392,
+      "table_bytes": 33398784,
+      "index_bytes": 18587648
+     },
+     {
+      "relname": "brand",
+      "total_bytes": 5111808,
+      "table_bytes": 1114112,
+      "index_bytes": 3956736
+     },
+     {
+      "relname": "import_conflict",
+      "total_bytes": 2891776,
+      "table_bytes": 2498560,
+      "index_bytes": 352256
+     },
+     {
+      "relname": "ingredient_source",
+      "total_bytes": 2162688,
+      "table_bytes": 1556480,
+      "index_bytes": 565248
+     },
+     {
+      "relname": "source_portion",
+      "total_bytes": 1794048,
+      "table_bytes": 1130496,
+      "index_bytes": 622592
+     },
+     {
+      "relname": "ingredient",
+      "total_bytes": 180224,
+      "table_bytes": 40960,
+      "index_bytes": 114688
+     },
+     {
+      "relname": "category",
+      "total_bytes": 114688,
+      "table_bytes": 32768,
+      "index_bytes": 49152
+     },
+     {
+      "relname": "allergen",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "import_batch",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "allergen_suggestion",
+      "total_bytes": 40960,
+      "table_bytes": 0,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "nutrient_type",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "unit",
+      "total_bytes": 40960,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     }
+    ],
+    "counts": {
+     "items": 106065,
+     "item_source": 434003,
+     "source_nutrient": 6621766,
+     "ingredients": 413,
+     "ingredient_source": 8217,
+     "linked": 0,
+     "deprecated": 73066
+    }
+   },
+   "at": "2026-12-14T19:08:13.934706+00:00"
+  },
+  "map": {
+   "duration_s": 38.1,
+   "stats": {
+    "samples": 6,
+    "db_mem_peak_mib": 336.5,
+    "db_mem_final_mib": 334.9
+   },
+   "report": {
+    "startedAt": "2026-12-14T19:08:14.254934222Z",
+    "durationMs": 37566,
+    "rowsScanned": 8217,
+    "autoMapped": 2273,
+    "reviewQueued": 19,
+    "rejected": 1004,
+    "noMatch": 4921,
+    "ingredientsMapped": 288,
+    "ingredientsTotal": 413,
+    "representatives": 288,
+    "aliasesWritten": 528,
+    "nutrientRowsWritten": 3420,
+    "portionRowsWritten": 549,
+    "unmappedIngredients": [
+     "tuna steak",
+     "breadsticks",
+     "pizza dough",
+     "cooking spray",
+     "cherry tomatoes",
+     "kosher salt",
+     "strawberry jam",
+     "canned salmon",
+     "panko breadcrumbs",
+     "sweet chili sauce",
+     "sprinkles",
+     "orzo",
+     "vanilla bean",
+     "balsamic glaze",
+     "canned jalapenos",
+     "mint",
+     "pistachios",
+     "sirloin steak",
+     "active dry yeast",
+     "cilantro",
+     "artichoke hearts",
+     "stuffing mix",
+     "seasoned salt",
+     "miso paste",
+     "sriracha",
+     "linguine",
+     "whole chicken",
+     "crab meat",
+     "hamburger buns",
+     "chipotle peppers in adobo",
+     "harissa",
+     "white chocolate chips",
+     "sandwich bread",
+     "baking soda",
+     "shredded coconut",
+     "everything bagel seasoning",
+     "gluten-free flour",
+     "sourdough bread",
+     "hot dog buns",
+     "basmati rice",
+     "smoked paprika",
+     "baking powder",
+     "ground coriander",
+     "pimientos",
+     "dried dill",
+     "fettuccine",
+     "marshmallow creme",
+     "black olives",
+     "tamari",
+     "canned chicken",
+     "rice vinegar",
+     "mustard powder",
+     "pumpkin puree",
+     "coffee",
+     "dried oregano",
+     "dried figs",
+     "nutella",
+     "hot cocoa mix",
+     "arborio rice",
+     "buffalo sauce",
+     "gochujang",
+     "white vinegar",
+     "chorizo",
+     "cajun seasoning",
+     "baguette",
+     "bay leaves",
+     "dried apricots",
+     "canned peaches",
+     "waffle mix",
+     "food coloring",
+     "apple cider vinegar",
+     "espresso powder",
+     "canned corn",
+     "powdered milk",
+     "dijon mustard",
+     "italian seasoning",
+     "canned pears",
+     "popcorn kernels",
+     "flax seeds",
+     "ribeye steak",
+     "beef bouillon",
+     "cornbread mix",
+     "mandarin oranges",
+     "nori",
+     "butterscotch chips",
+     "lasagna noodles",
+     "roasted red peppers",
+     "jasmine rice",
+     "water chestnuts",
+     "self-rising flour",
+     "flatbread",
+     "agave nectar",
+     "pepper jack cheese",
+     "mirin",
+     "cashews",
+     "tahini",
+     "graham cracker crumbs",
+     "old bay seasoning",
+     "bbq sauce",
+     "ground cumin",
+     "whole grain mustard",
+     "marshmallows",
+     "celery salt",
+     "canned green beans",
+     "polenta",
+     "tea bags",
+     "graham crackers",
+     "chicken bouillon",
+     "grits",
+     "lemon pepper",
+     "snow peas",
+     "red pepper flakes",
+     "brownie mix",
+     "curry paste",
+     "cream of tartar",
+     "powdered sugar",
+     "ranch seasoning mix",
+     "rice paper",
+     "dried cranberries",
+     "elbow macaroni",
+     "habanero pepper",
+     "steak seasoning",
+     "penne",
+     "almond extract",
+     "sugar snap peas"
+    ],
+    "reviewReasons": {
+     "ambiguous": 19,
+     "brand_row": 966,
+     "cross_commodity_product": 55,
+     "no_anchored_match": 4866,
+     "nonfood_analogue": 38
+    }
+   },
+   "db_after": {
+    "db_total_bytes": 1707726527,
+    "top_tables": [
+     {
+      "relname": "source_nutrient",
+      "total_bytes": 1133281280,
+      "table_bytes": 535683072,
+      "index_bytes": 597417984
+     },
+     {
+      "relname": "item_source",
+      "total_bytes": 369475584,
+      "table_bytes": 247865344,
+      "index_bytes": 121495552
+     },
+     {
+      "relname": "item",
+      "total_bytes": 124534784,
+      "table_bytes": 46342144,
+      "index_bytes": 78143488
+     },
+     {
+      "relname": "food_nutrient",
+      "total_bytes": 52027392,
+      "table_bytes": 33398784,
+      "index_bytes": 18587648
+     },
+     {
+      "relname": "brand",
+      "total_bytes": 5111808,
+      "table_bytes": 1114112,
+      "index_bytes": 3956736
+     },
+     {
+      "relname": "ingredient_source",
+      "total_bytes": 4259840,
+      "table_bytes": 3162112,
+      "index_bytes": 1056768
+     },
+     {
+      "relname": "import_conflict",
+      "total_bytes": 2891776,
+      "table_bytes": 2498560,
+      "index_bytes": 352256
+     },
+     {
+      "relname": "source_portion",
+      "total_bytes": 1794048,
+      "table_bytes": 1130496,
+      "index_bytes": 622592
+     },
+     {
+      "relname": "ingredient_nutrient",
+      "total_bytes": 499712,
+      "table_bytes": 344064,
+      "index_bytes": 131072
+     },
+     {
+      "relname": "ingredient",
+      "total_bytes": 180224,
+      "table_bytes": 40960,
+      "index_bytes": 114688
+     },
+     {
+      "relname": "ingredient_alias",
+      "total_bytes": 172032,
+      "table_bytes": 49152,
+      "index_bytes": 90112
+     },
+     {
+      "relname": "ingredient_portion",
+      "total_bytes": 131072,
+      "table_bytes": 65536,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "category",
+      "total_bytes": 114688,
+      "table_bytes": 32768,
+      "index_bytes": 49152
+     },
+     {
+      "relname": "import_batch",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "allergen",
+      "total_bytes": 49152,
+      "table_bytes": 8192,
+      "index_bytes": 32768
+     }
+    ],
+    "counts": {
+     "items": 106065,
+     "item_source": 434003,
+     "source_nutrient": 6621766,
+     "ingredients": 413,
+     "ingredient_source": 8217,
+     "linked": 0,
+     "deprecated": 73066
+    }
+   },
+   "at": "2026-12-14T19:09:04.633134+00:00"
+  },
+  "link": {
+   "duration_s": 59.7,
+   "stats": {
+    "samples": 10,
+    "db_mem_peak_mib": 425.5,
+    "db_mem_final_mib": 326.2
+   },
+   "report": {
+    "itemsScanned": 32999,
+    "autoLinked": 7918,
+    "reviewQueued": 2300,
+    "noLink": 22781,
+    "alreadyLinked": 0,
+    "statementsParsed": 31525,
+    "allergenSuggestionsWritten": 56440,
+    "linksByRule": {
+     "exact_name": 596,
+     "head_dominance": 6513,
+     "head_dominance_specific": 101,
+     "single_ingredient_statement": 708
+    },
+    "reviewReasons": {
+     "statement_first_needs_review": 2197,
+     "weak_evidence": 103
+    },
+    "durationSeconds": 59.188265799
+   },
+   "db_after": {
+    "db_total_bytes": 1742862015,
+    "top_tables": [
+     {
+      "relname": "source_nutrient",
+      "total_bytes": 1133281280,
+      "table_bytes": 535683072,
+      "index_bytes": 597417984
+     },
+     {
+      "relname": "item_source",
+      "total_bytes": 370204672,
+      "table_bytes": 247865344,
+      "index_bytes": 122224640
+     },
+     {
+      "relname": "item",
+      "total_bytes": 125034496,
+      "table_bytes": 46342144,
+      "index_bytes": 78643200
+     },
+     {
+      "relname": "food_nutrient",
+      "total_bytes": 52027392,
+      "table_bytes": 33398784,
+      "index_bytes": 18587648
+     },
+     {
+      "relname": "allergen_suggestion",
+      "total_bytes": 33447936,
+      "table_bytes": 28164096,
+      "index_bytes": 5242880
+     },
+     {
+      "relname": "brand",
+      "total_bytes": 5111808,
+      "table_bytes": 1114112,
+      "index_bytes": 3956736
+     },
+     {
+      "relname": "ingredient_source",
+      "total_bytes": 4259840,
+      "table_bytes": 3162112,
+      "index_bytes": 1056768
+     },
+     {
+      "relname": "import_conflict",
+      "total_bytes": 2891776,
+      "table_bytes": 2498560,
+      "index_bytes": 352256
+     },
+     {
+      "relname": "source_portion",
+      "total_bytes": 1794048,
+      "table_bytes": 1130496,
+      "index_bytes": 622592
+     },
+     {
+      "relname": "ingredient_nutrient",
+      "total_bytes": 507904,
+      "table_bytes": 344064,
+      "index_bytes": 131072
+     },
+     {
+      "relname": "item_link_review",
+      "total_bytes": 466944,
+      "table_bytes": 335872,
+      "index_bytes": 90112
+     },
+     {
+      "relname": "ingredient",
+      "total_bytes": 180224,
+      "table_bytes": 40960,
+      "index_bytes": 114688
+     },
+     {
+      "relname": "ingredient_alias",
+      "total_bytes": 172032,
+      "table_bytes": 49152,
+      "index_bytes": 90112
+     },
+     {
+      "relname": "ingredient_portion",
+      "total_bytes": 131072,
+      "table_bytes": 65536,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "category",
+      "total_bytes": 114688,
+      "table_bytes": 32768,
+      "index_bytes": 49152
+     }
+    ],
+    "counts": {
+     "items": 106065,
+     "item_source": 434003,
+     "source_nutrient": 6621766,
+     "ingredients": 413,
+     "ingredient_source": 8217,
+     "linked": 7918,
+     "deprecated": 73066
+    }
+   },
+   "at": "2026-12-14T19:19:01.856384+00:00"
+  },
+  "post": {
+   "db": {
+    "db_total_bytes": 1742862015,
+    "top_tables": [
+     {
+      "relname": "source_nutrient",
+      "total_bytes": 1133281280,
+      "table_bytes": 535683072,
+      "index_bytes": 597417984
+     },
+     {
+      "relname": "item_source",
+      "total_bytes": 370204672,
+      "table_bytes": 247865344,
+      "index_bytes": 122224640
+     },
+     {
+      "relname": "item",
+      "total_bytes": 125034496,
+      "table_bytes": 46342144,
+      "index_bytes": 78643200
+     },
+     {
+      "relname": "food_nutrient",
+      "total_bytes": 52027392,
+      "table_bytes": 33398784,
+      "index_bytes": 18587648
+     },
+     {
+      "relname": "allergen_suggestion",
+      "total_bytes": 33447936,
+      "table_bytes": 28164096,
+      "index_bytes": 5242880
+     },
+     {
+      "relname": "brand",
+      "total_bytes": 5111808,
+      "table_bytes": 1114112,
+      "index_bytes": 3956736
+     },
+     {
+      "relname": "ingredient_source",
+      "total_bytes": 4259840,
+      "table_bytes": 3162112,
+      "index_bytes": 1056768
+     },
+     {
+      "relname": "import_conflict",
+      "total_bytes": 2891776,
+      "table_bytes": 2498560,
+      "index_bytes": 352256
+     },
+     {
+      "relname": "source_portion",
+      "total_bytes": 1794048,
+      "table_bytes": 1130496,
+      "index_bytes": 622592
+     },
+     {
+      "relname": "ingredient_nutrient",
+      "total_bytes": 507904,
+      "table_bytes": 344064,
+      "index_bytes": 131072
+     },
+     {
+      "relname": "item_link_review",
+      "total_bytes": 466944,
+      "table_bytes": 335872,
+      "index_bytes": 90112
+     },
+     {
+      "relname": "ingredient",
+      "total_bytes": 180224,
+      "table_bytes": 40960,
+      "index_bytes": 114688
+     },
+     {
+      "relname": "ingredient_alias",
+      "total_bytes": 172032,
+      "table_bytes": 49152,
+      "index_bytes": 90112
+     },
+     {
+      "relname": "ingredient_portion",
+      "total_bytes": 131072,
+      "table_bytes": 65536,
+      "index_bytes": 32768
+     },
+     {
+      "relname": "category",
+      "total_bytes": 114688,
+      "table_bytes": 32768,
+      "index_bytes": 49152
+     }
+    ],
+    "counts": {
+     "items": 106065,
+     "item_source": 434003,
+     "source_nutrient": 6621766,
+     "ingredients": 413,
+     "ingredient_source": 8217,
+     "linked": 7918,
+     "deprecated": 73066
+    }
+   },
+   "backup_bytes": 94018497,
+   "bench": {
+    "generatedAt": "2026-12-14T19:19:34Z",
+    "durationMs": 374,
+    "catalogCounts": {
+     "items": 106065,
+     "brands": 10877,
+     "ingredients": 413,
+     "categories": 204,
+     "nutrientRows": 370634
+    },
+    "upc": {
+     "total": 11,
+     "hits": 9,
+     "misses": 2,
+     "hitRate": 0.8181818181818182,
+     "correctExpectationRate": 0.9090909090909091,
+     "hitsBySlice": {
+      "current-only": 2,
+      "invalid": 1,
+      "nonfood": 3,
+      "overlap-candidate": 3
+     },
+     "totalsBySlice": {
+      "current-only": 2,
+      "fdc-only": 1,
+      "invalid": 2,
+      "nonfood": 3,
+      "overlap-candidate": 3
+     },
+     "failures": [
+      "000000000000 (invalid): expected miss, hit=true"
+     ]
+    },
+    "search": {
+     "cases": 13,
+     "meanPrecisionAt5": 0.03076923076923077,
+     "meanPrecisionAt10": 0.02307692307692308,
+     "meanRecallAt5": 0.05128205128205128,
+     "meanRecallAt10": 0.05128205128205128,
+     "meanLatencyMs": 7.294461538461539,
+     "p95LatencyMs": 34.736,
+     "zeroResultCases": 0
+    },
+    "ocr": {
+     "cases": 16,
+     "accepted": 4,
+     "suggested": 12,
+     "unmatched": 0,
+     "correctExpectationRate": 0.875,
+     "meanLatencyMs": 3.5486875,
+     "p95LatencyMs": 50.723,
+     "snapshotBuildMs": 1,
+     "snapshotHeapBytes": 293704,
+     "snapshotItems": 0,
+     "meanCandidatesPerLine": 14.6875,
+     "maxCandidatesPerLine": 200,
+     "failures": [
+      {
+       "line": "2 large eggs",
+       "expect": "suggested",
+       "got": "accepted",
+       "matched": "Large Eggs"
+      },
+      {
+       "line": "1 cup whole milk",
+       "expect": "suggested",
+       "got": "accepted",
+       "matched": "Whole Milk"
+      }
+     ]
+    },
+    "storage": {
+     "tableSizesBytes": {
+      "analytics.global_selection_count": 16384,
+      "analytics.interaction_event": 57344,
+      "analytics.recipe_recommendation": 24576,
+      "analytics.selection_score": 16384,
+      "analytics.user_selection_count": 16384,
+      "event.event_recipe": 24576,
+      "event.event_recipe_item": 24576,
+      "event.event_recipe_step": 32768,
+      "event.food_event": 16384,
+      "grocery.aisle_assignment": 32768,
+      "grocery.grocery_list": 16384,
+      "grocery.grocery_list_item": 16384,
+      "grocery.item_route": 40960,
+      "grocery.store": 24576,
+      "grocery.store_aisle": 24576,
+      "household.household_member": 16384,
+      "household.households": 8192,
+      "household.invites": 32768,
+      "household.notification_type": 24576,
+      "household.notifications": 40960,
+      "household.push_delivery": 40960,
+      "identity.device_token": 32768,
+      "identity.session": 40960,
+      "identity.user_login": 32768,
+      "identity.users": 49152,
+      "inventory.allergen": 49152,
+      "inventory.allergen_suggestion": 33447936,
+      "inventory.brand": 5111808,
+      "inventory.category": 114688,
+      "inventory.flavor_profile": 40960,
+      "inventory.food_flavor": 8192,
+      "inventory.food_nutrient": 52027392,
+      "inventory.import_batch": 49152,
+      "inventory.import_conflict": 2891776,
+      "inventory.ingredient": 180224,
+      "inventory.ingredient_alias": 172032,
+      "inventory.ingredient_allergen": 16384,
+      "inventory.ingredient_nutrient": 507904,
+      "inventory.ingredient_portion": 131072,
+      "inventory.ingredient_source": 4259840,
+      "inventory.item": 125034496,
+      "inventory.item_allergen": 16384,
+      "inventory.item_link_review": 466944,
+      "inventory.item_source": 370204672,
+      "inventory.nutrient_type": 40960,
+      "inventory.source_nutrient": 1133281280,
+      "inventory.source_portion": 1794048,
+      "inventory.unit": 40960,
+      "mealplan.meal_plan": 24576,
+      "mealplan.meal_slot": 40960,
+      "mealplan.meal_slot_item": 16384,
+      "platform.idempotency_key": 32768,
+      "public.schema_migrations": 24576,
+      "public.schema_seed": 32768,
+      "recipe.category": 40960,
+      "recipe.category_group": 40960,
+      "recipe.recipe": 40960,
+      "recipe.recipe_category": 16384,
+      "recipe.recipe_delta": 24576,
+      "recipe.recipe_delta_event": 24576,
+      "recipe.recipe_delta_item": 32768,
+      "recipe.recipe_delta_step": 32768,
+      "recipe.recipe_import": 49152,
+      "recipe.recipe_item": 24576,
+      "recipe.recipe_rating": 8192,
+      "recipe.recipe_step": 24576,
+      "userprefs.household_bottle": 24576,
+      "userprefs.household_ingredient_item": 8192,
+      "userprefs.household_item": 32768,
+      "userprefs.household_item_ingredient": 8192,
+      "userprefs.notification_pref": 8192,
+      "userprefs.user_allergen": 16384,
+      "userprefs.user_bottle_favorite": 8192,
+      "userprefs.user_item_favorite": 8192,
+      "userprefs.user_recipe_preference": 8192,
+      "wine.bottle": 16384,
+      "wine.bottle_flavor_profile": 8192,
+      "wine.bottle_grape_variety": 8192,
+      "wine.country": 49152,
+      "wine.flavor_profile": 49152,
+      "wine.grape_variety": 49152,
+      "wine.region": 32768,
+      "wine.type": 49152,
+      "wine.vintage": 49152
+     },
+     "indexSizesBytes": {
+      "analytics.global_selection_count": 16384,
+      "analytics.interaction_event": 49152,
+      "analytics.recipe_recommendation": 24576,
+      "analytics.selection_score": 16384,
+      "analytics.user_selection_count": 16384,
+      "event.event_recipe": 16384,
+      "event.event_recipe_item": 16384,
+      "event.event_recipe_step": 24576,
+      "event.food_event": 16384,
+      "grocery.aisle_assignment": 32768,
+      "grocery.grocery_list": 16384,
+      "grocery.grocery_list_item": 16384,
+      "grocery.item_route": 40960,
+      "grocery.store": 16384,
+      "grocery.store_aisle": 24576,
+      "household.household_member": 16384,
+      "household.households": 8192,
+      "household.invites": 32768,
+      "household.notification_type": 16384,
+      "household.notifications": 32768,
+      "household.push_delivery": 32768,
+      "identity.device_token": 24576,
+      "identity.session": 32768,
+      "identity.user_login": 24576,
+      "identity.users": 40960,
+      "inventory.allergen": 32768,
+      "inventory.allergen_suggestion": 5242880,
+      "inventory.brand": 3956736,
+      "inventory.category": 49152,
+      "inventory.flavor_profile": 32768,
+      "inventory.food_flavor": 8192,
+      "inventory.food_nutrient": 18587648,
+      "inventory.import_batch": 32768,
+      "inventory.import_conflict": 352256,
+      "inventory.ingredient": 114688,
+      "inventory.ingredient_alias": 90112,
+      "inventory.ingredient_allergen": 16384,
+      "inventory.ingredient_nutrient": 131072,
+      "inventory.ingredient_portion": 32768,
+      "inventory.ingredient_source": 1056768,
+      "inventory.item": 78643200,
+      "inventory.item_allergen": 16384,
+      "inventory.item_link_review": 90112,
+      "inventory.item_source": 122224640,
+      "inventory.nutrient_type": 32768,
+      "inventory.source_nutrient": 597417984,
+      "inventory.source_portion": 622592,
+      "inventory.unit": 32768,
+      "mealplan.meal_plan": 24576,
+      "mealplan.meal_slot": 32768,
+      "mealplan.meal_slot_item": 16384,
+      "platform.idempotency_key": 24576,
+      "public.schema_migrations": 16384,
+      "public.schema_seed": 16384,
+      "recipe.category": 32768,
+      "recipe.category_group": 32768,
+      "recipe.recipe": 32768,
+      "recipe.recipe_category": 16384,
+      "recipe.recipe_delta": 24576,
+      "recipe.recipe_delta_event": 16384,
+      "recipe.recipe_delta_item": 24576,
+      "recipe.recipe_delta_step": 24576,
+      "recipe.recipe_import": 40960,
+      "recipe.recipe_item": 16384,
+      "recipe.recipe_rating": 8192,
+      "recipe.recipe_step": 16384,
+      "userprefs.household_bottle": 16384,
+      "userprefs.household_ingredient_item": 8192,
+      "userprefs.household_item": 24576,
+      "userprefs.household_item_ingredient": 8192,
+      "userprefs.notification_pref": 8192,
+      "userprefs.user_allergen": 16384,
+      "userprefs.user_bottle_favorite": 8192,
+      "userprefs.user_item_favorite": 8192,
+      "userprefs.user_recipe_preference": 8192,
+      "wine.bottle": 16384,
+      "wine.bottle_flavor_profile": 8192,
+      "wine.bottle_grape_variety": 8192,
+      "wine.country": 32768,
+      "wine.flavor_profile": 32768,
+      "wine.grape_variety": 32768,
+      "wine.region": 16384,
+      "wine.type": 32768,
+      "wine.vintage": 32768
+     },
+     "totalDatabaseBytes": 1742862015,
+     "pgDumpBytes": 1742862015
+    },
+    "noiseProbes": [
+     {
+      "query": "cheese",
+      "matchCount": 4038,
+      "latencyMs": 9.11
+     },
+     {
+      "query": "milk",
+      "matchCount": 1917,
+      "latencyMs": 5.909
+     },
+     {
+      "query": "chicken",
+      "matchCount": 2140,
+      "latencyMs": 9.05
+     },
+     {
+      "query": "rice",
+      "matchCount": 1809,
+      "latencyMs": 4.381
+     },
+     {
+      "query": "eggs",
+      "matchCount": 220,
+      "latencyMs": 0.385
+     },
+     {
+      "query": "sugar",
+      "matchCount": 1333,
+      "latencyMs": 4.556
+     }
+    ],
+    "explainPlans": {
+     "exactBarcodeLookup": "Limit  (cost=8.85..16.77 rows=2 width=48) (actual time=0.540..0.540 rows=0.00 loops=1)\n  Buffers: shared hit=3 read=3\n  ->  Bitmap Heap Scan on item  (cost=8.85..16.77 rows=2 width=48) (actual time=0.539..0.539 rows=0.00 loops=1)\n        Recheck Cond: (((upc12)::text = '0030000473208'::text) OR ((upc14)::text = '0030000473208'::text))\n        Buffers: shared hit=3 read=3\n        ->  BitmapOr  (cost=8.85..8.85 rows=2 width=0) (actual time=0.535..0.535 rows=0.00 loops=1)\n              Buffers: shared hit=3 read=3\n              ->  Bitmap Index Scan on item_upc12_key  (cost=0.00..4.43 rows=1 width=0) (actual time=0.209..0.209 rows=0.00 loops=1)\n                    Index Cond: ((upc12)::text = '0030000473208'::text)\n                    Index Searches: 1\n                    Buffers: shared hit=2 read=1\n              ->  Bitmap Index Scan on item_upc14_key  (cost=0.00..4.43 rows=1 width=0) (actual time=0.326..0.326 rows=0.00 loops=1)\n                    Index Cond: ((upc14)::text = '0030000473208'::text)\n                    Index Searches: 1\n                    Buffers: shared hit=1 read=2\nPlanning Time: 0.049 ms\nExecution Time: 0.547 ms",
+     "ocrCandidatePreselection": "Limit  (cost=4368.62..4369.12 rows=200 width=56) (actual time=16.567..16.579 rows=200.00 loops=1)\n  Buffers: shared hit=2377\n  ->  Sort  (cost=4368.62..4373.97 rows=2141 width=56) (actual time=16.566..16.571 rows=200.00 loops=1)\n        Sort Key: (similarity(lower((name)::text), 'cheese'::text)) DESC, (length((name)::text)), name\n        Sort Method: top-N heapsort  Memory: 58kB\n        Buffers: shared hit=2377\n        ->  Bitmap Heap Scan on item  (cost=67.15..4276.09 rows=2141 width=56) (actual time=0.695..15.957 rows=4038.00 loops=1)\n              Recheck Cond: (lower((name)::text) ~~ '%cheese%'::text)\n              Rows Removed by Index Recheck: 2\n              Filter: ((status)::text = 'approved'::text)\n              Heap Blocks: exact=2343\n              Buffers: shared hit=2377\n              ->  Bitmap Index Scan on idx_item_name_trgm  (cost=0.00..66.62 rows=2141 width=0) (actual time=0.524..0.524 rows=4581.00 loops=1)\n                    Index Cond: (lower((name)::text) ~~ '%cheese%'::text)\n                    Index Searches: 1\n                    Buffers: shared hit=34\nPlanning:\n  Buffers: shared hit=1\nPlanning Time: 0.110 ms\nExecution Time: 16.597 ms",
+     "rankedSearch": "Limit  (cost=4411.66..4411.68 rows=10 width=535) (actual time=84.749..84.753 rows=10.00 loops=1)\n  Buffers: shared hit=2377\n  ->  Sort  (cost=4411.66..4414.33 rows=1070 width=535) (actual time=84.748..84.751 rows=10.00 loops=1)\n        Sort Key: (CASE WHEN (lower((dedup.name)::text) = 'cheese'::text) THEN 0 WHEN (lower((dedup.name)::text) ~~ 'cheese%'::text) THEN 1 WHEN (lower((dedup.name)::text) ~~ '% cheese%'::text) THEN 2 ELSE 3 END), (similarity(lower((dedup.name)::text), 'cheese'::text)) DESC, dedup.name, dedup.item_id\n        Sort Method: top-N heapsort  Memory: 35kB\n        Buffers: shared hit=2377\n        ->  Subquery Scan on dedup  (cost=4348.41..4388.53 rows=1070 width=535) (actual time=26.537..43.843 rows=4038.00 loops=1)\n              Buffers: shared hit=2377\n              ->  Unique  (cost=4348.41..4356.43 rows=1070 width=567) (actual time=26.528..27.616 rows=4038.00 loops=1)\n                    Buffers: shared hit=2377\n                    ->  Sort  (cost=4348.41..4351.08 rows=1070 width=567) (actual time=26.527..26.804 rows=4038.00 loops=1)\n                          Sort Key: (lower((item.name)::text)), item.brand_id, (CASE WHEN (lower((item.name)::text) = 'cheese'::text) THEN 0 WHEN (lower((item.name)::text) ~~ 'cheese%'::text) THEN 1 WHEN (lower((item.name)::text) ~~ '% cheese%'::text) THEN 2 ELSE 3 END), (similarity(lower((item.name)::text), 'cheese'::text)) DESC, item.name, item.item_id\n                          Sort Method: quicksort  Memory: 1973kB\n                          Buffers: shared hit=2377\n                          ->  Bitmap Heap Scan on item  (cost=66.91..4294.57 rows=1070 width=567) (actual time=0.919..20.761 rows=4038.00 loops=1)\n                                Recheck Cond: (lower((name)::text) ~~ '%cheese%'::text)\n                                Rows Removed by Index Recheck: 2\n                                Filter: ((NOT (ANY (item_id = (hashed SubPlan 1).col1))) AND (((status)::text = 'approved'::text) OR (submitted_by_user_id = 0)))\n                                Heap Blocks: exact=2343\n                                Buffers: shared hit=2377\n                                ->  Bitmap Index Scan on idx_item_name_trgm  (cost=0.00..66.62 rows=2141 width=0) (actual time=0.734..0.734 rows=4581.00 loops=1)\n                                      Index Cond: (lower((name)::text) ~~ '%cheese%'::text)\n                                      Index Searches: 1\n                                      Buffers: shared hit=34\n                                SubPlan 1\n                                  ->  ProjectSet  (cost=0.00..0.02 rows=1 width=8) (actual time=0.002..0.002 rows=0.00 loops=1)\n                                        ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.000..0.001 rows=1.00 loops=1)\nPlanning:\n  Buffers: shared hit=1\nPlanning Time: 0.223 ms\nExecution Time: 84.947 ms"
+    }
+   },
+   "at": "2026-12-14T19:19:35.355465+00:00"
+  },
+  "api": {
+   "probes_ms_sorted": {
+    "search:milk": [
+     2.2,
+     14.5,
+     14.9,
+     15.4,
+     24.8
+    ],
+    "search:jasmine rice": [
+     1.5,
+     1.6,
+     2.0,
+     12.6,
+     16.3
+    ],
+    "search:organic peanut butter": [
+     2.1,
+     15.2,
+     15.6,
+     15.7,
+     25.1
+    ],
+    "search:zzznothing": [
+     12.7,
+     14.8,
+     15.7,
+     15.8,
+     15.8
+    ]
+   },
+   "errors": null,
+   "note": "authenticated GraphQL latency through the production-shaped api (384MiB/0.75CPU caps); sorted 5-sample series per probe, median is index 2",
+   "at": "2026-12-14T19:26:31.864601+00:00"
+  },
+  "backup_drill": {
+   "backup_bytes": 94018655,
+   "backup_seconds": 22.8,
+   "restore_seconds": 52.9,
+   "restore_verified_exact_row_parity": true,
+   "baseline_backup_bytes": 3968352,
+   "note": "pg_dump -Fc -Z6 of the post-import database; restore into a fresh database matched row counts exactly"
+  }
+ }
+}
