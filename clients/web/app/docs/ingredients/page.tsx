@@ -41,16 +41,29 @@ export default function Page() {
       <Section title={"Managing ingredients (admins)"}>
         <P>{<Fragment key={18}><strong key={0}>{"Inventory → Ingredients"}</strong>{" lists every ingredient with search, create, edit, deactivate — and "}<strong key={1}>{"Merge into…"}</strong>{", which repoints every recipe line, grocery line, usual-brand memory, and household override from a duplicate into the canonical ingredient. Use it when \"carrot\" and \"carrots\" both got created."}</Fragment>}</P>
         <Screenshot src={"/images/ingredients-admin.png"} alt={"The ingredients admin page"} device="web" />
-        <P>{<Fragment key={19}>{"Ingredients also carry "}<strong key={0}>{"allergen flags"}</strong>{" ("}<code key={1}>{"contains"}</code>{" / "}<code key={2}>{"may contain"}</code>{", set in the ingredient edit dialog) — flagging an ingredient protects every recipe that references it. See "}<DocLink key={3} href="/docs/allergy-tracking">{"Allergy Tracking"}</DocLink>{"."}</Fragment>}</P>
+      </Section>
+      <Section title={"USDA nutrition mapping"}>
+        <P>{<Fragment key={19}>{"Most staples in the ingredient catalog are mapped to canonical "}<strong key={0}>{"USDA FoodData Central"}</strong>{" rows (Foundation and SR Legacy datasets). A mapped ingredient carries:"}</Fragment>}</P>
+        <DocList items={[
+          <Fragment key={20}>{"a "}<strong key={0}>{"nutrient panel"}</strong>{" — calories, macros, and micronutrients per 100 g, so recipe and meal-plan nutrition resolves real numbers for ingredient lines even before any brand is chosen"}</Fragment>,
+          <Fragment key={21}>{"a "}<strong key={0}>{"portion table"}</strong>{" — the USDA's household measures for that food (\"large egg\" = 50 g, \"cup, shredded\" for cheese), which is how quantity text like \"2 large eggs\" resolves to grams"}</Fragment>,
+          <Fragment key={22}><strong key={0}>{"generated aliases"}</strong>{" — alternate names like "}<code key={1}>{"large eggs"}</code>{", "}<code key={2}>{"unsalted butter"}</code>{", or "}<code key={3}>{"sharp cheddar cheese"}</code>{" that make typed and scanned input hit the right ingredient more often"}</Fragment>,
+        ]} />
+        <P>{<Fragment key={23}>{"Mapping is curated by operators with a deterministic suggestion engine; uncertain matches land in a review queue rather than guessing. Recipes and meal plans resolve nutrition ingredient-first and fall back to the preferred brand's panel when a line has one."}</Fragment>}</P>
+        <P>{<Fragment key={24}>{"Ingredients also carry "}<strong key={0}>{"allergen flags"}</strong>{" ("}<code key={1}>{"contains"}</code>{" / "}<code key={2}>{"may contain"}</code>{", set in the ingredient edit dialog) — flagging an ingredient protects every recipe that references it. See "}<DocLink key={3} href="/docs/allergy-tracking">{"Allergy Tracking"}</DocLink>{"."}</Fragment>}</P>
+      </Section>
+      <Section title={"Product-to-ingredient links"}>
+        <P>{<Fragment key={25}>{"Catalog items link to ingredients automatically where the evidence is strong — a deterministic linker matches name structure, FDC category, and aliases, and only writes rows no human has ever decided (links carry provenance; curated and admin links are untouchable). Rows the linker can't decide with high confidence land in "}<strong key={0}>{"Inventory → Item link review"}</strong>{" (admin-only): accept the suggested ingredient, correct to any other ingredient, or dismiss. The queue is the curated path for genuinely ambiguous products — nothing is ever auto-guessed into place."}</Fragment>}</P>
+        <P>{<Fragment key={26}>{"Enriched branded products also carry their "}<strong key={0}>{"ingredient statements"}</strong>{" from the USDA archive, and allergen evidence parsed from those statements flows into the allergen-suggestion review queue with clause-level rationale — see "}<DocLink key={1} href="/docs/allergy-tracking">{"Allergy Tracking"}</DocLink>{"."}</Fragment>}</P>
       </Section>
       <Section title={"Where ingredients show up"}>
         <DocList items={[
-          <Fragment key={20}><strong key={0}>{"Grocery lists"}</strong>{" — ingredient-primary labels with \"usually buys …\" brand captions; the "}<DocLink key={1} href="/docs/grocery-lists">{"brand picker"}</DocLink>{" on first check-off"}</Fragment>,
-          <Fragment key={21}><strong key={0}>{"Allergy warnings"}</strong>{" — ingredient flags roll up into recipe, meal-plan, and grocery warnings ("}<DocLink key={1} href="/docs/allergy-tracking">{"Allergy Tracking"}</DocLink>{")"}</Fragment>,
-          <Fragment key={22}><strong key={0}>{"Meal plans & events"}</strong>{" — recipe lines display the ingredient name with the preferred brand after a dash"}</Fragment>,
-          <Fragment key={23}><strong key={0}>{"Household tweaks"}</strong>{" — a "}<DocLink key={1} href="/docs/recipes#household-tweaks">{"tweak"}</DocLink>{" can swap a line to a different ingredient or add an ingredient-keyed line without touching the shared recipe"}</Fragment>,
-          <Fragment key={24}><strong key={0}>{"Barcode scanning"}</strong>{" — a scanned item shows its resolved ingredient, and unlinked items offer to map one"}</Fragment>,
-          <Fragment key={25}><strong key={0}>{"Mobile"}</strong>{" — the same pickers and flows as the web ("}<DocLink key={1} href="/docs/mobile-grocery">{"Grocery Lists"}</DocLink>{", "}<DocLink key={2} href="/docs/mobile-recipes">{"Recipes"}</DocLink>{")"}</Fragment>,
+          <Fragment key={27}><strong key={0}>{"Grocery lists"}</strong>{" — ingredient-primary labels with \"usually buys …\" brand captions; the "}<DocLink key={1} href="/docs/grocery-lists">{"brand picker"}</DocLink>{" on first check-off"}</Fragment>,
+          <Fragment key={28}><strong key={0}>{"Allergy warnings"}</strong>{" — ingredient flags roll up into recipe, meal-plan, and grocery warnings ("}<DocLink key={1} href="/docs/allergy-tracking">{"Allergy Tracking"}</DocLink>{")"}</Fragment>,
+          <Fragment key={29}><strong key={0}>{"Meal plans & events"}</strong>{" — recipe lines display the ingredient name with the preferred brand after a dash"}</Fragment>,
+          <Fragment key={30}><strong key={0}>{"Household tweaks"}</strong>{" — a "}<DocLink key={1} href="/docs/recipes#household-tweaks">{"tweak"}</DocLink>{" can swap a line to a different ingredient or add an ingredient-keyed line without touching the shared recipe"}</Fragment>,
+          <Fragment key={31}><strong key={0}>{"Barcode scanning"}</strong>{" — a scanned item shows its resolved ingredient, and unlinked items offer to map one"}</Fragment>,
+          <Fragment key={32}><strong key={0}>{"Mobile"}</strong>{" — the same pickers and flows as the web ("}<DocLink key={1} href="/docs/mobile-grocery">{"Grocery Lists"}</DocLink>{", "}<DocLink key={2} href="/docs/mobile-recipes">{"Recipes"}</DocLink>{")"}</Fragment>,
         ]} />
       </Section>
     </DocPage>

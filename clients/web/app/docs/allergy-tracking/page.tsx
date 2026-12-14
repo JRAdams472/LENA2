@@ -67,7 +67,9 @@ export default function Page() {
         ]} />
         <Screenshot src={"/images/allergen-suggestions.png"} alt={"Web — the allergen suggestion review queue with pending proposals"} device="web" />
         <P>{<Fragment key={26}>{"Because every proposal needs a human accept, a wrong guess (and small local models do guess) never becomes a false warning — it just sits in the queue until you dismiss it."}</Fragment>}</P>
-        <P>{<Fragment key={27}>{"← Back to "}<DocLink key={0} href="/docs">{"Home"}</DocLink></Fragment>}</P>
+        <DocSub>{<Fragment key={27}>{"Proposals from ingredient statements"}</Fragment>}</DocSub>
+        <P>{<Fragment key={28}>{"The assistant isn't the only source. Branded products enriched from the USDA archive carry their "}<strong key={0}>{"ingredient statements"}</strong>{" — the printed \"INGREDIENTS: …\" text plus the allergen callouts like "}<em key={1}>{"Contains: Milk, Wheat"}</em>{" and "}<em key={2}>{"May contain traces of…"}</em>{". A deterministic parser reads those clauses and proposes flags with the exact clause as its rationale. Statement-sourced rows land in the same review queue with their provenance visible, and follow the same rule: nothing applies without a human accept. The parser is deliberately conservative about look-alike ingredients — coconut milk does not count as dairy, cocoa butter is not butter — but the queue is the final say."}</Fragment>}</P>
+        <P>{<Fragment key={29}>{"← Back to "}<DocLink key={0} href="/docs">{"Home"}</DocLink></Fragment>}</P>
       </Section>
     </DocPage>
   );
