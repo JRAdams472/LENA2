@@ -3856,7 +3856,7 @@ func (q *Queries) SetBrandStatus(ctx context.Context, arg SetBrandStatusParams) 
 const setItemIngredient = `-- name: SetItemIngredient :execrows
 UPDATE inventory.item
 SET ingredient_id = $2,
-    ingredient_link_source = CASE WHEN $2 IS NULL THEN NULL ELSE 'admin' END,
+    ingredient_link_source = CASE WHEN $2::bigint IS NULL THEN NULL ELSE 'admin' END,
     updated_by    = $3,
     updated_at    = now()
 WHERE item_id = $1

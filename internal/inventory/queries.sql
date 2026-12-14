@@ -691,7 +691,7 @@ ORDER BY i.name;
 -- distinct from seed curation and the auto_p5 engine.
 UPDATE inventory.item
 SET ingredient_id = $2,
-    ingredient_link_source = CASE WHEN $2 IS NULL THEN NULL ELSE 'admin' END,
+    ingredient_link_source = CASE WHEN $2::bigint IS NULL THEN NULL ELSE 'admin' END,
     updated_by    = $3,
     updated_at    = now()
 WHERE item_id = $1;
