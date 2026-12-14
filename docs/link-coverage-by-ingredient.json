@@ -1,0 +1,1448 @@
+{
+  "generated_from": "lena2shots rehearsal db - auto_p5 links from fdclink pass 2026-12-14",
+  "metric": "linked item count per ingredient (auto_p5 provenance)",
+  "ingredients": [
+    {
+      "ingredient": "garlic",
+      "items": 119
+    },
+    {
+      "ingredient": "orange",
+      "items": 101
+    },
+    {
+      "ingredient": "lemon",
+      "items": 99
+    },
+    {
+      "ingredient": "milk",
+      "items": 82
+    },
+    {
+      "ingredient": "mango",
+      "items": 70
+    },
+    {
+      "ingredient": "salt",
+      "items": 68
+    },
+    {
+      "ingredient": "honey",
+      "items": 65
+    },
+    {
+      "ingredient": "cereal",
+      "items": 63
+    },
+    {
+      "ingredient": "apple",
+      "items": 62
+    },
+    {
+      "ingredient": "potato chips",
+      "items": 58
+    },
+    {
+      "ingredient": "crackers",
+      "items": 56
+    },
+    {
+      "ingredient": "olive oil",
+      "items": 54
+    },
+    {
+      "ingredient": "lime",
+      "items": 53
+    },
+    {
+      "ingredient": "spaghetti",
+      "items": 53
+    },
+    {
+      "ingredient": "basil",
+      "items": 52
+    },
+    {
+      "ingredient": "mint",
+      "items": 49
+    },
+    {
+      "ingredient": "jalapeno",
+      "items": 48
+    },
+    {
+      "ingredient": "peach",
+      "items": 46
+    },
+    {
+      "ingredient": "onion",
+      "items": 45
+    },
+    {
+      "ingredient": "butter",
+      "items": 45
+    },
+    {
+      "ingredient": "steak",
+      "items": 44
+    },
+    {
+      "ingredient": "corn",
+      "items": 44
+    },
+    {
+      "ingredient": "peanut butter",
+      "items": 44
+    },
+    {
+      "ingredient": "brown sugar",
+      "items": 42
+    },
+    {
+      "ingredient": "spinach",
+      "items": 41
+    },
+    {
+      "ingredient": "pretzels",
+      "items": 41
+    },
+    {
+      "ingredient": "almonds",
+      "items": 40
+    },
+    {
+      "ingredient": "pineapple",
+      "items": 38
+    },
+    {
+      "ingredient": "tortilla chips",
+      "items": 38
+    },
+    {
+      "ingredient": "bacon",
+      "items": 36
+    },
+    {
+      "ingredient": "pepperoni",
+      "items": 36
+    },
+    {
+      "ingredient": "coffee",
+      "items": 35
+    },
+    {
+      "ingredient": "dill",
+      "items": 34
+    },
+    {
+      "ingredient": "ham",
+      "items": 33
+    },
+    {
+      "ingredient": "bagels",
+      "items": 31
+    },
+    {
+      "ingredient": "sweet potato",
+      "items": 31
+    },
+    {
+      "ingredient": "greek yogurt",
+      "items": 30
+    },
+    {
+      "ingredient": "cheddar cheese",
+      "items": 30
+    },
+    {
+      "ingredient": "rosemary",
+      "items": 29
+    },
+    {
+      "ingredient": "banana",
+      "items": 28
+    },
+    {
+      "ingredient": "tomato",
+      "items": 27
+    },
+    {
+      "ingredient": "salsa",
+      "items": 26
+    },
+    {
+      "ingredient": "tea bags",
+      "items": 25
+    },
+    {
+      "ingredient": "sour cream",
+      "items": 25
+    },
+    {
+      "ingredient": "shrimp",
+      "items": 25
+    },
+    {
+      "ingredient": "mayonnaise",
+      "items": 25
+    },
+    {
+      "ingredient": "green beans",
+      "items": 24
+    },
+    {
+      "ingredient": "peanuts",
+      "items": 24
+    },
+    {
+      "ingredient": "ranch dressing",
+      "items": 24
+    },
+    {
+      "ingredient": "hot sauce",
+      "items": 24
+    },
+    {
+      "ingredient": "gravy mix",
+      "items": 23
+    },
+    {
+      "ingredient": "potato",
+      "items": 23
+    },
+    {
+      "ingredient": "jelly",
+      "items": 23
+    },
+    {
+      "ingredient": "sugar",
+      "items": 22
+    },
+    {
+      "ingredient": "coconut milk",
+      "items": 22
+    },
+    {
+      "ingredient": "black beans",
+      "items": 22
+    },
+    {
+      "ingredient": "turkey breast",
+      "items": 21
+    },
+    {
+      "ingredient": "eggs",
+      "items": 21
+    },
+    {
+      "ingredient": "italian dressing",
+      "items": 20
+    },
+    {
+      "ingredient": "linguine",
+      "items": 20
+    },
+    {
+      "ingredient": "pear",
+      "items": 19
+    },
+    {
+      "ingredient": "yogurt",
+      "items": 19
+    },
+    {
+      "ingredient": "salmon",
+      "items": 19
+    },
+    {
+      "ingredient": "fettuccine",
+      "items": 18
+    },
+    {
+      "ingredient": "mushrooms",
+      "items": 18
+    },
+    {
+      "ingredient": "kidney beans",
+      "items": 18
+    },
+    {
+      "ingredient": "muffin mix",
+      "items": 17
+    },
+    {
+      "ingredient": "ketchup",
+      "items": 17
+    },
+    {
+      "ingredient": "pinto beans",
+      "items": 17
+    },
+    {
+      "ingredient": "carrots",
+      "items": 17
+    },
+    {
+      "ingredient": "english muffins",
+      "items": 16
+    },
+    {
+      "ingredient": "balsamic vinegar",
+      "items": 16
+    },
+    {
+      "ingredient": "quinoa",
+      "items": 16
+    },
+    {
+      "ingredient": "pizza sauce",
+      "items": 16
+    },
+    {
+      "ingredient": "garlic powder",
+      "items": 15
+    },
+    {
+      "ingredient": "raisins",
+      "items": 15
+    },
+    {
+      "ingredient": "saltine crackers",
+      "items": 15
+    },
+    {
+      "ingredient": "salami",
+      "items": 15
+    },
+    {
+      "ingredient": "paprika",
+      "items": 15
+    },
+    {
+      "ingredient": "sauerkraut",
+      "items": 15
+    },
+    {
+      "ingredient": "thyme",
+      "items": 15
+    },
+    {
+      "ingredient": "diced tomatoes",
+      "items": 14
+    },
+    {
+      "ingredient": "crushed tomatoes",
+      "items": 14
+    },
+    {
+      "ingredient": "cilantro",
+      "items": 13
+    },
+    {
+      "ingredient": "cake mix",
+      "items": 13
+    },
+    {
+      "ingredient": "artichoke hearts",
+      "items": 13
+    },
+    {
+      "ingredient": "red wine vinegar",
+      "items": 13
+    },
+    {
+      "ingredient": "blue cheese",
+      "items": 13
+    },
+    {
+      "ingredient": "couscous",
+      "items": 12
+    },
+    {
+      "ingredient": "soy sauce",
+      "items": 12
+    },
+    {
+      "ingredient": "cashews",
+      "items": 12
+    },
+    {
+      "ingredient": "parmesan cheese",
+      "items": 12
+    },
+    {
+      "ingredient": "sage",
+      "items": 12
+    },
+    {
+      "ingredient": "black pepper",
+      "items": 12
+    },
+    {
+      "ingredient": "marinara sauce",
+      "items": 12
+    },
+    {
+      "ingredient": "dates",
+      "items": 12
+    },
+    {
+      "ingredient": "cocktail sauce",
+      "items": 12
+    },
+    {
+      "ingredient": "mixed nuts",
+      "items": 12
+    },
+    {
+      "ingredient": "granola",
+      "items": 12
+    },
+    {
+      "ingredient": "taco shells",
+      "items": 12
+    },
+    {
+      "ingredient": "egg noodles",
+      "items": 11
+    },
+    {
+      "ingredient": "tomato sauce",
+      "items": 11
+    },
+    {
+      "ingredient": "plum",
+      "items": 11
+    },
+    {
+      "ingredient": "alfredo sauce",
+      "items": 11
+    },
+    {
+      "ingredient": "penne",
+      "items": 11
+    },
+    {
+      "ingredient": "sausage links",
+      "items": 11
+    },
+    {
+      "ingredient": "hamburger buns",
+      "items": 11
+    },
+    {
+      "ingredient": "lemon pepper",
+      "items": 11
+    },
+    {
+      "ingredient": "tomato paste",
+      "items": 10
+    },
+    {
+      "ingredient": "barley",
+      "items": 10
+    },
+    {
+      "ingredient": "applesauce",
+      "items": 10
+    },
+    {
+      "ingredient": "butternut squash",
+      "items": 10
+    },
+    {
+      "ingredient": "basmati rice",
+      "items": 10
+    },
+    {
+      "ingredient": "chicken broth",
+      "items": 10
+    },
+    {
+      "ingredient": "beets",
+      "items": 10
+    },
+    {
+      "ingredient": "ricotta cheese",
+      "items": 10
+    },
+    {
+      "ingredient": "sriracha",
+      "items": 10
+    },
+    {
+      "ingredient": "strawberries",
+      "items": 10
+    },
+    {
+      "ingredient": "eggplant",
+      "items": 10
+    },
+    {
+      "ingredient": "curry powder",
+      "items": 10
+    },
+    {
+      "ingredient": "brown rice",
+      "items": 10
+    },
+    {
+      "ingredient": "vanilla bean",
+      "items": 10
+    },
+    {
+      "ingredient": "walnuts",
+      "items": 10
+    },
+    {
+      "ingredient": "broccoli",
+      "items": 9
+    },
+    {
+      "ingredient": "cream cheese",
+      "items": 9
+    },
+    {
+      "ingredient": "pesto",
+      "items": 9
+    },
+    {
+      "ingredient": "mozzarella cheese",
+      "items": 9
+    },
+    {
+      "ingredient": "refried beans",
+      "items": 9
+    },
+    {
+      "ingredient": "prunes",
+      "items": 9
+    },
+    {
+      "ingredient": "pistachios",
+      "items": 9
+    },
+    {
+      "ingredient": "jasmine rice",
+      "items": 9
+    },
+    {
+      "ingredient": "sunflower seeds",
+      "items": 9
+    },
+    {
+      "ingredient": "swiss cheese",
+      "items": 9
+    },
+    {
+      "ingredient": "bread crumbs",
+      "items": 9
+    },
+    {
+      "ingredient": "pancake mix",
+      "items": 9
+    },
+    {
+      "ingredient": "sprinkles",
+      "items": 9
+    },
+    {
+      "ingredient": "chicken breast",
+      "items": 9
+    },
+    {
+      "ingredient": "onion powder",
+      "items": 9
+    },
+    {
+      "ingredient": "buttermilk",
+      "items": 9
+    },
+    {
+      "ingredient": "blueberries",
+      "items": 8
+    },
+    {
+      "ingredient": "cabbage",
+      "items": 8
+    },
+    {
+      "ingredient": "dijon mustard",
+      "items": 8
+    },
+    {
+      "ingredient": "mandarin oranges",
+      "items": 8
+    },
+    {
+      "ingredient": "brownie mix",
+      "items": 8
+    },
+    {
+      "ingredient": "naan",
+      "items": 8
+    },
+    {
+      "ingredient": "parsley",
+      "items": 8
+    },
+    {
+      "ingredient": "chorizo",
+      "items": 8
+    },
+    {
+      "ingredient": "chili powder",
+      "items": 8
+    },
+    {
+      "ingredient": "caesar dressing",
+      "items": 8
+    },
+    {
+      "ingredient": "cranberry sauce",
+      "items": 8
+    },
+    {
+      "ingredient": "corn tortillas",
+      "items": 8
+    },
+    {
+      "ingredient": "cucumber",
+      "items": 8
+    },
+    {
+      "ingredient": "hot cocoa mix",
+      "items": 8
+    },
+    {
+      "ingredient": "american cheese",
+      "items": 8
+    },
+    {
+      "ingredient": "coconut oil",
+      "items": 8
+    },
+    {
+      "ingredient": "bbq sauce",
+      "items": 8
+    },
+    {
+      "ingredient": "pickles",
+      "items": 8
+    },
+    {
+      "ingredient": "waffle mix",
+      "items": 8
+    },
+    {
+      "ingredient": "vanilla extract",
+      "items": 7
+    },
+    {
+      "ingredient": "sun-dried tomatoes",
+      "items": 7
+    },
+    {
+      "ingredient": "clams",
+      "items": 7
+    },
+    {
+      "ingredient": "goat cheese",
+      "items": 7
+    },
+    {
+      "ingredient": "molasses",
+      "items": 7
+    },
+    {
+      "ingredient": "seasoned salt",
+      "items": 7
+    },
+    {
+      "ingredient": "baking powder",
+      "items": 7
+    },
+    {
+      "ingredient": "tahini",
+      "items": 7
+    },
+    {
+      "ingredient": "croutons",
+      "items": 7
+    },
+    {
+      "ingredient": "evaporated milk",
+      "items": 7
+    },
+    {
+      "ingredient": "baguette",
+      "items": 7
+    },
+    {
+      "ingredient": "heavy cream",
+      "items": 7
+    },
+    {
+      "ingredient": "polenta",
+      "items": 7
+    },
+    {
+      "ingredient": "chives",
+      "items": 7
+    },
+    {
+      "ingredient": "sugar snap peas",
+      "items": 7
+    },
+    {
+      "ingredient": "water chestnuts",
+      "items": 7
+    },
+    {
+      "ingredient": "tomato puree",
+      "items": 7
+    },
+    {
+      "ingredient": "monterey jack cheese",
+      "items": 7
+    },
+    {
+      "ingredient": "tartar sauce",
+      "items": 7
+    },
+    {
+      "ingredient": "flour tortillas",
+      "items": 7
+    },
+    {
+      "ingredient": "apple butter",
+      "items": 7
+    },
+    {
+      "ingredient": "hot dog buns",
+      "items": 7
+    },
+    {
+      "ingredient": "capers",
+      "items": 6
+    },
+    {
+      "ingredient": "canola oil",
+      "items": 6
+    },
+    {
+      "ingredient": "tofu",
+      "items": 6
+    },
+    {
+      "ingredient": "whole wheat flour",
+      "items": 6
+    },
+    {
+      "ingredient": "marshmallows",
+      "items": 6
+    },
+    {
+      "ingredient": "pine nuts",
+      "items": 6
+    },
+    {
+      "ingredient": "provolone cheese",
+      "items": 6
+    },
+    {
+      "ingredient": "all-purpose flour",
+      "items": 6
+    },
+    {
+      "ingredient": "dried cranberries",
+      "items": 6
+    },
+    {
+      "ingredient": "lobster",
+      "items": 6
+    },
+    {
+      "ingredient": "brisket",
+      "items": 6
+    },
+    {
+      "ingredient": "cream of tartar",
+      "items": 6
+    },
+    {
+      "ingredient": "maple syrup",
+      "items": 6
+    },
+    {
+      "ingredient": "breadsticks",
+      "items": 6
+    },
+    {
+      "ingredient": "rice vinegar",
+      "items": 6
+    },
+    {
+      "ingredient": "green onion",
+      "items": 6
+    },
+    {
+      "ingredient": "sweetened condensed milk",
+      "items": 6
+    },
+    {
+      "ingredient": "raspberries",
+      "items": 6
+    },
+    {
+      "ingredient": "cauliflower",
+      "items": 6
+    },
+    {
+      "ingredient": "italian seasoning",
+      "items": 5
+    },
+    {
+      "ingredient": "grits",
+      "items": 5
+    },
+    {
+      "ingredient": "avocado",
+      "items": 5
+    },
+    {
+      "ingredient": "ground beef",
+      "items": 5
+    },
+    {
+      "ingredient": "agave nectar",
+      "items": 5
+    },
+    {
+      "ingredient": "feta cheese",
+      "items": 5
+    },
+    {
+      "ingredient": "steel-cut oats",
+      "items": 5
+    },
+    {
+      "ingredient": "chicken thighs",
+      "items": 5
+    },
+    {
+      "ingredient": "farro",
+      "items": 5
+    },
+    {
+      "ingredient": "beef broth",
+      "items": 5
+    },
+    {
+      "ingredient": "pizza dough",
+      "items": 5
+    },
+    {
+      "ingredient": "almond extract",
+      "items": 5
+    },
+    {
+      "ingredient": "tilapia",
+      "items": 5
+    },
+    {
+      "ingredient": "italian sausage",
+      "items": 5
+    },
+    {
+      "ingredient": "kosher salt",
+      "items": 5
+    },
+    {
+      "ingredient": "pecans",
+      "items": 5
+    },
+    {
+      "ingredient": "rice noodles",
+      "items": 5
+    },
+    {
+      "ingredient": "fruit cocktail",
+      "items": 5
+    },
+    {
+      "ingredient": "sandwich bread",
+      "items": 5
+    },
+    {
+      "ingredient": "kale",
+      "items": 5
+    },
+    {
+      "ingredient": "cinnamon rolls",
+      "items": 5
+    },
+    {
+      "ingredient": "gelatin",
+      "items": 5
+    },
+    {
+      "ingredient": "orzo",
+      "items": 5
+    },
+    {
+      "ingredient": "allspice",
+      "items": 5
+    },
+    {
+      "ingredient": "apple cider vinegar",
+      "items": 4
+    },
+    {
+      "ingredient": "vegetable broth",
+      "items": 4
+    },
+    {
+      "ingredient": "stuffing mix",
+      "items": 4
+    },
+    {
+      "ingredient": "pork chops",
+      "items": 4
+    },
+    {
+      "ingredient": "cooking spray",
+      "items": 4
+    },
+    {
+      "ingredient": "celery salt",
+      "items": 4
+    },
+    {
+      "ingredient": "hazelnuts",
+      "items": 4
+    },
+    {
+      "ingredient": "brussels sprouts",
+      "items": 4
+    },
+    {
+      "ingredient": "pie crust",
+      "items": 4
+    },
+    {
+      "ingredient": "taco seasoning",
+      "items": 4
+    },
+    {
+      "ingredient": "chicken drumsticks",
+      "items": 4
+    },
+    {
+      "ingredient": "cottage cheese",
+      "items": 4
+    },
+    {
+      "ingredient": "nori",
+      "items": 4
+    },
+    {
+      "ingredient": "ground nutmeg",
+      "items": 4
+    },
+    {
+      "ingredient": "cayenne pepper",
+      "items": 4
+    },
+    {
+      "ingredient": "celery",
+      "items": 4
+    },
+    {
+      "ingredient": "almond butter",
+      "items": 4
+    },
+    {
+      "ingredient": "graham crackers",
+      "items": 4
+    },
+    {
+      "ingredient": "sesame oil",
+      "items": 4
+    },
+    {
+      "ingredient": "chicken wings",
+      "items": 4
+    },
+    {
+      "ingredient": "ground ginger",
+      "items": 4
+    },
+    {
+      "ingredient": "ground turkey",
+      "items": 4
+    },
+    {
+      "ingredient": "cocoa powder",
+      "items": 3
+    },
+    {
+      "ingredient": "steak seasoning",
+      "items": 3
+    },
+    {
+      "ingredient": "worcestershire sauce",
+      "items": 3
+    },
+    {
+      "ingredient": "chocolate chips",
+      "items": 3
+    },
+    {
+      "ingredient": "self-rising flour",
+      "items": 3
+    },
+    {
+      "ingredient": "pumpkin pie spice",
+      "items": 3
+    },
+    {
+      "ingredient": "white rice",
+      "items": 3
+    },
+    {
+      "ingredient": "baking soda",
+      "items": 3
+    },
+    {
+      "ingredient": "fish sauce",
+      "items": 3
+    },
+    {
+      "ingredient": "bamboo shoots",
+      "items": 3
+    },
+    {
+      "ingredient": "roasted red peppers",
+      "items": 3
+    },
+    {
+      "ingredient": "turmeric",
+      "items": 3
+    },
+    {
+      "ingredient": "arugula",
+      "items": 3
+    },
+    {
+      "ingredient": "cannellini beans",
+      "items": 3
+    },
+    {
+      "ingredient": "pineapple chunks",
+      "items": 3
+    },
+    {
+      "ingredient": "yellow mustard",
+      "items": 3
+    },
+    {
+      "ingredient": "bay leaves",
+      "items": 3
+    },
+    {
+      "ingredient": "smoked paprika",
+      "items": 3
+    },
+    {
+      "ingredient": "zucchini",
+      "items": 3
+    },
+    {
+      "ingredient": "soy milk",
+      "items": 3
+    },
+    {
+      "ingredient": "kimchi",
+      "items": 3
+    },
+    {
+      "ingredient": "vegetable oil",
+      "items": 3
+    },
+    {
+      "ingredient": "flatbread",
+      "items": 3
+    },
+    {
+      "ingredient": "honey mustard dressing",
+      "items": 3
+    },
+    {
+      "ingredient": "cardamom",
+      "items": 3
+    },
+    {
+      "ingredient": "ground cumin",
+      "items": 3
+    },
+    {
+      "ingredient": "blackberries",
+      "items": 3
+    },
+    {
+      "ingredient": "elbow macaroni",
+      "items": 3
+    },
+    {
+      "ingredient": "hoisin sauce",
+      "items": 3
+    },
+    {
+      "ingredient": "queso fresco",
+      "items": 3
+    },
+    {
+      "ingredient": "pumpkin seeds",
+      "items": 3
+    },
+    {
+      "ingredient": "ground pork",
+      "items": 3
+    },
+    {
+      "ingredient": "corn syrup",
+      "items": 3
+    },
+    {
+      "ingredient": "pimientos",
+      "items": 3
+    },
+    {
+      "ingredient": "biscuit mix",
+      "items": 3
+    },
+    {
+      "ingredient": "coconut cream",
+      "items": 3
+    },
+    {
+      "ingredient": "poultry seasoning",
+      "items": 3
+    },
+    {
+      "ingredient": "ground cinnamon",
+      "items": 3
+    },
+    {
+      "ingredient": "cornmeal",
+      "items": 3
+    },
+    {
+      "ingredient": "asparagus",
+      "items": 3
+    },
+    {
+      "ingredient": "active dry yeast",
+      "items": 3
+    },
+    {
+      "ingredient": "ground lamb",
+      "items": 2
+    },
+    {
+      "ingredient": "chia seeds",
+      "items": 2
+    },
+    {
+      "ingredient": "dinner rolls",
+      "items": 2
+    },
+    {
+      "ingredient": "bread flour",
+      "items": 2
+    },
+    {
+      "ingredient": "strawberry jam",
+      "items": 2
+    },
+    {
+      "ingredient": "white vinegar",
+      "items": 2
+    },
+    {
+      "ingredient": "cajun seasoning",
+      "items": 2
+    },
+    {
+      "ingredient": "balsamic glaze",
+      "items": 2
+    },
+    {
+      "ingredient": "whole chicken",
+      "items": 2
+    },
+    {
+      "ingredient": "flax seeds",
+      "items": 2
+    },
+    {
+      "ingredient": "ground cloves",
+      "items": 2
+    },
+    {
+      "ingredient": "snow peas",
+      "items": 2
+    },
+    {
+      "ingredient": "cod",
+      "items": 2
+    },
+    {
+      "ingredient": "marshmallow creme",
+      "items": 2
+    },
+    {
+      "ingredient": "red onion",
+      "items": 2
+    },
+    {
+      "ingredient": "sourdough bread",
+      "items": 2
+    },
+    {
+      "ingredient": "scallops",
+      "items": 2
+    },
+    {
+      "ingredient": "panko breadcrumbs",
+      "items": 2
+    },
+    {
+      "ingredient": "hot dogs",
+      "items": 2
+    },
+    {
+      "ingredient": "croissants",
+      "items": 2
+    },
+    {
+      "ingredient": "pepper jack cheese",
+      "items": 2
+    },
+    {
+      "ingredient": "deli ham",
+      "items": 2
+    },
+    {
+      "ingredient": "tuna steak",
+      "items": 2
+    },
+    {
+      "ingredient": "arborio rice",
+      "items": 2
+    },
+    {
+      "ingredient": "pita bread",
+      "items": 2
+    },
+    {
+      "ingredient": "pie filling",
+      "items": 2
+    },
+    {
+      "ingredient": "iceberg lettuce",
+      "items": 2
+    },
+    {
+      "ingredient": "sirloin steak",
+      "items": 2
+    },
+    {
+      "ingredient": "shortening",
+      "items": 2
+    },
+    {
+      "ingredient": "sweet chili sauce",
+      "items": 2
+    },
+    {
+      "ingredient": "ribeye steak",
+      "items": 2
+    },
+    {
+      "ingredient": "crab meat",
+      "items": 2
+    },
+    {
+      "ingredient": "ground chicken",
+      "items": 1
+    },
+    {
+      "ingredient": "bulgur",
+      "items": 1
+    },
+    {
+      "ingredient": "lamb chops",
+      "items": 1
+    },
+    {
+      "ingredient": "buffalo sauce",
+      "items": 1
+    },
+    {
+      "ingredient": "almond milk",
+      "items": 1
+    },
+    {
+      "ingredient": "cherry tomatoes",
+      "items": 1
+    },
+    {
+      "ingredient": "powdered sugar",
+      "items": 1
+    },
+    {
+      "ingredient": "tamari",
+      "items": 1
+    },
+    {
+      "ingredient": "dried dill",
+      "items": 1
+    },
+    {
+      "ingredient": "trout",
+      "items": 1
+    },
+    {
+      "ingredient": "ginger root",
+      "items": 1
+    },
+    {
+      "ingredient": "catfish",
+      "items": 1
+    },
+    {
+      "ingredient": "beef bouillon",
+      "items": 1
+    },
+    {
+      "ingredient": "chicken bouillon",
+      "items": 1
+    },
+    {
+      "ingredient": "green olives",
+      "items": 1
+    },
+    {
+      "ingredient": "fennel seeds",
+      "items": 1
+    },
+    {
+      "ingredient": "whipped cream",
+      "items": 1
+    },
+    {
+      "ingredient": "almond flour",
+      "items": 1
+    },
+    {
+      "ingredient": "oyster sauce",
+      "items": 1
+    },
+    {
+      "ingredient": "anchovies",
+      "items": 1
+    },
+    {
+      "ingredient": "cream of mushroom soup",
+      "items": 1
+    },
+    {
+      "ingredient": "frosting",
+      "items": 1
+    },
+    {
+      "ingredient": "curry paste",
+      "items": 1
+    },
+    {
+      "ingredient": "sesame seeds",
+      "items": 1
+    },
+    {
+      "ingredient": "teriyaki sauce",
+      "items": 1
+    },
+    {
+      "ingredient": "cornstarch",
+      "items": 1
+    },
+    {
+      "ingredient": "harissa",
+      "items": 1
+    },
+    {
+      "ingredient": "ground coriander",
+      "items": 1
+    },
+    {
+      "ingredient": "pumpkin puree",
+      "items": 1
+    },
+    {
+      "ingredient": "cornbread mix",
+      "items": 1
+    },
+    {
+      "ingredient": "peanut oil",
+      "items": 1
+    },
+    {
+      "ingredient": "shredded coconut",
+      "items": 1
+    },
+    {
+      "ingredient": "shallot",
+      "items": 1
+    },
+    {
+      "ingredient": "pudding mix",
+      "items": 1
+    },
+    {
+      "ingredient": "popcorn kernels",
+      "items": 1
+    },
+    {
+      "ingredient": "cake flour",
+      "items": 1
+    },
+    {
+      "ingredient": "chickpeas",
+      "items": 1
+    },
+    {
+      "ingredient": "rolled oats",
+      "items": 1
+    },
+    {
+      "ingredient": "gluten-free flour",
+      "items": 1
+    },
+    {
+      "ingredient": "graham cracker crumbs",
+      "items": 1
+    },
+    {
+      "ingredient": "mussels",
+      "items": 1
+    },
+    {
+      "ingredient": "avocado oil",
+      "items": 1
+    }
+  ],
+  "distinct_ingredients_linked": 360,
+  "total_links": 4303
+}
