@@ -686,9 +686,12 @@ WHERE COALESCE(o.ingredient_id, i.ingredient_id) = $1
 ORDER BY i.name;
 
 -- name: SetItemIngredient :execrows
--- Writes the catalog-level item -> ingredient link.
+-- Writes the catalog-level item -> ingredient link. Admin mutations are
+-- human provenance: anything written through this path is 'admin' —
+-- distinct from seed curation and the auto_p5 engine.
 UPDATE inventory.item
 SET ingredient_id = $2,
+    ingredient_link_source = CASE WHEN $2 IS NULL THEN NULL ELSE 'admin' END,
     updated_by    = $3,
     updated_at    = now()
 WHERE item_id = $1;
@@ -982,3 +985,23 @@ SET status              = $2,
     updated_at          = now()
 WHERE allergen_suggestion_id = $1 AND status = 'pending'
 RETURNING *;
+
+-- name: ListItemLinkReviews :many
+-- The P5 linking review queue: undecided rows with their candidates.
+SELECT r.item_id, i.name AS item_name, COALESCE(b.name, '') AS brand_name,
+       r.reason, r.candidates, r.created_at
+FROM inventory.item_link_review r
+JOIN inventory.item i ON i.item_id = r.item_id
+LEFT JOIN inventory.brand b ON b.brand_id = i.brand_id
+ORDER BY r.reason, i.name;
+
+-- name: DeleteItemLinkReview :exec
+DELETE FROM inventory.item_link_review WHERE item_id = $1;
+
+-- name: SetItemIngredientAdmin :exec
+-- Admin resolution writes the catalog link with 'admin' provenance —
+-- the human-reviewed tier distinct from both seed curation and auto_p5.
+UPDATE inventory.item
+SET ingredient_id = $2, ingredient_link_source = 'admin',
+    updated_by = $3, updated_at = now()
+WHERE item_id = $1;

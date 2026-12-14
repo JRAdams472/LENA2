@@ -490,7 +490,7 @@ func (q *Queries) CreateIngredient(ctx context.Context, arg CreateIngredientPara
 const createItem = `-- name: CreateItem :one
 INSERT INTO inventory.item (name, brand_id, upc12, upc14, category_id, unit_id, status, submitted_by_user_id, created_by, updated_by, net_weight, is_metric)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+RETURNING item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
 `
 
 type CreateItemParams struct {
@@ -551,6 +551,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Invento
 		&i.ServingUnitID,
 		&i.HouseholdServingText,
 		&i.IngredientsStatement,
+		&i.IngredientLinkSource,
 	)
 	return i, err
 }
@@ -839,6 +840,15 @@ func (q *Queries) DeleteItemAllergen(ctx context.Context, arg DeleteItemAllergen
 	return result.RowsAffected(), nil
 }
 
+const deleteItemLinkReview = `-- name: DeleteItemLinkReview :exec
+DELETE FROM inventory.item_link_review WHERE item_id = $1
+`
+
+func (q *Queries) DeleteItemLinkReview(ctx context.Context, itemID int64) error {
+	_, err := q.db.Exec(ctx, deleteItemLinkReview, itemID)
+	return err
+}
+
 const deleteNutrientType = `-- name: DeleteNutrientType :execrows
 DELETE FROM inventory.nutrient_type
 WHERE nutrient_id = $1
@@ -991,7 +1001,7 @@ func (q *Queries) FindIngredientByNormalizedName(ctx context.Context, regexpRepl
 }
 
 const findItemConflict = `-- name: FindItemConflict :one
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
 FROM inventory.item
 WHERE ($1::text IS NOT NULL AND upc12 = $1)
    OR ($2::text IS NOT NULL AND upc14 = $2)
@@ -1044,6 +1054,7 @@ func (q *Queries) FindItemConflict(ctx context.Context, arg FindItemConflictPara
 		&i.ServingUnitID,
 		&i.HouseholdServingText,
 		&i.IngredientsStatement,
+		&i.IngredientLinkSource,
 	)
 	return i, err
 }
@@ -1555,7 +1566,7 @@ func (q *Queries) GetIngredientsByIDs(ctx context.Context, ingredientIds []int64
 }
 
 const getItemByID = `-- name: GetItemByID :one
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
 FROM inventory.item
 WHERE item_id = $1
 `
@@ -1590,12 +1601,13 @@ func (q *Queries) GetItemByID(ctx context.Context, itemID int64) (InventoryItem,
 		&i.ServingUnitID,
 		&i.HouseholdServingText,
 		&i.IngredientsStatement,
+		&i.IngredientLinkSource,
 	)
 	return i, err
 }
 
 const getItemByUpc = `-- name: GetItemByUpc :one
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
 FROM inventory.item
 WHERE (upc12 = $1 OR upc14 = $1)
   AND (status = 'approved' OR submitted_by_user_id = $2)
@@ -1638,6 +1650,7 @@ func (q *Queries) GetItemByUpc(ctx context.Context, arg GetItemByUpcParams) (Inv
 		&i.ServingUnitID,
 		&i.HouseholdServingText,
 		&i.IngredientsStatement,
+		&i.IngredientLinkSource,
 	)
 	return i, err
 }
@@ -1715,7 +1728,7 @@ func (q *Queries) GetItemIngredientsForItems(ctx context.Context, arg GetItemIng
 }
 
 const getItemsByIDs = `-- name: GetItemsByIDs :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
 FROM inventory.item
 WHERE item_id = ANY($1::bigint[])
 `
@@ -1756,6 +1769,7 @@ func (q *Queries) GetItemsByIDs(ctx context.Context, itemIds []int64) ([]Invento
 			&i.ServingUnitID,
 			&i.HouseholdServingText,
 			&i.IngredientsStatement,
+			&i.IngredientLinkSource,
 		); err != nil {
 			return nil, err
 		}
@@ -2546,8 +2560,54 @@ func (q *Queries) ListItemAllergensByItems(ctx context.Context, itemIds []int64)
 	return items, nil
 }
 
+const listItemLinkReviews = `-- name: ListItemLinkReviews :many
+SELECT r.item_id, i.name AS item_name, COALESCE(b.name, '') AS brand_name,
+       r.reason, r.candidates, r.created_at
+FROM inventory.item_link_review r
+JOIN inventory.item i ON i.item_id = r.item_id
+LEFT JOIN inventory.brand b ON b.brand_id = i.brand_id
+ORDER BY r.reason, i.name
+`
+
+type ListItemLinkReviewsRow struct {
+	ItemID     int64     `json:"item_id"`
+	ItemName   string    `json:"item_name"`
+	BrandName  string    `json:"brand_name"`
+	Reason     string    `json:"reason"`
+	Candidates []byte    `json:"candidates"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+// The P5 linking review queue: undecided rows with their candidates.
+func (q *Queries) ListItemLinkReviews(ctx context.Context) ([]ListItemLinkReviewsRow, error) {
+	rows, err := q.db.Query(ctx, listItemLinkReviews)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListItemLinkReviewsRow{}
+	for rows.Next() {
+		var i ListItemLinkReviewsRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.ItemName,
+			&i.BrandName,
+			&i.Reason,
+			&i.Candidates,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listItems = `-- name: ListItems :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
 FROM inventory.item
 WHERE status = 'approved' OR submitted_by_user_id = $1
 ORDER BY name, item_id
@@ -2599,6 +2659,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]Invento
 			&i.ServingUnitID,
 			&i.HouseholdServingText,
 			&i.IngredientsStatement,
+			&i.IngredientLinkSource,
 		); err != nil {
 			return nil, err
 		}
@@ -2611,7 +2672,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]Invento
 }
 
 const listItemsForIngredient = `-- name: ListItemsForIngredient :many
-SELECT i.item_id, i.name, i.brand_id, i.upc12, i.upc14, i.category_id, i.created_by, i.created_at, i.updated_by, i.updated_at, i.unit_id, i.status, i.submitted_by_user_id, i.approved_by_user_id, i.approved_at, i.net_weight, i.is_metric, i.ingredient_id, i.classification, i.classified_at, i.deprecated_at, i.deprecated_by_batch, i.serving_size, i.serving_unit_id, i.household_serving_text, i.ingredients_statement
+SELECT i.item_id, i.name, i.brand_id, i.upc12, i.upc14, i.category_id, i.created_by, i.created_at, i.updated_by, i.updated_at, i.unit_id, i.status, i.submitted_by_user_id, i.approved_by_user_id, i.approved_at, i.net_weight, i.is_metric, i.ingredient_id, i.classification, i.classified_at, i.deprecated_at, i.deprecated_by_batch, i.serving_size, i.serving_unit_id, i.household_serving_text, i.ingredients_statement, i.ingredient_link_source
 FROM inventory.item i
 LEFT JOIN userprefs.household_item_ingredient o
        ON o.item_id = i.item_id
@@ -2666,6 +2727,7 @@ func (q *Queries) ListItemsForIngredient(ctx context.Context, arg ListItemsForIn
 			&i.ServingUnitID,
 			&i.HouseholdServingText,
 			&i.IngredientsStatement,
+			&i.IngredientLinkSource,
 		); err != nil {
 			return nil, err
 		}
@@ -2754,7 +2816,7 @@ func (q *Queries) ListPendingBrands(ctx context.Context, arg ListPendingBrandsPa
 }
 
 const listPendingItems = `-- name: ListPendingItems :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
 FROM inventory.item
 WHERE status = 'pending'
 ORDER BY created_at
@@ -2802,6 +2864,7 @@ func (q *Queries) ListPendingItems(ctx context.Context, arg ListPendingItemsPara
 			&i.ServingUnitID,
 			&i.HouseholdServingText,
 			&i.IngredientsStatement,
+			&i.IngredientLinkSource,
 		); err != nil {
 			return nil, err
 		}
@@ -3145,7 +3208,7 @@ func (q *Queries) MergeIngredientRefsUsual(ctx context.Context, arg MergeIngredi
 }
 
 const rankedItems = `-- name: RankedItems :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
 FROM inventory.item
 WHERE (status = 'approved' OR submitted_by_user_id = $1)
   AND ($2::bool IS TRUE OR deprecated_at IS NULL)
@@ -3208,6 +3271,7 @@ func (q *Queries) RankedItems(ctx context.Context, arg RankedItemsParams) ([]Inv
 			&i.ServingUnitID,
 			&i.HouseholdServingText,
 			&i.IngredientsStatement,
+			&i.IngredientLinkSource,
 		); err != nil {
 			return nil, err
 		}
@@ -3466,8 +3530,8 @@ func (q *Queries) SearchIngredients(ctx context.Context, arg SearchIngredientsPa
 }
 
 const searchItemsRanked = `-- name: SearchItemsRanked :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement FROM (
-  SELECT DISTINCT ON (lower(name), brand_id) item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source FROM (
+  SELECT DISTINCT ON (lower(name), brand_id) item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
   FROM inventory.item
   WHERE (status = 'approved' OR submitted_by_user_id = $1)
     AND ($2::bool IS TRUE OR deprecated_at IS NULL)
@@ -3560,6 +3624,7 @@ func (q *Queries) SearchItemsRanked(ctx context.Context, arg SearchItemsRankedPa
 			&i.ServingUnitID,
 			&i.HouseholdServingText,
 			&i.IngredientsStatement,
+			&i.IngredientLinkSource,
 		); err != nil {
 			return nil, err
 		}
@@ -3572,7 +3637,7 @@ func (q *Queries) SearchItemsRanked(ctx context.Context, arg SearchItemsRankedPa
 }
 
 const searchItemsRemainder = `-- name: SearchItemsRemainder :many
-SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
 FROM inventory.item
 WHERE (status = 'approved' OR submitted_by_user_id = $1)
   AND ($2::bool IS TRUE OR deprecated_at IS NULL)
@@ -3650,6 +3715,7 @@ func (q *Queries) SearchItemsRemainder(ctx context.Context, arg SearchItemsRemai
 			&i.ServingUnitID,
 			&i.HouseholdServingText,
 			&i.IngredientsStatement,
+			&i.IngredientLinkSource,
 		); err != nil {
 			return nil, err
 		}
@@ -3790,6 +3856,7 @@ func (q *Queries) SetBrandStatus(ctx context.Context, arg SetBrandStatusParams) 
 const setItemIngredient = `-- name: SetItemIngredient :execrows
 UPDATE inventory.item
 SET ingredient_id = $2,
+    ingredient_link_source = CASE WHEN $2 IS NULL THEN NULL ELSE 'admin' END,
     updated_by    = $3,
     updated_at    = now()
 WHERE item_id = $1
@@ -3801,13 +3868,35 @@ type SetItemIngredientParams struct {
 	UpdatedBy    pgtype.Text `json:"updated_by"`
 }
 
-// Writes the catalog-level item -> ingredient link.
+// Writes the catalog-level item -> ingredient link. Admin mutations are
+// human provenance: anything written through this path is 'admin' —
+// distinct from seed curation and the auto_p5 engine.
 func (q *Queries) SetItemIngredient(ctx context.Context, arg SetItemIngredientParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setItemIngredient, arg.ItemID, arg.IngredientID, arg.UpdatedBy)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setItemIngredientAdmin = `-- name: SetItemIngredientAdmin :exec
+UPDATE inventory.item
+SET ingredient_id = $2, ingredient_link_source = 'admin',
+    updated_by = $3, updated_at = now()
+WHERE item_id = $1
+`
+
+type SetItemIngredientAdminParams struct {
+	ItemID       int64       `json:"item_id"`
+	IngredientID pgtype.Int8 `json:"ingredient_id"`
+	UpdatedBy    pgtype.Text `json:"updated_by"`
+}
+
+// Admin resolution writes the catalog link with 'admin' provenance —
+// the human-reviewed tier distinct from both seed curation and auto_p5.
+func (q *Queries) SetItemIngredientAdmin(ctx context.Context, arg SetItemIngredientAdminParams) error {
+	_, err := q.db.Exec(ctx, setItemIngredientAdmin, arg.ItemID, arg.IngredientID, arg.UpdatedBy)
+	return err
 }
 
 const setItemStatus = `-- name: SetItemStatus :execrows
