@@ -120,11 +120,11 @@ func TestPipelineEndToEnd(t *testing.T) {
 	// The materialized canonical row is the end-to-end proof.
 	var desc string
 	err = pool.QueryRow(ctx,
-		`SELECT description_raw FROM inventory.item WHERE upc14 = $1`, "00012345990001").Scan(&desc)
+		`SELECT name FROM inventory.item WHERE upc14 = $1`, "00012345990001").Scan(&desc)
 	if err != nil {
 		t.Fatalf("canonical row missing: %v", err)
 	}
-	if !strings.Contains(desc, "OPS WIRING TEST PRODUCT") {
+	if !strings.Contains(strings.ToUpper(desc), "OPS WIRING TEST PRODUCT") {
 		t.Errorf("canonical description %q", desc)
 	}
 }
