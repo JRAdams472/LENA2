@@ -61,6 +61,25 @@ func TestEmitJSON(t *testing.T) {
 	}
 }
 
+func TestConnectErrorPaths(t *testing.T) {
+	// An unreachable DSN must fail cleanly with rc 1 in every subcommand —
+	// these are the error branches operators hit when the network or
+	// credentials are wrong, and they cover the connect+defer wiring.
+	bad := []string{"-dsn", "postgres://lena:wrong@127.0.0.1:1/lena?sslmode=disable&connect_timeout=1"}
+	if rc := Import(append([]string{"-archive", "/x.zip", "-type", "branded"}, bad...)); rc != 1 {
+		t.Errorf("import bad dsn: rc = %d, want 1", rc)
+	}
+	if rc := Activate(append([]string{"-op", "all", "-batch", "1"}, bad...)); rc != 1 {
+		t.Errorf("activate bad dsn: rc = %d, want 1", rc)
+	}
+	if rc := Map(bad); rc != 1 {
+		t.Errorf("map bad dsn: rc = %d, want 1", rc)
+	}
+	if rc := Link(bad); rc != 1 {
+		t.Errorf("link bad dsn: rc = %d, want 1", rc)
+	}
+}
+
 // TestPipelineEndToEnd runs the operator subcommands in production order
 // against a real database — the same wiring the distroless production image
 // executes. Each delegated engine has its own integration coverage; this
