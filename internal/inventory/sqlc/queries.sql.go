@@ -1338,6 +1338,186 @@ func (q *Queries) GetIngredientByID(ctx context.Context, ingredientID int64) (In
 	return i, err
 }
 
+const getIngredientNutrients = `-- name: GetIngredientNutrients :many
+SELECT n.ingredient_id, n.nutrient_id, t.name, t.unit, n.amount, n.basis_quantity, n.basis_unit_id
+FROM inventory.ingredient_nutrient n
+JOIN inventory.nutrient_type t ON t.nutrient_id = n.nutrient_id
+WHERE n.ingredient_id = $1
+`
+
+type GetIngredientNutrientsRow struct {
+	IngredientID  int64          `json:"ingredient_id"`
+	NutrientID    int64          `json:"nutrient_id"`
+	Name          string         `json:"name"`
+	Unit          pgtype.Text    `json:"unit"`
+	Amount        pgtype.Numeric `json:"amount"`
+	BasisQuantity pgtype.Numeric `json:"basis_quantity"`
+	BasisUnitID   int64          `json:"basis_unit_id"`
+}
+
+// One ingredient's nutrient panel with basis, for nutrition resolution
+// (LEN-200): ingredient-first lines use direct nutrient data when present.
+func (q *Queries) GetIngredientNutrients(ctx context.Context, ingredientID int64) ([]GetIngredientNutrientsRow, error) {
+	rows, err := q.db.Query(ctx, getIngredientNutrients, ingredientID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetIngredientNutrientsRow{}
+	for rows.Next() {
+		var i GetIngredientNutrientsRow
+		if err := rows.Scan(
+			&i.IngredientID,
+			&i.NutrientID,
+			&i.Name,
+			&i.Unit,
+			&i.Amount,
+			&i.BasisQuantity,
+			&i.BasisUnitID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getIngredientNutrientsBatch = `-- name: GetIngredientNutrientsBatch :many
+SELECT n.ingredient_id, n.nutrient_id, t.name, t.unit, n.amount, n.basis_quantity, n.basis_unit_id
+FROM inventory.ingredient_nutrient n
+JOIN inventory.nutrient_type t ON t.nutrient_id = n.nutrient_id
+WHERE n.ingredient_id = ANY($1::bigint[])
+`
+
+type GetIngredientNutrientsBatchRow struct {
+	IngredientID  int64          `json:"ingredient_id"`
+	NutrientID    int64          `json:"nutrient_id"`
+	Name          string         `json:"name"`
+	Unit          pgtype.Text    `json:"unit"`
+	Amount        pgtype.Numeric `json:"amount"`
+	BasisQuantity pgtype.Numeric `json:"basis_quantity"`
+	BasisUnitID   int64          `json:"basis_unit_id"`
+}
+
+// Batch form for plan-level nutrition aggregation.
+func (q *Queries) GetIngredientNutrientsBatch(ctx context.Context, ingredientIds []int64) ([]GetIngredientNutrientsBatchRow, error) {
+	rows, err := q.db.Query(ctx, getIngredientNutrientsBatch, ingredientIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetIngredientNutrientsBatchRow{}
+	for rows.Next() {
+		var i GetIngredientNutrientsBatchRow
+		if err := rows.Scan(
+			&i.IngredientID,
+			&i.NutrientID,
+			&i.Name,
+			&i.Unit,
+			&i.Amount,
+			&i.BasisQuantity,
+			&i.BasisUnitID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getIngredientPortions = `-- name: GetIngredientPortions :many
+SELECT ingredient_id, seq, amount, gram_weight, portion_description, measure_unit
+FROM inventory.ingredient_portion
+WHERE ingredient_id = $1
+ORDER BY seq
+`
+
+type GetIngredientPortionsRow struct {
+	IngredientID       int64          `json:"ingredient_id"`
+	Seq                int32          `json:"seq"`
+	Amount             pgtype.Numeric `json:"amount"`
+	GramWeight         pgtype.Numeric `json:"gram_weight"`
+	PortionDescription pgtype.Text    `json:"portion_description"`
+	MeasureUnit        pgtype.Text    `json:"measure_unit"`
+}
+
+// Portion rows bridging count/volume units to grams for one ingredient.
+func (q *Queries) GetIngredientPortions(ctx context.Context, ingredientID int64) ([]GetIngredientPortionsRow, error) {
+	rows, err := q.db.Query(ctx, getIngredientPortions, ingredientID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetIngredientPortionsRow{}
+	for rows.Next() {
+		var i GetIngredientPortionsRow
+		if err := rows.Scan(
+			&i.IngredientID,
+			&i.Seq,
+			&i.Amount,
+			&i.GramWeight,
+			&i.PortionDescription,
+			&i.MeasureUnit,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getIngredientPortionsBatch = `-- name: GetIngredientPortionsBatch :many
+SELECT ingredient_id, seq, amount, gram_weight, portion_description, measure_unit
+FROM inventory.ingredient_portion
+WHERE ingredient_id = ANY($1::bigint[])
+ORDER BY ingredient_id, seq
+`
+
+type GetIngredientPortionsBatchRow struct {
+	IngredientID       int64          `json:"ingredient_id"`
+	Seq                int32          `json:"seq"`
+	Amount             pgtype.Numeric `json:"amount"`
+	GramWeight         pgtype.Numeric `json:"gram_weight"`
+	PortionDescription pgtype.Text    `json:"portion_description"`
+	MeasureUnit        pgtype.Text    `json:"measure_unit"`
+}
+
+func (q *Queries) GetIngredientPortionsBatch(ctx context.Context, ingredientIds []int64) ([]GetIngredientPortionsBatchRow, error) {
+	rows, err := q.db.Query(ctx, getIngredientPortionsBatch, ingredientIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetIngredientPortionsBatchRow{}
+	for rows.Next() {
+		var i GetIngredientPortionsBatchRow
+		if err := rows.Scan(
+			&i.IngredientID,
+			&i.Seq,
+			&i.Amount,
+			&i.GramWeight,
+			&i.PortionDescription,
+			&i.MeasureUnit,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getIngredientsByIDs = `-- name: GetIngredientsByIDs :many
 SELECT ingredient_id, name, category_id, is_active, created_by, created_at, updated_by, updated_at, default_unit_id
 FROM inventory.ingredient
@@ -2134,6 +2314,47 @@ func (q *Queries) ListFoodNutrientsByItems(ctx context.Context, itemIds []int64)
 			&i.Amount,
 			&i.BasisQuantity,
 			&i.BasisUnitID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIngredientAliases = `-- name: ListIngredientAliases :many
+SELECT alias_id, ingredient_id, alias, source
+FROM inventory.ingredient_alias
+ORDER BY ingredient_id, alias_id
+`
+
+type ListIngredientAliasesRow struct {
+	AliasID      int64  `json:"alias_id"`
+	IngredientID int64  `json:"ingredient_id"`
+	Alias        string `json:"alias"`
+	Source       string `json:"source"`
+}
+
+// Every alias row with its owning ingredient, for the OCR import snapshot
+// (LEN-200). Aliases make USDA canonical forms and number variants resolve
+// on the exact-match path.
+func (q *Queries) ListIngredientAliases(ctx context.Context) ([]ListIngredientAliasesRow, error) {
+	rows, err := q.db.Query(ctx, listIngredientAliases)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListIngredientAliasesRow{}
+	for rows.Next() {
+		var i ListIngredientAliasesRow
+		if err := rows.Scan(
+			&i.AliasID,
+			&i.IngredientID,
+			&i.Alias,
+			&i.Source,
 		); err != nil {
 			return nil, err
 		}

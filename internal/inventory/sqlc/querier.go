@@ -85,6 +85,14 @@ type Querier interface {
 	GetCategoryByID(ctx context.Context, categoryID int64) (InventoryCategory, error)
 	GetFlavorProfileByID(ctx context.Context, flavorID int64) (InventoryFlavorProfile, error)
 	GetIngredientByID(ctx context.Context, ingredientID int64) (InventoryIngredient, error)
+	// One ingredient's nutrient panel with basis, for nutrition resolution
+	// (LEN-200): ingredient-first lines use direct nutrient data when present.
+	GetIngredientNutrients(ctx context.Context, ingredientID int64) ([]GetIngredientNutrientsRow, error)
+	// Batch form for plan-level nutrition aggregation.
+	GetIngredientNutrientsBatch(ctx context.Context, ingredientIds []int64) ([]GetIngredientNutrientsBatchRow, error)
+	// Portion rows bridging count/volume units to grams for one ingredient.
+	GetIngredientPortions(ctx context.Context, ingredientID int64) ([]GetIngredientPortionsRow, error)
+	GetIngredientPortionsBatch(ctx context.Context, ingredientIds []int64) ([]GetIngredientPortionsBatchRow, error)
 	GetIngredientsByIDs(ctx context.Context, ingredientIds []int64) ([]InventoryIngredient, error)
 	GetItemByID(ctx context.Context, itemID int64) (InventoryItem, error)
 	// Barcode lookup: the caller passes the normalized code plus their user id
@@ -114,6 +122,10 @@ type Querier interface {
 	ListFoodFlavorsByItems(ctx context.Context, itemIds []int64) ([]ListFoodFlavorsByItemsRow, error)
 	ListFoodNutrientsByItem(ctx context.Context, foodID int64) ([]ListFoodNutrientsByItemRow, error)
 	ListFoodNutrientsByItems(ctx context.Context, itemIds []int64) ([]ListFoodNutrientsByItemsRow, error)
+	// Every alias row with its owning ingredient, for the OCR import snapshot
+	// (LEN-200). Aliases make USDA canonical forms and number variants resolve
+	// on the exact-match path.
+	ListIngredientAliases(ctx context.Context) ([]ListIngredientAliasesRow, error)
 	ListIngredientAllergens(ctx context.Context, ingredientID int64) ([]InventoryIngredientAllergen, error)
 	ListIngredientAllergensByIngredients(ctx context.Context, ingredientIds []int64) ([]InventoryIngredientAllergen, error)
 	// Plain alphabetical paging for internal consumers (recipe import); ranked

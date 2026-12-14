@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/JRAdams472/LENA2/internal/analytics"
@@ -167,10 +168,14 @@ func (r *Resolver) Nutrition(ctx context.Context, args struct{ MealPlanID graphq
 
 	lines := expandPlanLines(slots, slotItems, recipes, recipeItems)
 
-	// Ingredient-keyed lines carry no nutrients themselves — resolve each
-	// to a representative branded item (preferred brand → household usual
-	// → first linked item). Unresolvable lines are skipped with a warning
-	// rather than silently dropped.
+	// Ingredient-keyed lines carry no item reference. Resolution order
+	// (LEN-200): the ingredient's own direct nutrient panel — populated
+	// from USDA Foundation/SR Legacy representatives — wins over any
+	// branded stand-in; the historical representative-item chain
+	// (household usual → first linked item) is the fallback when the
+	// ingredient has no direct data. Virtual negative item IDs carry
+	// ingredient lines through the shared aggregation math without
+	// colliding with real catalog rows.
 	itemLines := make([]planLine, 0, len(lines))
 	var resolveWarnings []string
 	ingredientIDs := distinctIDs(lines, func(l planLine) *int64 {
@@ -183,12 +188,33 @@ func (r *Resolver) Nutrition(ctx context.Context, args struct{ MealPlanID graphq
 	if err != nil {
 		return nil, err
 	}
+	// Skip the batch lookups entirely when no ingredient-keyed lines exist —
+	// branded-only plans must not pay for the ingredient panel queries.
+	var directNutrients map[int64][]inventory.IngredientNutrient
+	var directPortions map[int64][]inventory.IngredientPortion
+	if len(ingredientIDs) > 0 {
+		directNutrients, err = r.InventoryService.IngredientNutrientsBatch(ctx, ingredientIDs)
+		if err != nil {
+			return nil, err
+		}
+		directPortions, err = r.InventoryService.IngredientPortionsBatch(ctx, ingredientIDs)
+		if err != nil {
+			return nil, err
+		}
+	}
+	virtualIngredients := map[int64]int64{} // virtual item id -> ingredient id
 	for _, l := range lines {
 		if l.itemID != nil {
 			itemLines = append(itemLines, l)
 			continue
 		}
 		if l.ingredientID == nil {
+			continue
+		}
+		if panel := directNutrients[*l.ingredientID]; len(panel) > 0 {
+			virtualID := -*l.ingredientID
+			virtualIngredients[virtualID] = *l.ingredientID
+			itemLines = append(itemLines, planLine{itemID: &virtualID, unitID: l.unitID, qty: l.qty})
 			continue
 		}
 		rep, err := r.representativeItemForIngredient(ctx, u.HouseholdID, *l.ingredientID, u.UserID)
@@ -200,7 +226,7 @@ func (r *Resolver) Nutrition(ctx context.Context, args struct{ MealPlanID graphq
 			if in, ok := ingredients[*l.ingredientID]; ok {
 				name = in.Name
 			}
-			resolveWarnings = append(resolveWarnings, fmt.Sprintf("no linked item for ingredient %q; skipped in nutrition", name))
+			resolveWarnings = append(resolveWarnings, fmt.Sprintf("no linked item or direct nutrition for ingredient %q; skipped in nutrition", name))
 			continue
 		}
 		itemID := rep.ItemID
@@ -210,6 +236,47 @@ func (r *Resolver) Nutrition(ctx context.Context, args struct{ MealPlanID graphq
 	nutrientsByItem, itemMeta, unitMeta, err := r.nutritionInputs(ctx, itemLines)
 	if err != nil {
 		return nil, err
+	}
+
+	// Merge the virtual ingredient entries: direct panels as nutrients,
+	// portions as the count/volume-to-gram bridge. The canonical unit is
+	// gram because the panel's declared basis is per 100 g.
+	if len(virtualIngredients) > 0 {
+		var gramUnitID int64
+		for id, un := range unitMeta {
+			if un.Name == "gram" {
+				gramUnitID = id
+			}
+		}
+		for virtualID, ingredientID := range virtualIngredients {
+			for _, n := range directNutrients[ingredientID] {
+				nutrientsByItem[virtualID] = append(nutrientsByItem[virtualID], mealplan.NutrientBasis{
+					NutrientID:    n.NutrientID,
+					Name:          n.Name,
+					Unit:          n.Unit,
+					Amount:        n.Amount,
+					BasisQuantity: n.BasisQuantity,
+					BasisUnitID:   n.BasisUnitID,
+				})
+			}
+			meta := mealplan.NutritionItem{UnitID: gramUnitID, PortionGrams: map[string]float64{}}
+			for _, portion := range directPortions[ingredientID] {
+				if portion.GramWeight == nil || *portion.GramWeight <= 0 {
+					continue
+				}
+				if meta.DefaultPortionGrams == nil {
+					v := *portion.GramWeight
+					meta.DefaultPortionGrams = &v
+				}
+				if portion.MeasureUnit != "" {
+					meta.PortionGrams[strings.ToLower(portion.MeasureUnit)] = *portion.GramWeight
+				}
+				if portion.Description != "" {
+					meta.PortionGrams[strings.ToLower(portion.Description)] = *portion.GramWeight
+				}
+			}
+			itemMeta[virtualID] = meta
+		}
 	}
 
 	nutritionLines := make([]mealplan.NutritionLine, len(itemLines))

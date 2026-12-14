@@ -20,6 +20,14 @@ type CatalogIngredient interface {
 	Name() string
 }
 
+// AliasedIngredient is an optional CatalogIngredient extension (LEN-200):
+// ingredients carrying USDA canonical forms and number-variant aliases
+// resolve those phrasings on the exact-match path while still displaying
+// the canonical catalog name in suggestions.
+type AliasedIngredient interface {
+	Aliases() []string
+}
+
 // CatalogUnit is a canonical unit of measure.
 type CatalogUnit interface {
 	ID() string
@@ -69,11 +77,12 @@ type CatalogSnapshot struct {
 	Units       []CatalogUnit
 	Categories  []CatalogCategory
 
-	itemIndex       map[string][]CatalogItem
-	ingredientIndex map[string][]CatalogIngredient
-	unitByName      map[string]CatalogUnit
-	unitByAbbr      map[string]CatalogUnit
-	unitAliases     map[string]string // raw normalized form -> canonical unit name
+	itemIndex             map[string][]CatalogItem
+	ingredientIndex       map[string][]CatalogIngredient
+	sortedIngredientIndex map[string][]CatalogIngredient
+	unitByName            map[string]CatalogUnit
+	unitByAbbr            map[string]CatalogUnit
+	unitAliases           map[string]string // raw normalized form -> canonical unit name
 }
 
 // Suggestion is a candidate catalog match for an OCR'd ingredient.
@@ -110,15 +119,16 @@ func NewCatalogSnapshot(catalog Catalog) *CatalogSnapshot {
 	categories := catalog.Categories()
 
 	s := &CatalogSnapshot{
-		Items:           items,
-		Ingredients:     ingredients,
-		Units:           units,
-		Categories:      categories,
-		itemIndex:       make(map[string][]CatalogItem),
-		ingredientIndex: make(map[string][]CatalogIngredient),
-		unitByName:      make(map[string]CatalogUnit),
-		unitByAbbr:      make(map[string]CatalogUnit),
-		unitAliases:     buildUnitAliases(units),
+		Items:                 items,
+		Ingredients:           ingredients,
+		Units:                 units,
+		Categories:            categories,
+		itemIndex:             make(map[string][]CatalogItem),
+		ingredientIndex:       make(map[string][]CatalogIngredient),
+		sortedIngredientIndex: make(map[string][]CatalogIngredient),
+		unitByName:            make(map[string]CatalogUnit),
+		unitByAbbr:            make(map[string]CatalogUnit),
+		unitAliases:           buildUnitAliases(units),
 	}
 
 	for _, it := range items {
@@ -128,6 +138,30 @@ func NewCatalogSnapshot(catalog Catalog) *CatalogSnapshot {
 	for _, in := range ingredients {
 		key := NormalizeName(in.Name())
 		s.ingredientIndex[key] = append(s.ingredientIndex[key], in)
+		if sw := SortedWords(in.Name()); sw != "" {
+			if _, taken := s.sortedIngredientIndex[sw]; !taken {
+				s.sortedIngredientIndex[sw] = []CatalogIngredient{in}
+			}
+		}
+		// Aliased ingredients (LEN-200): USDA canonical forms and number
+		// variants resolve to the same ingredient on the exact path. The
+		// canonical name keeps index priority because it is inserted first.
+		if aliased, ok := in.(AliasedIngredient); ok {
+			for _, alias := range aliased.Aliases() {
+				akey := NormalizeName(alias)
+				if akey == "" || akey == key {
+					continue
+				}
+				if _, taken := s.ingredientIndex[akey]; !taken {
+					s.ingredientIndex[akey] = []CatalogIngredient{in}
+				}
+				if sw := SortedWords(alias); sw != "" {
+					if _, taken := s.sortedIngredientIndex[sw]; !taken {
+						s.sortedIngredientIndex[sw] = []CatalogIngredient{in}
+					}
+				}
+			}
+		}
 	}
 	for _, u := range units {
 		s.unitByName[strings.ToLower(u.Name())] = u
@@ -314,11 +348,63 @@ func MatchTextForRaw(raw string) string {
 // ExactIngredient reports whether the normalized query exactly matches a
 // generic ingredient in the snapshot — the ingredient fast path of
 // MatchItem, exported for database-candidate matching flows.
+//
+// When the literal query misses, one fallback strips leading/trailing
+// pure-preparation tokens and retries (LEN-200): recipes write the cook's
+// preparation into the ingredient text ("shredded cheddar cheese",
+// "garlic, minced") but the catalog correctly models the food itself.
+// The vocabulary is deliberately conservative — words that change what
+// the food IS (ground, dried, fresh, frozen) are never stripped.
 func (s *CatalogSnapshot) ExactIngredient(query string) (CatalogIngredient, bool) {
 	if ings, ok := s.ingredientIndex[query]; ok && len(ings) > 0 {
 		return ings[0], true
 	}
+	stripped := stripPreparationTokens(query)
+	if stripped != "" && stripped != query {
+		if ings, ok := s.ingredientIndex[stripped]; ok && len(ings) > 0 {
+			return ings[0], true
+		}
+	}
+	// Word-order fallback (LEN-200): the same token multiset in any order
+	// is the same food in practice — "cinnamon ground" is "ground
+	// cinnamon", "eggs large" is "large eggs". Still exact matching: every
+	// token must be present, none added, none missing.
+	for _, q := range []string{query, stripped} {
+		if q == "" {
+			continue
+		}
+		sw := SortedWords(q)
+		if ings, ok := s.sortedIngredientIndex[sw]; ok && len(ings) > 0 {
+			return ings[0], true
+		}
+	}
 	return nil, false
+}
+
+// preparationStripVocab is the closed set of pure-preparation words the
+// exact-ingredient fallback may drop. Every word here describes what the
+// cook did to the food, never what the food is — "ground" is excluded
+// because it carries identity for spices and meat, "dried"/"fresh"/
+// "frozen" because they distinguish genuinely different foods.
+var preparationStripVocab = map[string]bool{
+	"shredded": true, "chopped": true, "minced": true, "diced": true,
+	"sliced": true, "grated": true, "crushed": true, "melted": true,
+	"softened": true, "cubed": true, "peeled": true, "julienned": true,
+	"halved": true, "quartered": true, "beaten": true, "mashed": true,
+}
+
+// stripPreparationTokens removes leading and trailing preparation words.
+// Interior words stay — stripping inside a multi-word name could produce
+// phantom matches ("cheddar shredded cheese" is not a phrasing anyway).
+func stripPreparationTokens(query string) string {
+	tokens := strings.Fields(query)
+	for len(tokens) > 0 && preparationStripVocab[tokens[0]] {
+		tokens = tokens[1:]
+	}
+	for len(tokens) > 0 && preparationStripVocab[tokens[len(tokens)-1]] {
+		tokens = tokens[:len(tokens)-1]
+	}
+	return strings.Join(tokens, " ")
 }
 
 // ScoreItemCandidates runs the fuzzy matching pipeline over a bounded,

@@ -126,6 +126,10 @@ type ItemReader interface {
 	GetCategoriesByIDs(ctx context.Context, categoryIDs []int64) ([]inventory.Category, error)
 	ListFoodNutrientsByItem(ctx context.Context, itemID int64) ([]inventory.FoodNutrient, error)
 	ListFoodNutrientsByItems(ctx context.Context, itemIDs []int64) ([]inventory.FoodNutrient, error)
+	// Ingredient-direct nutrition (LEN-200): batch loads feeding the
+	// ingredient-first resolution path in meal-plan nutrition aggregation.
+	IngredientNutrientsBatch(ctx context.Context, ingredientIDs []int64) (map[int64][]inventory.IngredientNutrient, error)
+	IngredientPortionsBatch(ctx context.Context, ingredientIDs []int64) (map[int64][]inventory.IngredientPortion, error)
 	ListFoodFlavorsByItem(ctx context.Context, itemID int64) ([]inventory.FoodFlavor, error)
 	ListFoodFlavorsByItems(ctx context.Context, itemIDs []int64) ([]inventory.FoodFlavor, error)
 	GetIngredientByID(ctx context.Context, ingredientID int64) (inventory.Ingredient, error)

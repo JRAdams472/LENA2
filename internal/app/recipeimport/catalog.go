@@ -17,6 +17,7 @@ type InventoryReader interface {
 	CountIngredients(ctx context.Context) (int64, error)
 	GetItemByID(ctx context.Context, itemID int64) (inventory.Item, error)
 	GetIngredientByID(ctx context.Context, ingredientID int64) (inventory.Ingredient, error)
+	ListIngredientAliases(ctx context.Context) (map[int64][]string, error)
 	GetUnitByID(ctx context.Context, unitID int64) (inventory.Unit, error)
 	GetUnitByName(ctx context.Context, name string) (inventory.Unit, error)
 	// Bounded item-matching paths (LEN-198): exact normalized lookup and
@@ -31,10 +32,17 @@ func (u catalogUnit) ID() string           { return fmt.Sprintf("%d", u.inv.Unit
 func (u catalogUnit) Name() string         { return u.inv.Name }
 func (u catalogUnit) Abbreviation() string { return u.inv.Abbreviation }
 
-type catalogIngredient struct{ inv inventory.Ingredient }
+type catalogIngredient struct {
+	inv     inventory.Ingredient
+	aliases []string
+}
 
 func (i catalogIngredient) ID() string   { return fmt.Sprintf("%d", i.inv.IngredientID) }
 func (i catalogIngredient) Name() string { return i.inv.Name }
+
+// Aliases implements ocrimport.AliasedIngredient (LEN-200): USDA canonical
+// forms and number variants resolve on the exact-match path.
+func (i catalogIngredient) Aliases() []string { return i.aliases }
 
 // newCatalogSnapshot builds an ocrimport.CatalogSnapshot from the inventory
 // catalog. It pages through approved items and all ingredients.
@@ -62,6 +70,11 @@ func newCatalogSnapshot(ctx context.Context, inv InventoryReader) (*ocrimport.Ca
 	if totalIngs > maxInt32 {
 		totalIngs = maxInt32
 	}
+	// Aliases load once for the whole catalog — a few thousand rows at most.
+	aliasMap, err := inv.ListIngredientAliases(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list ingredient aliases: %w", err)
+	}
 	ingredients := make([]ocrimport.CatalogIngredient, 0, totalIngs)
 	for offset := int64(0); offset < totalIngs; offset += int64(pageSize) {
 		page, err := inv.ListIngredients(ctx, pageSize, int32(offset))
@@ -69,7 +82,7 @@ func newCatalogSnapshot(ctx context.Context, inv InventoryReader) (*ocrimport.Ca
 			return nil, fmt.Errorf("list ingredients page offset %d: %w", offset, err)
 		}
 		for _, in := range page {
-			ingredients = append(ingredients, catalogIngredient{inv: in})
+			ingredients = append(ingredients, catalogIngredient{inv: in, aliases: aliasMap[in.IngredientID]})
 		}
 	}
 
