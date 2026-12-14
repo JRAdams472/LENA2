@@ -53,6 +53,7 @@ type Querier interface {
 	DeleteIngredientRefsUsual(ctx context.Context, ingredientID int64) error
 	DeleteItem(ctx context.Context, itemID int64) (int64, error)
 	DeleteItemAllergen(ctx context.Context, arg DeleteItemAllergenParams) (int64, error)
+	DeleteItemLinkReview(ctx context.Context, itemID int64) error
 	DeleteNutrientType(ctx context.Context, nutrientID int64) (int64, error)
 	DemoteIngredientRefsEventRecipeItem(ctx context.Context, ingredientID pgtype.Int8) error
 	DemoteIngredientRefsGroceryLine(ctx context.Context, ingredientID pgtype.Int8) error
@@ -133,6 +134,8 @@ type Querier interface {
 	ListIngredients(ctx context.Context, arg ListIngredientsParams) ([]InventoryIngredient, error)
 	ListItemAllergens(ctx context.Context, itemID int64) ([]InventoryItemAllergen, error)
 	ListItemAllergensByItems(ctx context.Context, itemIds []int64) ([]InventoryItemAllergen, error)
+	// The P5 linking review queue: undecided rows with their candidates.
+	ListItemLinkReviews(ctx context.Context) ([]ListItemLinkReviewsRow, error)
 	// Items are visible when approved, or when the caller submitted them.
 	// Plain alphabetical paging for internal consumers (recipe import); ranked
 	// listing goes through SearchItems.
@@ -218,8 +221,13 @@ type Querier interface {
 	SelectItemCandidates(ctx context.Context, arg SelectItemCandidatesParams) ([]SelectItemCandidatesRow, error)
 	SetAllergenSuggestionStatus(ctx context.Context, arg SetAllergenSuggestionStatusParams) (InventoryAllergenSuggestion, error)
 	SetBrandStatus(ctx context.Context, arg SetBrandStatusParams) (int64, error)
-	// Writes the catalog-level item -> ingredient link.
+	// Writes the catalog-level item -> ingredient link. Admin mutations are
+	// human provenance: anything written through this path is 'admin' —
+	// distinct from seed curation and the auto_p5 engine.
 	SetItemIngredient(ctx context.Context, arg SetItemIngredientParams) (int64, error)
+	// Admin resolution writes the catalog link with 'admin' provenance —
+	// the human-reviewed tier distinct from both seed curation and auto_p5.
+	SetItemIngredientAdmin(ctx context.Context, arg SetItemIngredientAdminParams) error
 	SetItemStatus(ctx context.Context, arg SetItemStatusParams) (int64, error)
 	UpdateAllergen(ctx context.Context, arg UpdateAllergenParams) (InventoryAllergen, error)
 	UpdateBrand(ctx context.Context, arg UpdateBrandParams) (InventoryBrand, error)

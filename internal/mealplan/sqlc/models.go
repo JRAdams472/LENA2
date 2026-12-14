@@ -552,6 +552,7 @@ type InventoryItem struct {
 	ServingUnitID        pgtype.Int8        `json:"serving_unit_id"`
 	HouseholdServingText pgtype.Text        `json:"household_serving_text"`
 	IngredientsStatement pgtype.Text        `json:"ingredients_statement"`
+	IngredientLinkSource pgtype.Text        `json:"ingredient_link_source"`
 }
 
 type InventoryItemAllergen struct {
@@ -562,6 +563,13 @@ type InventoryItemAllergen struct {
 	CreatedAt  time.Time          `json:"created_at"`
 	UpdatedBy  pgtype.Text        `json:"updated_by"`
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
+type InventoryItemLinkReview struct {
+	ItemID     int64     `json:"item_id"`
+	Candidates []byte    `json:"candidates"`
+	Reason     string    `json:"reason"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 type InventoryItemSource struct {

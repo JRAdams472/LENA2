@@ -4,6 +4,7 @@ package inventory
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -2633,4 +2634,81 @@ func optInt64(v *int64) pgtype.Int8 {
 		return pgtype.Int8{}
 	}
 	return pgtype.Int8{Int64: *v, Valid: true}
+}
+
+// ItemLinkReview is one row of the P5 linking review queue — a catalog
+// item the deterministic linker refused to decide, with its candidate
+// ingredients for human resolution.
+type ItemLinkReview struct {
+	ItemID     int64
+	ItemName   string
+	BrandName  string
+	Reason     string
+	Candidates []ItemLinkCandidate
+	CreatedAt  time.Time
+}
+
+// ItemLinkCandidate is one plausible ingredient for a review row.
+type ItemLinkCandidate struct {
+	IngredientID int64
+	Name         string
+}
+
+// ListItemLinkReviews returns the whole queue — it is bounded by the
+// undecided population and replaced wholesale on each linker run.
+func (s *Service) ListItemLinkReviews(ctx context.Context) ([]ItemLinkReview, error) {
+	rows, err := s.q.ListItemLinkReviews(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list item link reviews: %w", err)
+	}
+	out := make([]ItemLinkReview, len(rows))
+	for i, r := range rows {
+		cands := []ItemLinkCandidate{}
+		if len(r.Candidates) > 0 {
+			var raw []struct {
+				IngredientID int64  `json:"ingredient_id"`
+				Name         string `json:"name"`
+			}
+			if err := json.Unmarshal(r.Candidates, &raw); err == nil {
+				for _, c := range raw {
+					cands = append(cands, ItemLinkCandidate{IngredientID: c.IngredientID, Name: c.Name})
+				}
+			}
+		}
+		out[i] = ItemLinkReview{
+			ItemID:     r.ItemID,
+			ItemName:   r.ItemName,
+			BrandName:  r.BrandName,
+			Reason:     r.Reason,
+			Candidates: cands,
+			CreatedAt:  r.CreatedAt,
+		}
+	}
+	return out, nil
+}
+
+// ResolveItemLinkReview is the human decision on one queue row: accept a
+// candidate (or any ingredient id — reviewers can correct beyond the
+// candidate list) to write the link with 'admin' provenance, or pass nil
+// to dismiss the row as not-linkable. Either way the row leaves the
+// queue; the next linker run may re-queue a dismissed row if evidence
+// changes, which is correct — dismissal is a decision about current
+// evidence, not a permanent ban.
+func (s *Service) ResolveItemLinkReview(ctx context.Context, itemID int64, ingredientID *int64, by string) error {
+	return dbtx.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		txs := s.WithTx(tx)
+		if ingredientID != nil {
+			if err := txs.q.SetItemIngredientAdmin(ctx, sqlc.SetItemIngredientAdminParams{
+				ItemID:       itemID,
+				IngredientID: pgtype.Int8{Int64: *ingredientID, Valid: true},
+				UpdatedBy:    textOrNull(by),
+			}); err != nil {
+				return fmt.Errorf("resolve item link review: %w", domainerr.FromStorage(err))
+			}
+		}
+		if err := txs.q.DeleteItemLinkReview(ctx, itemID); err != nil {
+			return fmt.Errorf("resolve item link review: %w", domainerr.FromStorage(err))
+		}
+		return nil
+	})
 }

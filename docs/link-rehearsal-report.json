@@ -1,0 +1,662 @@
+{
+  "linking": {
+    "itemsScanned": 106065,
+    "autoLinked": 4302,
+    "reviewQueued": 6869,
+    "noLink": 94894,
+    "alreadyLinked": 0,
+    "statementsParsed": 0,
+    "allergenSuggestionsWritten": 0,
+    "linksByRule": {
+      "exact_name": 669,
+      "head_dominance": 3479,
+      "head_dominance_specific": 154
+    },
+    "reviewReasons": {
+      "weak_evidence": 6869
+    },
+    "durationSeconds": 14.7004874
+  },
+  "linking_second_run": {
+    "itemsScanned": 106065,
+    "autoLinked": 0,
+    "reviewQueued": 6869,
+    "noLink": 94894,
+    "alreadyLinked": 4302,
+    "statementsParsed": 0,
+    "allergenSuggestionsWritten": 0,
+    "linksByRule": {},
+    "reviewReasons": {
+      "weak_evidence": 6869
+    },
+    "durationSeconds": 9.8679949
+  },
+  "coverage": {
+    "items_total": 106065,
+    "linked_before": 0,
+    "linked_after": 4302,
+    "linked_pct_after": 0.040560033941450996,
+    "auto_linked_pct_of_unlinked": 0.040560033941450996,
+    "review_queue_size": 6869,
+    "linked_by_category_top": {
+      "Bakery": 21,
+      "Dairy": 321,
+      "Meat": 26,
+      "Pantry": 3913,
+      "Produce": 21
+    }
+  },
+  "precision": {
+    "sample_size": 99,
+    "linked_in_sample": 7,
+    "correct": 7,
+    "wrong_link": 0,
+    "missed": 14,
+    "correct_unlinked": 78,
+    "precision": 1,
+    "recall": 0.3333333333333333,
+    "rows": [
+      {
+        "item_name": "Ahold  Honey Mustard",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Ahold 5 Cheese Pizza Ready To Bake",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Ahold Cocoa Almonds",
+        "expected_ingredient": "almonds",
+        "actual_ingredient": "almonds",
+        "verdict": "correct"
+      },
+      {
+        "item_name": "Ahold Honey Ham - Water Added",
+        "expected_ingredient": "ham",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Ahold Simply Enjoy Gourmet Spread Smoky Fig \u0026 Roasted Garlic",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Arnold Bread Jewish Rye Everything",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Back To Nature Gluten Free White Cheddar Rice Thin Crackers",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Barefoot Pinot Grigio  187",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Bear Naked Fit Almond Crisp 100% Natural Energy Cereal",
+        "expected_ingredient": "cereal",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Belluci Extra Virgin Olive Oil 100% Italian",
+        "expected_ingredient": "olive oil",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Betty Crocker Twin Pack Real Potatoes Scalloped 2 Pouches For 2 Meals - 2 Pk",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Boar's Head Sliced White American Cheese - 120 Ct",
+        "expected_ingredient": "american cheese",
+        "actual_ingredient": "american cheese",
+        "verdict": "correct"
+      },
+      {
+        "item_name": "Burt's Bees Daily Moisturizing Cream Sensitive",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Campbell's Go Soup Coconut Curry With Chicken \u0026 Shitake Mushrooms",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Campbell's Soup On The Go Chicken \u0026 Star Shaped Pasta Soup",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Cap'n Crunch's Peanut Butter Crunch Cereal",
+        "expected_ingredient": "cereal",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Careone Family Comb Set - 8 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Caress Velvet Bliss Ultra Silkening Beauty Bar - 6 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Cherrybrook Kitchen D.w. Sugar Cookie Mix",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Cracker Jack Popcorn Butter Toffee",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Doctor's Best Best Curcumin C3 Complex 1000mg Tablets - 120 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Ducal Refried Red Beans",
+        "expected_ingredient": "refried beans",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Earth Balance Natural Peanut Butter And Flaxseed Creamy",
+        "expected_ingredient": "peanut butter",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Earth's Best Organic Fruit Yogurt Smoothie Mixed Berry",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Every Man Jack Shave Cream",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Ferrara Vanilla Syrup",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Flour Gf Meal Hzlnut",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Freshpet Chilly Wags Natural Vanilla Flavor Frozen Treats For Dogs - 4 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Frigo Cheese Heads 100% Natural String Cheese Light - 12 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Garnier Nutritioniste Moisture Rescue Fresh Cleansing Foam",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "General Mills Sweet 'n Salty Honey Nut Chex Mix",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Gerber Graduates For Toddlers Lil' Meals Pasta Shells \u0026 Cheese",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Golden Krust Jamaican Style Spicy Beef Patties - 2 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Graeter's Ice Cream Peppermint Stick",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Guava",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Guida's Whole Milk",
+        "expected_ingredient": "milk",
+        "actual_ingredient": "milk",
+        "verdict": "correct"
+      },
+      {
+        "item_name": "Halls Menthol Cough Suppresant/oral Anesthetic Drops Honey-lemon - 30 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Heinz Tomato Ketchup - 2 Ct",
+        "expected_ingredient": "ketchup",
+        "actual_ingredient": "ketchup",
+        "verdict": "correct"
+      },
+      {
+        "item_name": "Honest Tea Peach White Tea",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Hood Latte Iced Coffee Drink Vanilla Latte",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Hostess Mini Muffins Chocolate Chip - 20 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "International Delight Coffee Creamer Irish Cream",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Kelapo Extra Virgin Coconut Oil Baking Sticks",
+        "expected_ingredient": "coconut oil",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Kraft Anything Dressing Honey Mustard",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Kraft Velveeta Shells \u0026 Cheese 2% Milk",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Lea \u0026 Perrins Marinade In-a-bag Cracked Peppercorn",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Lotrimin Ultra Antifungal Athlete's Foot Cream",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Manishchewitz Gluten Free Wide Egg Noodles",
+        "expected_ingredient": "egg noodles",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Margaret Holmes Peanut Patch Green Boiled Peanuts Hot \u0026 Spicy",
+        "expected_ingredient": "peanuts",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Mccormick Grill Mates Brown Sugar Bourbon Marinade",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Mom's Best Naturals Cereal Toasted Cinnamon Squares",
+        "expected_ingredient": "cereal",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Morton Kosher Salt Coarse",
+        "expected_ingredient": "kosher salt",
+        "actual_ingredient": "kosher salt",
+        "verdict": "correct"
+      },
+      {
+        "item_name": "Mueller Sport Care Basic Support Level Medium Elastic Knee Support",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Munchies Sandwich Crackers Cheddar Cheese On Golden Toast Crackers - 8 Pk",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Nabisco Ritz Bits Cheese Cracker Sandwiches",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Nakano Seasoned Rice Vinegar Original",
+        "expected_ingredient": "rice vinegar",
+        "actual_ingredient": "rice vinegar",
+        "verdict": "correct"
+      },
+      {
+        "item_name": "Nature Made Fish Oil 1200mg Omega-3 360mg Liquid Softgels Lemon Flavor - 60 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Nature's Way Forskohlii - 60 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Organix Smoothing Shea Butter Conditioner",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "P.f. Chang's Home Menu Meal For Two Beef With Broccoli",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Pamela's Chocolate Cake Mix",
+        "expected_ingredient": "cake mix",
+        "actual_ingredient": "cake mix",
+        "verdict": "correct"
+      },
+      {
+        "item_name": "Pamprin Maximum Strength Multi-symptom Menstrual Pain Relief",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Pasta Lensi Gigli #253",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Perry's Ice Cream Panda Paws",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Petmate Booda Bones Steak, Bacon \u0026 Chicken Flavors - 9 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Plums Black",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Powerbar Protein Plus High Protein Bar Vanilla Yogurt",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Premier Protein Crisp Crunchy Protein Bar Peanut Butter Caramel - 6 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Pure Protein Soft Baked Protein Bar Double Double Chocolate Vanilla Crunch",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Reese Mandarin Oranges Segments In Light Syrup",
+        "expected_ingredient": "mandarin oranges",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Rice A Roni Chicken Flavor Lower Sodium Rice",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Rice Bran Gluten Free Dinner Rolls Plain",
+        "expected_ingredient": "dinner rolls",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Rice Bran Gluten Free Mini Baguette",
+        "expected_ingredient": "baguette",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Rice Select Royal Blend Whole Grain",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Riceland American Jazmine Rice",
+        "expected_ingredient": "jasmine rice",
+        "actual_ingredient": "",
+        "verdict": "missed"
+      },
+      {
+        "item_name": "Rienzi White Clam Italian Style Pasta Sauce",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Ripken Power Shred Beef Jerky Teriyaki",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Roth Kase Mini Cheeseboard Kit Havarti, Gruyere \u0026 Pepper Jack - 3 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Ruffles Sour Cream \u0026 Onion Potato Chips",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Sally Hansen Nail Color Magnetic 903 Silver Elements",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Sapore Sensuale Cake Toasted Almond",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Scotch Removable Clear Mounting Squares - 35 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Similac Advance Infant Formula With Iron Milk-based/ready To Feed - 6 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Smart Living Charcoal Lighter Fluid",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Suave Naturals Moisturizing Body Wash Creamy Tropical Coconut",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Sundown Naturals Essential Electrolytes Tropical Punch, Watermelon And Fruit Punch Gummies",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "not_in_catalog"
+      },
+      {
+        "item_name": "T.g.i Friday's Poppers Cream Cheese Stuffed Jalapenos",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Tastykake Cream Filled Koffee Kake Cupcakes Family Pack - 12 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Tomy The First Years Gumdrop Orthodontic Pacifiers 6m+ - 2ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Triaminic Syrup Night Time Cold \u0026 Cough Grape 4oz",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Turkey Hill Premium Ice Cream Getrude Hawk Chocolates Box Of Chocolates",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Turkey Hill Premium Ice Cream Party Cake",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Twin Dragon Cookies Almond Chinese Style",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Twinings Of London Classics Lady Grey Tea - 20 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Udi's Soft N' Chewy Granola Bars Chocolate Chip - 5 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Uncle Ben's Roasted Garlic Ready Whole Grain Rice Medley",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Van De Kamp's Fillets Beer Battered - 10 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Velveeta Cheese",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Werther's Original Sugar Free Hard Candies",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      },
+      {
+        "item_name": "Zhena's Gypsy Tea Herbal Red Tea Sachets Fire Light Chai - 22 Ct",
+        "expected_ingredient": "",
+        "actual_ingredient": "",
+        "verdict": "correct_unlinked"
+      }
+    ]
+  },
+  "generated_at": "2026-12-14T07:26:13.7365386-08:00"
+}

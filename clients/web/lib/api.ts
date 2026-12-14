@@ -61,6 +61,7 @@ import {
   NotificationKind,
   Unit,
   Ingredient,
+  ItemLinkReview,
   Allergen,
   AllergenFlag,
   AllergenSuggestion,
@@ -3054,6 +3055,20 @@ export const api = {
   },
 
   // Admin: catalog-level item -> ingredient link (null clears).
+  getItemLinkReviews: async (): Promise<ItemLinkReview[]> => {
+    const data = await request<{ itemLinkReviews: ItemLinkReview[] }>(
+      `query { itemLinkReviews { itemId itemName brandName reason createdAt candidates { ingredientId name } } }`
+    );
+    return data.itemLinkReviews;
+  },
+
+  resolveItemLinkReview: async (itemId: number, ingredientId: number | null): Promise<void> => {
+    await request<{ resolveItemLinkReview: boolean }>(
+      `mutation ($itemId: ID!, $ingredientId: ID) { resolveItemLinkReview(itemId: $itemId, ingredientId: $ingredientId) }`,
+      { itemId: String(itemId), ingredientId: ingredientId == null ? null : String(ingredientId) }
+    );
+  },
+
   setItemIngredient: async (itemId: number, ingredientId: number | null): Promise<void> => {
     await request<{ setItemIngredient: boolean }>(
       `mutation ($itemId: ID!, $ingredientId: ID) { setItemIngredient(itemId: $itemId, ingredientId: $ingredientId) }`,

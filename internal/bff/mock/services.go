@@ -1895,6 +1895,21 @@ func (mr *MockIngredientLinkerMockRecorder) GetOrCreateIngredient(ctx, name, cat
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOrCreateIngredient", reflect.TypeOf((*MockIngredientLinker)(nil).GetOrCreateIngredient), ctx, name, categoryID, defaultUnitID, by)
 }
 
+// ListItemLinkReviews mocks base method.
+func (m *MockIngredientLinker) ListItemLinkReviews(ctx context.Context) ([]inventory.ItemLinkReview, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListItemLinkReviews", ctx)
+	ret0, _ := ret[0].([]inventory.ItemLinkReview)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListItemLinkReviews indicates an expected call of ListItemLinkReviews.
+func (mr *MockIngredientLinkerMockRecorder) ListItemLinkReviews(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListItemLinkReviews", reflect.TypeOf((*MockIngredientLinker)(nil).ListItemLinkReviews), ctx)
+}
+
 // MergeIngredients mocks base method.
 func (m *MockIngredientLinker) MergeIngredients(ctx context.Context, sourceID, targetID int64) error {
 	m.ctrl.T.Helper()
@@ -1907,6 +1922,20 @@ func (m *MockIngredientLinker) MergeIngredients(ctx context.Context, sourceID, t
 func (mr *MockIngredientLinkerMockRecorder) MergeIngredients(ctx, sourceID, targetID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MergeIngredients", reflect.TypeOf((*MockIngredientLinker)(nil).MergeIngredients), ctx, sourceID, targetID)
+}
+
+// ResolveItemLinkReview mocks base method.
+func (m *MockIngredientLinker) ResolveItemLinkReview(ctx context.Context, itemID int64, ingredientID *int64, by string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResolveItemLinkReview", ctx, itemID, ingredientID, by)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ResolveItemLinkReview indicates an expected call of ResolveItemLinkReview.
+func (mr *MockIngredientLinkerMockRecorder) ResolveItemLinkReview(ctx, itemID, ingredientID, by any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResolveItemLinkReview", reflect.TypeOf((*MockIngredientLinker)(nil).ResolveItemLinkReview), ctx, itemID, ingredientID, by)
 }
 
 // SetItemIngredient mocks base method.
@@ -3553,6 +3582,21 @@ func (mr *MockInventoryServiceMockRecorder) ListItemAllergensByItems(ctx, itemID
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListItemAllergensByItems", reflect.TypeOf((*MockInventoryService)(nil).ListItemAllergensByItems), ctx, itemIDs)
 }
 
+// ListItemLinkReviews mocks base method.
+func (m *MockInventoryService) ListItemLinkReviews(ctx context.Context) ([]inventory.ItemLinkReview, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListItemLinkReviews", ctx)
+	ret0, _ := ret[0].([]inventory.ItemLinkReview)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListItemLinkReviews indicates an expected call of ListItemLinkReviews.
+func (mr *MockInventoryServiceMockRecorder) ListItemLinkReviews(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListItemLinkReviews", reflect.TypeOf((*MockInventoryService)(nil).ListItemLinkReviews), ctx)
+}
+
 // ListNutrientTypes mocks base method.
 func (m *MockInventoryService) ListNutrientTypes(ctx context.Context) ([]inventory.NutrientType, error) {
 	m.ctrl.T.Helper()
@@ -3715,6 +3759,20 @@ func (m *MockInventoryService) ResolveItemIngredients(ctx context.Context, house
 func (mr *MockInventoryServiceMockRecorder) ResolveItemIngredients(ctx, householdID, itemIDs any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResolveItemIngredients", reflect.TypeOf((*MockInventoryService)(nil).ResolveItemIngredients), ctx, householdID, itemIDs)
+}
+
+// ResolveItemLinkReview mocks base method.
+func (m *MockInventoryService) ResolveItemLinkReview(ctx context.Context, itemID int64, ingredientID *int64, by string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResolveItemLinkReview", ctx, itemID, ingredientID, by)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ResolveItemLinkReview indicates an expected call of ResolveItemLinkReview.
+func (mr *MockInventoryServiceMockRecorder) ResolveItemLinkReview(ctx, itemID, ingredientID, by any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResolveItemLinkReview", reflect.TypeOf((*MockInventoryService)(nil).ResolveItemLinkReview), ctx, itemID, ingredientID, by)
 }
 
 // SearchBrands mocks base method.

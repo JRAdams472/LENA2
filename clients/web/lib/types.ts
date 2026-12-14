@@ -214,6 +214,22 @@ export interface Ingredient {
   allergyWarnings?: AllergyWarning[];
 }
 
+// One row of the P5 linking review queue — a catalog item the
+// deterministic linker refused to decide, with its candidates.
+export interface ItemLinkCandidate {
+  ingredientId: number;
+  name: string;
+}
+
+export interface ItemLinkReview {
+  itemId: number;
+  itemName: string;
+  brandName: string;
+  reason: string;
+  candidates: ItemLinkCandidate[];
+  createdAt: string;
+}
+
 // An allergen from the registry — the taxonomy member records and
 // entity flags both key on.
 export interface Allergen {

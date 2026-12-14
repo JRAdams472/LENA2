@@ -574,6 +574,20 @@ func (mr *MockQuerierMockRecorder) DeleteItemAllergen(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteItemAllergen", reflect.TypeOf((*MockQuerier)(nil).DeleteItemAllergen), ctx, arg)
 }
 
+// DeleteItemLinkReview mocks base method.
+func (m *MockQuerier) DeleteItemLinkReview(ctx context.Context, itemID int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteItemLinkReview", ctx, itemID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteItemLinkReview indicates an expected call of DeleteItemLinkReview.
+func (mr *MockQuerierMockRecorder) DeleteItemLinkReview(ctx, itemID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteItemLinkReview", reflect.TypeOf((*MockQuerier)(nil).DeleteItemLinkReview), ctx, itemID)
+}
+
 // DeleteNutrientType mocks base method.
 func (m *MockQuerier) DeleteNutrientType(ctx context.Context, nutrientID int64) (int64, error) {
 	m.ctrl.T.Helper()
@@ -1305,6 +1319,21 @@ func (mr *MockQuerierMockRecorder) ListItemAllergensByItems(ctx, itemIds any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListItemAllergensByItems", reflect.TypeOf((*MockQuerier)(nil).ListItemAllergensByItems), ctx, itemIds)
 }
 
+// ListItemLinkReviews mocks base method.
+func (m *MockQuerier) ListItemLinkReviews(ctx context.Context) ([]sqlc.ListItemLinkReviewsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListItemLinkReviews", ctx)
+	ret0, _ := ret[0].([]sqlc.ListItemLinkReviewsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListItemLinkReviews indicates an expected call of ListItemLinkReviews.
+func (mr *MockQuerierMockRecorder) ListItemLinkReviews(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListItemLinkReviews", reflect.TypeOf((*MockQuerier)(nil).ListItemLinkReviews), ctx)
+}
+
 // ListItems mocks base method.
 func (m *MockQuerier) ListItems(ctx context.Context, arg sqlc.ListItemsParams) ([]sqlc.InventoryItem, error) {
 	m.ctrl.T.Helper()
@@ -1729,6 +1758,20 @@ func (m *MockQuerier) SetItemIngredient(ctx context.Context, arg sqlc.SetItemIng
 func (mr *MockQuerierMockRecorder) SetItemIngredient(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetItemIngredient", reflect.TypeOf((*MockQuerier)(nil).SetItemIngredient), ctx, arg)
+}
+
+// SetItemIngredientAdmin mocks base method.
+func (m *MockQuerier) SetItemIngredientAdmin(ctx context.Context, arg sqlc.SetItemIngredientAdminParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetItemIngredientAdmin", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetItemIngredientAdmin indicates an expected call of SetItemIngredientAdmin.
+func (mr *MockQuerierMockRecorder) SetItemIngredientAdmin(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetItemIngredientAdmin", reflect.TypeOf((*MockQuerier)(nil).SetItemIngredientAdmin), ctx, arg)
 }
 
 // SetItemStatus mocks base method.

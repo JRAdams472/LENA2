@@ -126,6 +126,10 @@ type Query {
   # admin accepts or dismisses. status filters to pending/accepted/
   # dismissed; unset returns the whole queue.
   allergenSuggestions(status: String): [AllergenSuggestion!]! @admin
+  # The P5 product-to-ingredient linking review queue — rows the
+  # deterministic linker refused to decide, with their candidates.
+  # Admin only: resolution writes catalog ingredient links.
+  itemLinkReviews: [ItemLinkReview!]! @admin
   units: [Unit!]!
   recipe(id: ID!): Recipe
   scaledRecipe(id: ID!, servings: Int!): Recipe
@@ -335,6 +339,10 @@ type Mutation {
   mergeIngredient(fromId: ID!, intoId: ID!): Boolean! @admin
   # Admin: writes the catalog-level item -> ingredient link (null clears).
   setItemIngredient(itemId: ID!, ingredientId: ID): Boolean! @admin
+  # Resolves one linking review row: pass an ingredient id to accept
+  # (writes the catalog link with admin provenance) or null to dismiss
+  # the row as not-linkable. Either way the row leaves the queue.
+  resolveItemLinkReview(itemId: ID!, ingredientId: ID): Boolean! @admin
   # Household remap — this item is a different ingredient for us (null
   # clears the override, restoring the catalog link).
   setHouseholdItemIngredient(itemId: ID!, ingredientId: ID): Boolean!
@@ -873,6 +881,22 @@ type AllergenSuggestion {
   rationale: String
   status: String!
   reviewedAt: String
+}
+
+# One row of the P5 linking review queue: the item the deterministic
+# linker could not decide, why, and the candidate ingredients it found.
+type ItemLinkReview {
+  itemId: ID!
+  itemName: String!
+  brandName: String!
+  reason: String!
+  candidates: [ItemLinkCandidate!]!
+  createdAt: String!
+}
+
+type ItemLinkCandidate {
+  ingredientId: ID!
+  name: String!
 }
 
 # A conflict between an entity's allergen set and one household member's

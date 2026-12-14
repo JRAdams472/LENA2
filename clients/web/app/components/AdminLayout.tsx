@@ -100,6 +100,7 @@ const CORE_NAV: NavEntry[] = [
       { label: "Ingredients", href: "/member/inventory/ingredients", adminOnly: true },
       { label: "Allergens", href: "/member/inventory/allergens", adminOnly: true },
       { label: "Allergen Suggestions", href: "/member/inventory/allergen-suggestions", adminOnly: true },
+      { label: "Link Review", href: "/member/inventory/item-link-review", adminOnly: true },
       { label: "Brands", href: "/member/inventory/brands", adminOnly: true },
       { label: "Categories", href: "/member/inventory/categories", adminOnly: true },
       { label: "Food Flavors", href: "/member/inventory/food-flavors", adminOnly: true },
