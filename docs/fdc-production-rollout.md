@@ -38,11 +38,11 @@ the sequenced master runbook:
 Acquire the three USDA FoodData Central archives (operator workstation, not
 the VPS — the extraction streams from zip, nothing is uncompressed to disk):
 
-| archive | rows (approx) | zip size |
+| archive | rows staged (rehearsal) | zip size |
 |---|---:|---:|
-| `FoodData_Central_branded_food_json_2026-10-29.zip` | ~1.2M | 196 MB |
-| `FoodData_Central_sr_legacy_food_json_2018-04.zip` | ~7.8k | 13 MB |
-| `FoodData_Central_foundation_food_json_2026-10-29.zip` | ~1.1k | 0.7 MB |
+| `FoodData_Central_branded_food_json_2026-10-29.zip` | 434,001 | 196 MB |
+| `FoodData_Central_sr_legacy_food_json_2018-04.zip` | 7,793 | 13 MB |
+| `FoodData_Central_foundation_food_json_2026-10-29.zip` | 424 | 0.7 MB |
 
 Verify SHA-256 against the values recorded at rehearsal time (see §9), then
 copy to the VPS:
@@ -66,11 +66,15 @@ pipeline containers — they mount it `:ro`.
 - Migrations are current — `db-migrate` ran as part of that deploy. Confirm:
   ```bash
   sudo docker exec lena2-db-1 psql -U lena -d lena -tAc \
-    "SELECT max(version) FROM schema_migrations"   # expect 67 or higher
+    "SELECT max(version) FROM schema_migrations"   # expect 68 or higher
   ```
+  Migration 68 (`item_source.item_id` index) is load-bearing for the link
+  step — without it the linking scan never finishes at production scale
+  (§9.6). If the deployed image predates it, deploy first.
 - A verified encrypted backup exists from the same day (see §3).
-- The VPS has at least 15 GB free disk for staging growth (see §9 for the
-  rehearsal-measured figure).
+- The VPS has at least 5 GB free disk: measured database growth is ~1.65
+  GB, the archives need ~210 MB alongside it, and each backup artifact is
+  ~100 MB post-import (§9.3).
 
 ## 3. Backup before import
 
