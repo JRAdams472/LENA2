@@ -62,3 +62,6 @@ uat-shots/
 clients/mobile/mobile-shots/
 clients/mobile/drive-log.txt
 clients/mobile/perm-dialog.png
+.env.p6rehearsal
+docs/p6rehearsal-driver.log
+len201-proof/
