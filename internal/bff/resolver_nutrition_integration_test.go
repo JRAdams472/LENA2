@@ -602,6 +602,42 @@ func TestMealSlotNutritionScalesRecipeServings(t *testing.T) {
 	assert.InDelta(t, 1, res.Completeness.Fraction, 0.0001)
 }
 
+func TestMealSlotNutritionHonorsRecipeOverrides(t *testing.T) {
+	ctx := context.Background()
+	pool, err := testutil.SharedTestDB(t, ctx)
+	require.NoError(t, err)
+	h := setupNutritionHarness(t)
+
+	var spinachID int64
+	require.NoError(t, pool.QueryRow(ctx, `SELECT ingredient_id FROM inventory.ingredient WHERE name = 'spinach'`).Scan(&spinachID))
+	recipeSpinach := seedNutritionItem(t, ctx, pool, "LEN223 Recipe Spinach", spinachID)
+	overrideSpinach := seedNutritionItem(t, ctx, pool, "LEN223 Override Spinach", spinachID)
+	setItemCaloriesPer100g(t, ctx, pool, recipeSpinach, 250)
+	setItemCaloriesPer100g(t, ctx, pool, overrideSpinach, 100)
+	recipeID := seedRecipe(t, ctx, pool, "LEN223 Override Meal Recipe", 2, []seedRecipeLine{
+		{itemID: recipeSpinach, ingredientID: &spinachID, quantity: 400, unit: "gram"},
+	})
+
+	slotID, err := strconv.ParseInt(h.slotID, 10, 64)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE mealplan.meal_slot SET recipe_id = $1, servings = 2 WHERE slot_id = $2`, recipeID, slotID)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `
+		INSERT INTO mealplan.meal_slot_item (slot_id, item_id, ingredient_id, quantity, unit_id, is_from_recipe, created_by)
+		VALUES ($1, $2, $3, 100, $4, true, 'nutrition-test')`,
+		slotID, overrideSpinach, spinachID, unitID(t, ctx, pool, "gram"))
+	require.NoError(t, err)
+
+	// The override replaces the recipe's 1000 kcal line outright; it is not
+	// additive. 100 g at 100 kcal/100 g leaves exactly 100 kcal for the meal.
+	res := h.mealSlotNutrition(t)
+	require.Empty(t, res.Warnings)
+	assert.InDelta(t, 100, totalsAmount(res, "Calories"), 0.001)
+	assert.InDelta(t, 100, res.Completeness.CoveredMassGrams, 0.001)
+	assert.InDelta(t, 100, res.Completeness.TotalMassGrams, 0.001)
+	assert.InDelta(t, 1, res.Completeness.Fraction, 0.0001)
+}
+
 func unitID(t *testing.T, ctx context.Context, pool *pgxpool.Pool, name string) int64 {
 	t.Helper()
 	var id int64
