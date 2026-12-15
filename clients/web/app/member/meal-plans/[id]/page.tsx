@@ -28,6 +28,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import CheckIcon from "@mui/icons-material/Check";
 import PrintIcon from "@mui/icons-material/Print";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import LocalFireDepartmentOutlinedIcon from "@mui/icons-material/LocalFireDepartmentOutlined";
 import Autocomplete from "@mui/material/Autocomplete";
 import * as aiSuggest from "@/lib/ai/suggest";
 import { useLocalEngineReady } from "@/lib/ai/engineStore";
@@ -37,17 +38,26 @@ import { brandedName, brandSuffix, fmtDate, fmtQty } from "@/lib/format";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
 import RecipeAutocomplete from "@/app/components/RecipeAutocomplete";
 import { RecipeCardButton } from "@/app/components/RecipeCardDialog";
+import NutritionTotalsDialog from "@/app/components/NutritionTotalsDialog";
 import {
   MealPlan,
   MealSlot,
   MealSlotItem,
   MealPlanSuggestion,
   Recipe,
-  MealPlanNutrition,
   Brand,
 } from "@/lib/types";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY_NAMES_FULL = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
 const MEAL_TYPES = ["Breakfast", "Lunch", "Dinner"];
 const MEAL_TYPE_IDS = [0, 1, 2];
 
@@ -289,7 +299,8 @@ function SlotDialog({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mealPlan", planId] });
-      queryClient.invalidateQueries({ queryKey: ["mealPlanNutrition", planId] });
+      queryClient.invalidateQueries({ queryKey: ["mealSlotNutrition"] });
+      queryClient.invalidateQueries({ queryKey: ["mealPlanDayNutrition"] });
       onClose();
     },
   });
@@ -299,7 +310,8 @@ function SlotDialog({
       slot ? api.deleteMealSlot(slot.mealPlanID, slot.mealSlotID) : Promise.resolve(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mealPlan", planId] });
-      queryClient.invalidateQueries({ queryKey: ["mealPlanNutrition", planId] });
+      queryClient.invalidateQueries({ queryKey: ["mealSlotNutrition"] });
+      queryClient.invalidateQueries({ queryKey: ["mealPlanDayNutrition"] });
       onClose();
     },
   });
@@ -641,70 +653,6 @@ function SlotDialog({
   );
 }
 
-// The engine emits one raw line per skipped ingredient ("no linked item
-// for ingredient "shallot"; skipped in nutrition") — noisy and jargon-y.
-// Collapse those into a single friendly sentence that still names the
-// ingredients; unrelated warnings pass through deduplicated.
-const NO_LINKED_ITEM_RE =
-  /no linked item for ingredient "([^"]+)"; skipped in nutrition/;
-
-function humanizeNutritionWarnings(warnings: string[] | undefined): string[] {
-  const missing: string[] = [];
-  const other = new Set<string>();
-  for (const w of warnings ?? []) {
-    const m = NO_LINKED_ITEM_RE.exec(w);
-    if (m) {
-      if (!missing.includes(m[1])) missing.push(m[1]);
-    } else {
-      other.add(w);
-    }
-  }
-  const out = [...other];
-  if (missing.length === 1) {
-    out.push(
-      `1 ingredient couldn't be counted in the nutrition totals (${missing[0]} has no linked pantry item).`
-    );
-  } else if (missing.length > 1) {
-    out.push(
-      `${missing.length} ingredients couldn't be counted in the nutrition totals (${missing.join(", ")} — no linked pantry item).`
-    );
-  }
-  return out;
-}
-
-function NutritionPanel({ nutrition }: { nutrition: MealPlanNutrition }) {
-  return (
-    <Box>
-      <Typography variant="h5" gutterBottom>
-        Nutrition
-      </Typography>
-      {humanizeNutritionWarnings(nutrition.warnings).map((w) => (
-        <Typography key={w} variant="body2" color="warning.main">
-          {w}
-        </Typography>
-      ))}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-          gap: 2,
-        }}
-      >
-        {nutrition.dailyTotals.map((day) => (
-          <Paper key={day.dayOfWeek} sx={{ p: 2 }}>
-            <Typography variant="h6">{DAY_NAMES[day.dayOfWeek]}</Typography>
-            {day.nutrients.map((n) => (
-              <Typography key={n.nutrientId} variant="body2">
-                {n.nutrientName}: {Number(n.amount).toFixed(2)} {n.unitOfMeasure}
-              </Typography>
-            ))}
-          </Paper>
-        ))}
-      </Box>
-    </Box>
-  );
-}
-
 export default function MealPlanDetailPage({
   params,
 }: {
@@ -715,6 +663,11 @@ export default function MealPlanDetailPage({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [slotDialog, setSlotDialog] = useState<SlotDialogState | null>(null);
+  const [nutritionDialog, setNutritionDialog] = useState<
+    | { kind: "meal"; slotId: number; day: number; mealType: number; recipeName: string | null }
+    | { kind: "day"; day: number }
+    | null
+  >(null);
   const [slotDirty, setSlotDirty] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<MealPlanSuggestion[] | null>(null);
@@ -756,7 +709,8 @@ export default function MealPlanDetailPage({
     },
     onSuccess: (_, s) => {
       queryClient.invalidateQueries({ queryKey: ["mealPlan", planId] });
-      queryClient.invalidateQueries({ queryKey: ["mealPlanNutrition", planId] });
+      queryClient.invalidateQueries({ queryKey: ["mealSlotNutrition"] });
+      queryClient.invalidateQueries({ queryKey: ["mealPlanDayNutrition"] });
       // The card stays with an "Added" state rather than vanishing —
       // silent disappearance read as the click not registering.
       setAddedSuggestions((prev) =>
@@ -770,9 +724,24 @@ export default function MealPlanDetailPage({
     queryFn: () => api.getMealPlan(planId),
   });
 
-  const nutritionQuery = useQuery({
-    queryKey: ["mealPlanNutrition", planId],
-    queryFn: () => api.getMealPlanNutrition(planId),
+  // The per-meal/per-day nutrition popups share one lazy query — the key
+  // follows whichever target is open, so closing and reopening the same
+  // target is served from cache.
+  const nutritionDialogQuery = useQuery({
+    queryKey:
+      nutritionDialog?.kind === "meal"
+        ? ["mealSlotNutrition", nutritionDialog.slotId]
+        : ["mealPlanDayNutrition", planId, nutritionDialog?.kind === "day" ? nutritionDialog.day : null],
+    queryFn: () => {
+      if (nutritionDialog?.kind === "meal") {
+        return api.getMealSlotNutrition(nutritionDialog.slotId);
+      }
+      if (nutritionDialog?.kind === "day") {
+        return api.getMealPlanDayNutrition(planId, nutritionDialog.day);
+      }
+      return Promise.reject(new Error("no nutrition target"));
+    },
+    enabled: nutritionDialog != null,
   });
 
   const generateGroceryListMutation = useMutation({
@@ -832,7 +801,8 @@ export default function MealPlanDetailPage({
         `Copied ${count} meal${count === 1 ? "" : "s"} from last week.`
       );
       queryClient.invalidateQueries({ queryKey: ["mealPlan", planId] });
-      queryClient.invalidateQueries({ queryKey: ["mealPlanNutrition", planId] });
+      queryClient.invalidateQueries({ queryKey: ["mealSlotNutrition"] });
+      queryClient.invalidateQueries({ queryKey: ["mealPlanDayNutrition"] });
     },
   });
   const handleCopyLastWeek = () => {
@@ -878,11 +848,6 @@ export default function MealPlanDetailPage({
     return name + qty;
   };
 
-  const mealNutrition = (day: number, mealType: number) =>
-    nutritionQuery.data?.meals.find(
-      (m) => m.dayOfWeek === day && m.mealType === mealType
-    );
-
   // Backdrop/Escape close while the form is dirty asks before discarding.
   const tryCloseSlotDialog = () => {
     if (slotDirty) {
@@ -897,7 +862,6 @@ export default function MealPlanDetailPage({
 
   const renderSlotCell = (day: number, mt: number) => {
     const slot = findSlot(day, mt);
-    const nut = mealNutrition(day, mt);
     const openEditor = () =>
       setSlotDialog({ open: true, day, mealType: mt, slot });
     return (
@@ -966,6 +930,28 @@ export default function MealPlanDetailPage({
           {slot && (
             <IconButton
               size="small"
+              aria-label={`Nutrition for ${DAY_NAMES[day]} ${MEAL_TYPES[mt]}`}
+              onClick={() =>
+                setNutritionDialog({
+                  kind: "meal",
+                  slotId: slot.mealSlotID,
+                  day,
+                  mealType: mt,
+                  recipeName: slot.recipe?.recipeName ?? null,
+                })
+              }
+              sx={{
+                flexShrink: 0,
+                mt: -0.5,
+                "@media print": { display: "none" },
+              }}
+            >
+              <LocalFireDepartmentOutlinedIcon fontSize="small" />
+            </IconButton>
+          )}
+          {slot && (
+            <IconButton
+              size="small"
               aria-label={`Edit ${DAY_NAMES[day]} ${MEAL_TYPES[mt]}`}
               onClick={openEditor}
               sx={{
@@ -999,15 +985,6 @@ export default function MealPlanDetailPage({
                 sx={{ mr: 0.5, mb: 0.5 }}
               />
             ))}
-          </Box>
-        )}
-        {nut && nut.nutrients.length > 0 && (
-          <Box sx={{ mt: 0.5, "@media print": { display: "none" } }}>
-            <Typography variant="caption" color="text.secondary">
-              {nut.nutrients
-                .map((n) => `${n.nutrientName}: ${Number(n.amount).toFixed(1)}`)
-                .join(", ")}
-            </Typography>
           </Box>
         )}
       </Paper>
@@ -1253,12 +1230,22 @@ export default function MealPlanDetailPage({
           >
             {DAY_NAMES.map((name, day) => (
               <Paper key={name} variant="outlined" sx={{ p: 1.5 }}>
-                <Typography
-                  variant="subtitle2"
-                  sx={{ fontWeight: 700 }}
-                >
-                  {name}
-                </Typography>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
+                  <Typography
+                    variant="subtitle2"
+                    sx={{ fontWeight: 700 }}
+                  >
+                    {name}
+                  </Typography>
+                  <IconButton
+                    size="small"
+                    aria-label={`${name} nutrition`}
+                    onClick={() => setNutritionDialog({ kind: "day", day })}
+                    sx={{ p: 0.25, "@media print": { display: "none" } }}
+                  >
+                    <LocalFireDepartmentOutlinedIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </Box>
                 <Typography
                   variant="caption"
                   color="text.secondary"
@@ -1317,7 +1304,17 @@ export default function MealPlanDetailPage({
             {DAY_NAMES.map((name, day) => (
               <Fragment key={name}>
                 <Box>
-                  <Box sx={{ fontWeight: 700 }}>{DAY_NAMES[day]}</Box>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
+                    <Box sx={{ fontWeight: 700 }}>{DAY_NAMES[day]}</Box>
+                    <IconButton
+                      size="small"
+                      aria-label={`${DAY_NAMES[day]} nutrition`}
+                      onClick={() => setNutritionDialog({ kind: "day", day })}
+                      sx={{ p: 0.25, "@media print": { display: "none" } }}
+                    >
+                      <LocalFireDepartmentOutlinedIcon sx={{ fontSize: 16 }} />
+                    </IconButton>
+                  </Box>
                   <Typography variant="caption" color="text.secondary">
                     {dayHeaderLabel(plan, day)}
                   </Typography>
@@ -1329,11 +1326,29 @@ export default function MealPlanDetailPage({
         )}
       </Paper>
 
-      {nutritionQuery.data && (
-        <Box sx={{ "@media print": { display: "none" } }}>
-          <NutritionPanel nutrition={nutritionQuery.data} />
-        </Box>
-      )}
+      <NutritionTotalsDialog
+        open={nutritionDialog != null}
+        onClose={() => setNutritionDialog(null)}
+        title={
+          nutritionDialog == null
+            ? ""
+            : nutritionDialog.kind === "meal"
+              ? `${DAY_NAMES_FULL[nutritionDialog.day]} ${MEAL_TYPES[nutritionDialog.mealType]}`
+              : `${DAY_NAMES_FULL[nutritionDialog.day]} — whole day`
+        }
+        subtitle={
+          nutritionDialog?.kind === "meal"
+            ? (nutritionDialog.recipeName ?? "Custom meal")
+            : undefined
+        }
+        heading={nutritionDialog?.kind === "day" ? "Day nutrition" : "Meal nutrition"}
+        caloriesCaption={
+          nutritionDialog?.kind === "day" ? "across the whole day" : "for this meal"
+        }
+        nutrition={nutritionDialogQuery.data}
+        isLoading={nutritionDialog != null && nutritionDialogQuery.isLoading}
+        error={nutritionDialog != null ? (nutritionDialogQuery.error as Error | null) : null}
+      />
 
       <Dialog
         open={slotDialog?.open === true}

@@ -238,6 +238,51 @@ func (r *Resolver) MealSlotNutrition(ctx context.Context, args struct{ SlotID gr
 	return r.nutritionForLines(ctx, u, expandPlanLines([]mealplan.MealSlot{slot}, slotItems, recipes, recipeItems))
 }
 
+// MealPlanDayNutrition returns nutrient totals for one day of a meal plan —
+// every slot that day, expanded and aggregated through the same read-model
+// path as the whole-plan totals. It feeds the planner's per-day popup cards.
+func (r *Resolver) MealPlanDayNutrition(ctx context.Context, args struct {
+	MealPlanID graphql.ID
+	DayOfWeek  int32
+}) (*nutritionTotalsResolver, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	mealPlanID, err := parseID(string(args.MealPlanID))
+	if err != nil {
+		return nil, err
+	}
+	if args.DayOfWeek < 0 || args.DayOfWeek > 6 {
+		return nil, fmt.Errorf("dayOfWeek must be between 0 and 6")
+	}
+	if _, err := r.MealPlanService.GetMealPlanByID(ctx, mealPlanID, u.HouseholdID); err != nil {
+		return nil, err
+	}
+	slots, err := r.MealPlanService.ListMealSlotsForPlan(ctx, mealPlanID, u.HouseholdID)
+	if err != nil {
+		return nil, err
+	}
+	daySlots := make([]mealplan.MealSlot, 0, len(slots))
+	for _, slot := range slots {
+		if slot.DayOfWeek == int16(args.DayOfWeek) {
+			daySlots = append(daySlots, slot)
+		}
+	}
+
+	// Slot items load once for the whole plan; expansion keys them by slot,
+	// so lines outside the day never leak into the day's totals.
+	slotItems, err := r.MealPlanService.ListMealSlotItemsByPlan(ctx, mealPlanID, u.HouseholdID)
+	if err != nil {
+		return nil, err
+	}
+	recipes, recipeItems, err := r.planRecipes(ctx, u.HouseholdID, daySlots)
+	if err != nil {
+		return nil, err
+	}
+	return r.nutritionForLines(ctx, u, expandPlanLines(daySlots, slotItems, recipes, recipeItems))
+}
+
 // nutritionForLines resolves ingredient-keyed lines to nutrient-bearing
 // catalog rows, aggregates the result, and reports how much measurable mass
 // is actually backed by usable nutrient data.

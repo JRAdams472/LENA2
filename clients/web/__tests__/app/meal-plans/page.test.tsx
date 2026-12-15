@@ -540,12 +540,40 @@ describe("meal plan detail page", () => {
             gql({ recipes: { items: [recipe], pageInfo: { pageNumber: 1, pageSize: 200, totalCount: 1 } } })
           );
         }
-        if (body.query.includes("nutrition(")) {
+        if (body.query.includes("mealSlotNutrition")) {
           return Promise.resolve(
             gql({
-              nutrition: {
-                entries: [{ name: "Calories", unit: "kcal", amount: 600 }],
-                warnings: ["High sodium"],
+              mealSlotNutrition: {
+                entries: [
+                  { name: "Calories", unit: "kcal", amount: 640 },
+                  { name: "Protein", unit: "g", amount: 31 },
+                ],
+                completeness: {
+                  coveredMassGrams: 400,
+                  totalMassGrams: 400,
+                  fraction: 1,
+                  unknownMassLineCount: 0,
+                },
+                warnings: [],
+              },
+            })
+          );
+        }
+        if (body.query.includes("mealPlanDayNutrition")) {
+          return Promise.resolve(
+            gql({
+              mealPlanDayNutrition: {
+                entries: [
+                  { name: "Calories", unit: "kcal", amount: 1800 },
+                  { name: "Protein", unit: "g", amount: 72 },
+                ],
+                completeness: {
+                  coveredMassGrams: 900,
+                  totalMassGrams: 900,
+                  fraction: 1,
+                  unknownMassLineCount: 0,
+                },
+                warnings: [],
               },
             })
           );
@@ -564,14 +592,34 @@ describe("meal plan detail page", () => {
       });
     }
 
-    it("renders a planned slot with chips and the nutrition panel", async () => {
+    it("opens the per-meal nutrition popup from a planned slot", async () => {
       mockDetail({ thePlan: plannedPlan });
       await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
       await waitFor(() => expect(screen.getByText("Chili")).toBeInTheDocument());
       expect(screen.getByText("use canned beans")).toBeInTheDocument();
-      await waitFor(() => expect(screen.getByText("Nutrition")).toBeInTheDocument());
-      expect(screen.getByText("High sodium")).toBeInTheDocument();
-      expect(screen.getByText(/Calories: 600\.00 kcal/)).toBeInTheDocument();
+      // Nutrient text no longer litters the grid cell — it lives behind the popup.
+      expect(screen.queryByText(/Calories: /)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Nutrition for Mon Dinner" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Monday Dinner")).toBeInTheDocument();
+      expect(await within(dialog).findByText("Meal nutrition")).toBeInTheDocument();
+      expect(within(dialog).getByText("640 kcal")).toBeInTheDocument();
+      expect(within(dialog).getByText("Protein")).toBeInTheDocument();
+      expect(within(dialog).getByText(/for this meal/)).toBeInTheDocument();
+    });
+
+    it("opens the per-day nutrition popup from the day header", async () => {
+      mockDetail({ thePlan: plannedPlan });
+      await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
+      await waitFor(() => expect(screen.getByText("Chili")).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole("button", { name: "Mon nutrition" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Monday — whole day")).toBeInTheDocument();
+      expect(await within(dialog).findByText("Day nutrition")).toBeInTheDocument();
+      expect(within(dialog).getByText("1,800 kcal")).toBeInTheDocument();
+      expect(within(dialog).getByText(/across the whole day/)).toBeInTheDocument();
     });
 
     it("opens the shared recipe card from a planned recipe reference", async () => {
@@ -825,40 +873,47 @@ describe("meal plan detail page", () => {
       expect(screen.getByText("Jan 7")).toBeInTheDocument();
     });
 
-    it("collapses per-ingredient nutrition warnings into one friendly line", async () => {
-      mockFetch.mockImplementation((_, init) => {
+    it("collapses raw engine nutrition warnings into one friendly caveat in the popup", async () => {
+      mockDetail({ thePlan: plannedPlan });
+      // Override just the slot-nutrition branch with a partial-data payload;
+      // every other query falls through to the standard detail mock.
+      const baseImpl = mockFetch.getMockImplementation();
+      mockFetch.mockImplementation((input, init) => {
         const body = JSON.parse((init as RequestInit).body as string);
-        if (body.query.includes("nutrition(")) {
+        if (body.query.includes("mealSlotNutrition")) {
           return Promise.resolve(
             gql({
-              nutrition: {
+              mealSlotNutrition: {
                 entries: [{ name: "Calories", unit: "kcal", amount: 600 }],
+                completeness: {
+                  coveredMassGrams: 300,
+                  totalMassGrams: 500,
+                  fraction: 0.6,
+                  unknownMassLineCount: 1,
+                },
                 warnings: [
-                  'no linked item for ingredient "shallot"; skipped in nutrition',
-                  'no linked item for ingredient "shallot"; skipped in nutrition',
-                  'no linked item for ingredient "garlic"; skipped in nutrition',
+                  'no linked item or direct nutrition for ingredient "shallot"; nutrient contribution skipped',
+                  'no linked item or direct nutrition for ingredient "garlic"; nutrient contribution skipped',
                 ],
               },
             })
           );
         }
-        if (body.query.includes("recipeCategoryGroups")) {
-          return Promise.resolve(gql({ recipeCategoryGroups: [] }));
-        }
-        if (body.query.includes("aiAvailable")) {
-          return Promise.resolve(gql({ aiAvailable: false }));
-        }
-        return Promise.resolve(gql({ mealPlan: plan }));
+        return baseImpl?.(input, init);
       });
       await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
-      await waitFor(() =>
-        expect(
-          screen.getByText(/2 ingredients couldn't be counted in the nutrition totals/)
-        ).toBeInTheDocument()
-      );
-      expect(screen.getByText(/shallot, garlic/)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByText("Chili")).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole("button", { name: "Nutrition for Mon Dinner" }));
+      const dialog = await screen.findByRole("dialog");
+      // Repeated raw warnings collapse into a single actionable caveat, and
+      // the partial-coverage banner states the honest coverage.
+      await within(dialog).findByText(/Partial nutrition/);
+      expect(
+        within(dialog).getAllByText("Some ingredients are not linked to nutrition data yet")
+      ).toHaveLength(1);
       // The raw engine strings never reach the page.
-      expect(screen.queryByText(/skipped in nutrition/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/nutrient contribution skipped/)).not.toBeInTheDocument();
     });
 
     it("adds an ad-hoc item to a slot", async () => {
