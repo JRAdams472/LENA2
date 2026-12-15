@@ -137,7 +137,7 @@ func (r *Resolver) loadMealPlanChildren(ctx context.Context, u currentuser.User,
 // Nutrition returns a nutrition summary for a meal plan. Lines whose
 // units cannot be converted into a nutrient's declared basis are skipped
 // and reported as warnings rather than summed into a meaningless number.
-func (r *Resolver) Nutrition(ctx context.Context, args struct{ MealPlanID graphql.ID }) (*mealPlanNutritionResolver, error) {
+func (r *Resolver) Nutrition(ctx context.Context, args struct{ MealPlanID graphql.ID }) (*nutritionTotalsResolver, error) {
 	u, err := userFromContext(ctx)
 	if err != nil {
 		return nil, err
@@ -166,24 +166,92 @@ func (r *Resolver) Nutrition(ctx context.Context, args struct{ MealPlanID graphq
 		return nil, err
 	}
 
-	lines := expandPlanLines(slots, slotItems, recipes, recipeItems)
+	return r.nutritionForLines(ctx, u, expandPlanLines(slots, slotItems, recipes, recipeItems))
+}
 
-	// Ingredient-keyed lines carry no item reference. Resolution order
-	// (LEN-200): the ingredient's own direct nutrient panel — populated
-	// from USDA Foundation/SR Legacy representatives — wins over any
-	// branded stand-in; the historical representative-item chain
-	// (household usual → first linked item) is the fallback when the
-	// ingredient has no direct data. Virtual negative item IDs carry
-	// ingredient lines through the shared aggregation math without
+// RecipeNutrition returns nutrient totals for one serving of a recipe,
+// using the household's effective (delta-applied) ingredient list. A recipe
+// without a usable serving count cannot be honestly scaled, so the result is
+// empty with an explanatory warning rather than whole-recipe totals wearing
+// a per-serving label.
+func (r *Resolver) RecipeNutrition(ctx context.Context, args struct{ RecipeID graphql.ID }) (*nutritionTotalsResolver, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	recipeID, err := parseID(string(args.RecipeID))
+	if err != nil {
+		return nil, err
+	}
+	rec, err := r.RecipeService.GetRecipeByID(ctx, recipeID)
+	if err != nil {
+		return nil, err
+	}
+	items, err := r.RecipeService.ListRecipeItemsByRecipes(ctx, []int64{recipeID})
+	if err != nil {
+		return nil, err
+	}
+	deltas, err := r.RecipeService.ListRecipeDeltas(ctx, u.HouseholdID, []int64{recipeID})
+	if err != nil {
+		return nil, err
+	}
+	items = recipe.ApplyDelta(items, nil, deltas[recipeID]).Items
+
+	if rec.Servings == nil || *rec.Servings <= 0 {
+		return newNutritionTotalsResolver(nil, []string{"recipe has no serving count; per-serving nutrition unavailable"}, mealplan.NutritionCoverage{}), nil
+	}
+	scale := float64(*rec.Servings)
+	lines := make([]planLine, 0, len(items))
+	for _, ri := range items {
+		if ri.ItemID == nil && ri.IngredientID == nil {
+			continue
+		}
+		lines = append(lines, planLine{itemID: ri.ItemID, ingredientID: ri.IngredientID, unitID: ri.UnitID, qty: ri.Quantity / scale})
+	}
+	return r.nutritionForLines(ctx, u, lines)
+}
+
+// MealSlotNutrition returns nutrient totals for one meal-plan slot, after
+// recipe serving scaling and slot-item overrides. It is the per-meal read
+// model feeding the meal planner's meal popup cards.
+func (r *Resolver) MealSlotNutrition(ctx context.Context, args struct{ SlotID graphql.ID }) (*nutritionTotalsResolver, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slotID, err := parseID(string(args.SlotID))
+	if err != nil {
+		return nil, err
+	}
+	slot, err := r.MealPlanService.GetMealSlotByID(ctx, slotID, u.HouseholdID)
+	if err != nil {
+		return nil, err
+	}
+	slotItems, err := r.MealPlanService.ListMealSlotItems(ctx, slotID, u.HouseholdID)
+	if err != nil {
+		return nil, err
+	}
+	recipes, recipeItems, err := r.planRecipes(ctx, u.HouseholdID, []mealplan.MealSlot{slot})
+	if err != nil {
+		return nil, err
+	}
+	return r.nutritionForLines(ctx, u, expandPlanLines([]mealplan.MealSlot{slot}, slotItems, recipes, recipeItems))
+}
+
+// nutritionForLines resolves ingredient-keyed lines to nutrient-bearing
+// catalog rows, aggregates the result, and reports how much measurable mass
+// is actually backed by usable nutrient data.
+func (r *Resolver) nutritionForLines(ctx context.Context, u currentuser.User, lines []planLine) (*nutritionTotalsResolver, error) {
+	// Resolution order (LEN-200): the ingredient's own direct nutrient
+	// panel — populated from USDA Foundation/SR Legacy representatives —
+	// wins over any branded stand-in. A line's explicit preferred item is
+	// the branded fallback, then the historical representative-item chain
+	// (household usual → first linked item). Virtual negative item IDs
+	// carry ingredient lines through the shared aggregation math without
 	// colliding with real catalog rows.
 	itemLines := make([]planLine, 0, len(lines))
 	var resolveWarnings []string
-	ingredientIDs := distinctIDs(lines, func(l planLine) *int64 {
-		if l.itemID == nil {
-			return l.ingredientID
-		}
-		return nil
-	})
+	ingredientIDs := distinctIDs(lines, func(l planLine) *int64 { return l.ingredientID })
 	ingredients, err := loadIngredients(ctx, r.InventoryService, ingredientIDs)
 	if err != nil {
 		return nil, err
@@ -204,17 +272,20 @@ func (r *Resolver) Nutrition(ctx context.Context, args struct{ MealPlanID graphq
 	}
 	virtualIngredients := map[int64]int64{} // virtual item id -> ingredient id
 	for _, l := range lines {
-		if l.itemID != nil {
-			itemLines = append(itemLines, l)
-			continue
-		}
 		if l.ingredientID == nil {
+			if l.itemID != nil {
+				itemLines = append(itemLines, l)
+			}
 			continue
 		}
+		virtualID := -*l.ingredientID
 		if panel := directNutrients[*l.ingredientID]; len(panel) > 0 {
-			virtualID := -*l.ingredientID
 			virtualIngredients[virtualID] = *l.ingredientID
 			itemLines = append(itemLines, planLine{itemID: &virtualID, unitID: l.unitID, qty: l.qty})
+			continue
+		}
+		if l.itemID != nil {
+			itemLines = append(itemLines, l)
 			continue
 		}
 		rep, err := r.representativeItemForIngredient(ctx, u.HouseholdID, *l.ingredientID, u.UserID)
@@ -226,7 +297,12 @@ func (r *Resolver) Nutrition(ctx context.Context, args struct{ MealPlanID graphq
 			if in, ok := ingredients[*l.ingredientID]; ok {
 				name = in.Name
 			}
-			resolveWarnings = append(resolveWarnings, fmt.Sprintf("no linked item or direct nutrition for ingredient %q; skipped in nutrition", name))
+			resolveWarnings = append(resolveWarnings, fmt.Sprintf("no linked item or direct nutrition for ingredient %q; nutrient contribution skipped", name))
+			// Keep the line in the coverage input as an unresolved virtual
+			// row with no nutrients. Dropping it here would make a partly
+			// covered recipe look more complete than it is.
+			virtualIngredients[virtualID] = *l.ingredientID
+			itemLines = append(itemLines, planLine{itemID: &virtualID, unitID: l.unitID, qty: l.qty})
 			continue
 		}
 		itemID := rep.ItemID
@@ -285,11 +361,8 @@ func (r *Resolver) Nutrition(ctx context.Context, args struct{ MealPlanID graphq
 	}
 	totals, warnings := mealplan.AggregateNutrition(nutritionLines, nutrientsByItem, itemMeta, unitMeta)
 	warnings = append(resolveWarnings, warnings...)
-	out := make([]*nutritionResolver, 0, len(totals))
-	for _, t := range totals {
-		out = append(out, &nutritionResolver{nutrition: nutrition{Name: t.Name, Unit: t.Unit, Amount: t.Amount}})
-	}
-	return &mealPlanNutritionResolver{entries: out, warnings: warnings}, nil
+	coverage := mealplan.MassCoverage(nutritionLines, nutrientsByItem, itemMeta, unitMeta)
+	return newNutritionTotalsResolver(totals, warnings, coverage), nil
 }
 
 // planRecipes batch-loads the recipes and recipe items referenced by a
@@ -1158,16 +1231,46 @@ func (r *nutritionResolver) Unit() string { return r.nutrition.Unit }
 
 func (r *nutritionResolver) Amount() float64 { return r.nutrition.Amount }
 
-// mealPlanNutritionResolver resolves the nutrition summary plus any
-// conversion warnings produced while aggregating.
-type mealPlanNutritionResolver struct {
-	entries  []*nutritionResolver
-	warnings []string
+// nutritionCompletenessResolver resolves ingredient-mass coverage metadata.
+type nutritionCompletenessResolver struct{ coverage mealplan.NutritionCoverage }
+
+func (r *nutritionCompletenessResolver) CoveredMassGrams() float64 {
+	return r.coverage.CoveredMassGrams
 }
 
-func (r *mealPlanNutritionResolver) Entries() []*nutritionResolver { return r.entries }
+func (r *nutritionCompletenessResolver) TotalMassGrams() float64 {
+	return r.coverage.TotalMassGrams
+}
 
-func (r *mealPlanNutritionResolver) Warnings() []string { return r.warnings }
+func (r *nutritionCompletenessResolver) Fraction() float64 { return r.coverage.Fraction() }
+
+func (r *nutritionCompletenessResolver) UnknownMassLineCount() int32 {
+	return int64ToInt32(int64(r.coverage.UnknownMassLineCount))
+}
+
+// nutritionTotalsResolver resolves nutrient totals, conversion warnings,
+// and the coverage metadata that keeps partial data honest.
+type nutritionTotalsResolver struct {
+	entries      []*nutritionResolver
+	warnings     []string
+	completeness *nutritionCompletenessResolver
+}
+
+func newNutritionTotalsResolver(totals []mealplan.NutrientTotal, warnings []string, coverage mealplan.NutritionCoverage) *nutritionTotalsResolver {
+	out := make([]*nutritionResolver, 0, len(totals))
+	for _, t := range totals {
+		out = append(out, &nutritionResolver{nutrition: nutrition{Name: t.Name, Unit: t.Unit, Amount: t.Amount}})
+	}
+	return &nutritionTotalsResolver{entries: out, warnings: warnings, completeness: &nutritionCompletenessResolver{coverage: coverage}}
+}
+
+func (r *nutritionTotalsResolver) Entries() []*nutritionResolver { return r.entries }
+
+func (r *nutritionTotalsResolver) Warnings() []string { return r.warnings }
+
+func (r *nutritionTotalsResolver) Completeness() *nutritionCompletenessResolver {
+	return r.completeness
+}
 
 type createMealPlanInput struct {
 	Name               string

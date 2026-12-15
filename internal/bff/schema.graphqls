@@ -133,6 +133,9 @@ type Query {
   units: [Unit!]!
   recipe(id: ID!): Recipe
   scaledRecipe(id: ID!, servings: Int!): Recipe
+  # Nutrient totals for one serving of the recipe, with mass-coverage
+  # completeness metadata distinguishing real totals from partial data.
+  recipeNutrition(recipeId: ID!): NutritionTotals!
   # The household's tweak-set audit log for a recipe, newest first
   # (LEN-58). Covers set/clear/acknowledge with before/after snapshots.
   recipeDeltaEvents(recipeId: ID!, limit: Int = 20): [RecipeDeltaEvent!]!
@@ -161,7 +164,10 @@ type Query {
   # are converted into that basis before summing. Lines whose units cannot
   # be converted (e.g. incompatible kinds or missing net weight) are
   # skipped and reported in `warnings` instead of producing a wrong sum.
-  nutrition(mealPlanId: ID!): MealPlanNutrition!
+  nutrition(mealPlanId: ID!): NutritionTotals!
+  # Nutrient totals for one meal-plan slot after recipe serving scaling and
+  # slot-item overrides, with the same completeness metadata as recipes.
+  mealSlotNutrition(slotId: ID!): NutritionTotals!
   groceryList(id: ID!): GroceryList
   groceryLists(page: Int = 1, pageSize: Int = 25, sort: String, sortDesc: Boolean): GroceryListPage!
   # Household stores for routing grocery lists through aisle layouts.
@@ -1831,12 +1837,24 @@ type GrapeVariety {
   isActive: Boolean!
 }
 
-type MealPlanNutrition {
+type NutritionTotals {
   entries: [NutritionSummary!]!
+  completeness: NutritionCompleteness!
   # Human-readable notes about lines skipped because their units could not
   # be converted into the nutrient basis (incompatible kinds, missing
   # conversion factors, or count units without an item net weight).
   warnings: [String!]!
+}
+
+# NutritionCompleteness reports the fraction of measurable ingredient mass
+# backed by usable nutrient rows. Lines whose mass cannot be determined are
+# excluded from the mass totals but counted explicitly so clients can treat
+# the rollup as incomplete rather than exact.
+type NutritionCompleteness {
+  coveredMassGrams: Float!
+  totalMassGrams: Float!
+  fraction: Float!
+  unknownMassLineCount: Int!
 }
 
 type NutritionSummary {
