@@ -18,6 +18,7 @@ import {
   FoodFlavor,
   FoodNutrient,
   NutrientType,
+  NutritionTotals,
   Recipe,
   RecipeItem,
   RecipeStep,
@@ -1073,6 +1074,34 @@ interface GqlNutritionSummary {
   name: string;
   unit: string;
   amount: number;
+}
+
+interface GqlNutritionTotals {
+  entries: GqlNutritionSummary[];
+  completeness: {
+    coveredMassGrams: number;
+    totalMassGrams: number;
+    fraction: number;
+    unknownMassLineCount: number;
+  };
+  warnings: string[];
+}
+
+function toNutritionTotals(n: GqlNutritionTotals): NutritionTotals {
+  return {
+    entries: (n.entries ?? []).map((e) => ({
+      name: e.name,
+      unit: e.unit,
+      amount: e.amount,
+    })),
+    completeness: {
+      coveredMassGrams: n.completeness?.coveredMassGrams ?? 0,
+      totalMassGrams: n.completeness?.totalMassGrams ?? 0,
+      fraction: n.completeness?.fraction ?? 0,
+      unknownMassLineCount: n.completeness?.unknownMassLineCount ?? 0,
+    },
+    warnings: n.warnings ?? [],
+  };
 }
 
 interface GqlGroceryListItem {
@@ -4056,6 +4085,20 @@ export const api = {
     );
     if (!data.recipe) throw new ApiError(404, `Recipe ${id} not found`);
     return toRecipe(data.recipe);
+  },
+
+  getRecipeNutrition: async (id: number): Promise<NutritionTotals> => {
+    const data = await request<{ recipeNutrition: GqlNutritionTotals }>(
+      `query ($recipeId: ID!) {
+        recipeNutrition(recipeId: $recipeId) {
+          entries { name unit amount }
+          completeness { coveredMassGrams totalMassGrams fraction unknownMassLineCount }
+          warnings
+        }
+      }`,
+      { recipeId: String(id) }
+    );
+    return toNutritionTotals(data.recipeNutrition);
   },
 
   createRecipe: async (recipe: Omit<Recipe, keyof AuditableEntity>): Promise<Recipe> => {

@@ -65,6 +65,20 @@ const recipe = {
   ],
 };
 
+const recipeNutrition = {
+  entries: [
+    { name: "Calories", unit: "kcal", amount: 410 },
+    { name: "Protein", unit: "g", amount: 32 },
+  ],
+  completeness: {
+    coveredMassGrams: 500,
+    totalMassGrams: 500,
+    fraction: 1,
+    unknownMassLineCount: 0,
+  },
+  warnings: [],
+};
+
 const categoryGroups = {
   recipeCategoryGroups: [
     {
@@ -117,6 +131,9 @@ describe("recipes page", () => {
       }
       if (body.query.includes("deleteRecipe")) {
         return Promise.resolve(gql({ deleteRecipe: true }));
+      }
+      if (body.query.includes("recipeNutrition")) {
+        return Promise.resolve(gql({ recipeNutrition }));
       }
       if (body.query.includes("recipeCategoryGroups")) {
         return Promise.resolve(gql(categoryGroups));
@@ -204,7 +221,7 @@ describe("recipes page", () => {
     });
   });
 
-  it("previews ingredients and steps from the name and description cells", async () => {
+  it("opens the recipe card with nutrition, ingredients, and steps from the name and description cells", async () => {
     const detailed = {
       ...recipe,
       items: [
@@ -228,6 +245,9 @@ describe("recipes page", () => {
     };
     mockFetch.mockImplementation((_, init) => {
       const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("recipeNutrition")) {
+        return Promise.resolve(gql({ recipeNutrition }));
+      }
       if (body.query.includes("recipe(")) {
         return Promise.resolve(gql({ recipe: detailed }));
       }
@@ -244,6 +264,10 @@ describe("recipes page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Pasta" }));
     await screen.findByText("For the sauce");
     const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("30 min")).toBeInTheDocument();
+    expect(within(dialog).getByText("410 kcal")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("recipe-card-cuisine")).toHaveTextContent("Italian");
+    expect(within(dialog).getByText("Complete ingredient coverage")).toBeInTheDocument();
     expect(within(dialog).getByText("Ingredients")).toBeInTheDocument();
     expect(within(dialog).getByText("2 cups Ahold — Flour")).toBeInTheDocument();
     expect(within(dialog).getByText("1 tsp salt (optional)")).toBeInTheDocument();
@@ -403,6 +427,9 @@ describe("recipe detail page", () => {
       }
       if (body.query.includes("setRecipeCategories")) {
         return Promise.resolve(gql({ setRecipeCategories: recipe }));
+      }
+      if (body.query.includes("recipeNutrition")) {
+        return Promise.resolve(gql({ recipeNutrition }));
       }
       if (body.query.includes("recipeCategoryGroups")) {
         return Promise.resolve(gql(categoryGroups));
@@ -593,6 +620,9 @@ describe("recipe categories", () => {
       if (body.query.includes("setRecipeCategories")) {
         return Promise.resolve(gql({ setRecipeCategories: recipe }));
       }
+      if (body.query.includes("recipeNutrition")) {
+        return Promise.resolve(gql({ recipeNutrition }));
+      }
       if (body.query.includes("recipeCategoryGroups")) {
         return Promise.resolve(gql(categoryGroups));
       }
@@ -672,6 +702,9 @@ describe("alcohol age gate", () => {
       const body = JSON.parse((init as RequestInit).body as string);
       if (body.query.includes("aiAvailable")) {
         return Promise.resolve(gql({ aiAvailable }));
+      }
+      if (body.query.includes("recipeNutrition")) {
+        return Promise.resolve(gql({ recipeNutrition }));
       }
       if (body.query.includes("recipeCategoryGroups")) {
         return Promise.resolve(gql(categoryGroups));

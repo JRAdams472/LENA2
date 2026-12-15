@@ -30,7 +30,7 @@ import DataTable from "@/app/components/DataTable";
 import FavoriteToggle from "@/app/components/FavoriteToggle";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
 import CrudDialog, { FieldDef } from "@/app/components/CrudDialog";
-import RecipePreviewDialog from "./RecipePreviewDialog";
+import RecipeCardDialog, { RecipeCardButton } from "@/app/components/RecipeCardDialog";
 import { AllergyWarningChip } from "@/app/components/AllergyWarning";
 import { CocktailSuggestion, Recipe } from "@/lib/types";
 import { useMe } from "@/app/auth/useMe";
@@ -316,7 +316,7 @@ export default function RecipesPage() {
     }
   };
 
-  // Name/description cells open the read-only ingredients+steps preview.
+  // Name/description cells open the shared recipe card detail view.
   const previewLink = (key: "recipeName" | "description") => (row: RecipeRow) => {
     const text = row[key];
     if (!text) return "—";
@@ -518,7 +518,7 @@ export default function RecipesPage() {
         }
       />
       )}
-      <RecipePreviewDialog
+      <RecipeCardDialog
         recipeId={previewId}
         onClose={() => setPreviewId(null)}
       />
@@ -620,13 +620,9 @@ export default function RecipesPage() {
           {(cocktailMutation.data ?? []).map((c: CocktailSuggestion) => (
             <Box key={c.recipe.recipeID} sx={{ mt: 1.5 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <Button
-                  component={Link}
-                  href={`/member/recipes/${c.recipe.recipeID}`}
-                  size="small"
-                >
+                <RecipeCardButton recipeId={c.recipe.recipeID}>
                   {c.recipe.recipeName}
-                </Button>
+                </RecipeCardButton>
                 {c.missingIngredients.length === 0 && (
                   <Chip size="small" color="success" label="In stock" />
                 )}

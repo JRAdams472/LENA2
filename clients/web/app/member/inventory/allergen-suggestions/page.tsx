@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Alert from "@mui/material/Alert";
-import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -15,13 +14,14 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { api } from "@/lib/api";
 import { AllergenSuggestion, Recipe } from "@/lib/types";
 import AdminGate from "@/app/components/AdminGate";
+import RecipeAutocomplete from "@/app/components/RecipeAutocomplete";
+import { RecipeCardButton } from "@/app/components/RecipeCardDialog";
 
 type StatusFilter = "pending" | "accepted" | "dismissed" | "all";
 
@@ -54,19 +54,6 @@ function AllergenSuggestionsContent() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const [recipeInput, setRecipeInput] = useState("");
-  const [debouncedRecipeInput, setDebouncedRecipeInput] = useState("");
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedRecipeInput(recipeInput), 300);
-    return () => clearTimeout(t);
-  }, [recipeInput]);
-
-  const recipesQuery = useQuery({
-    queryKey: ["recipe-autocomplete", debouncedRecipeInput],
-    queryFn: () =>
-      api.getRecipesPaged(1, 25, debouncedRecipeInput || undefined),
-  });
 
   const queueQuery = useQuery({
     queryKey: ["allergen-suggestions", status],
@@ -134,26 +121,11 @@ function AllergenSuggestionsContent() {
           Generate suggestions for a recipe
         </Typography>
         <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
-          <Autocomplete<Recipe>
+          <RecipeAutocomplete
             sx={{ minWidth: 320, flexGrow: 1, maxWidth: 480 }}
             size="small"
-            options={
-              recipe &&
-              !(recipesQuery.data?.items ?? []).some(
-                (o) => o.recipeID === recipe.recipeID
-              )
-                ? [recipe, ...(recipesQuery.data?.items ?? [])]
-                : (recipesQuery.data?.items ?? [])
-            }
-            loading={recipesQuery.isLoading}
-            getOptionLabel={(r) => r.recipeName}
-            isOptionEqualToValue={(o, v) => o.recipeID === v.recipeID}
-            filterOptions={(x) => x}
-            inputValue={recipeInput}
-            onInputChange={(_, v) => setRecipeInput(v)}
             value={recipe}
-            onChange={(_, v) => setRecipe(v)}
-            renderInput={(params) => <TextField {...params} label="Recipe" />}
+            onChange={setRecipe}
           />
           <Button
             variant="contained"
@@ -253,7 +225,15 @@ function AllergenSuggestionsContent() {
                     label={r.kind === "contains" ? "contains" : "may contain"}
                   />
                 </TableCell>
-                <TableCell>{r.recipeName ?? "—"}</TableCell>
+                <TableCell>
+                  {r.recipeId && r.recipeName ? (
+                    <RecipeCardButton recipeId={r.recipeId}>
+                      {r.recipeName}
+                    </RecipeCardButton>
+                  ) : (
+                    r.recipeName ?? "—"
+                  )}
+                </TableCell>
                 <TableCell sx={{ maxWidth: 320 }}>
                   <Typography variant="body2" noWrap title={r.rationale ?? ""}>
                     {r.rationale ?? "—"}

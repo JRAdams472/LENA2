@@ -93,6 +93,43 @@ items = find_items(
 )
 print("items found:", sorted(items.keys()))
 
+# Nutrition demo panels. Values are per 100 g and deliberately cover the
+# weight-based recipe lines, while count/volume lines still exercise the
+# card's partial-coverage warning instead of pretending to be exact.
+nutrient_ids = {
+    n["name"]: n["id"]
+    for n in gql(ADMIN, "{ nutrientTypes { id name unit } }")["nutrientTypes"]
+}
+# nutrient order: Calories, Protein, Carbohydrates, Fat, Fiber, Sugar, Sodium
+demo_nutrients = {
+    "chicken": [120, 18, 0, 5, 0, 0, 70],
+    "pasta": [370, 13, 75, 1.5, 3, 2, 5],
+    "potato": [77, 2, 17, 0.1, 2.2, 0.8, 6],
+    "carrot": [41, 0.9, 10, 0.2, 2.8, 4.7, 69],
+    "onion": [40, 1.1, 9, 0.1, 1.7, 4.2, 4],
+    "rice": [365, 7, 80, 0.5, 1, 0, 5],
+    "tomato": [18, 0.9, 3.9, 0.2, 1.2, 2.6, 5],
+    "broth": [5, 1, 0.5, 0.1, 0, 0, 400],
+    "butter": [717, 0.9, 0.1, 81, 0, 0.1, 11],
+    "cheese": [350, 22, 2, 28, 0, 0.5, 650],
+    "salt": [0, 0, 0, 0, 0, 0, 38000],
+    OLIVE_OIL: [884, 0, 0, 100, 0, 0, 2],
+}
+nutrient_names = ["Calories", "Protein", "Carbohydrates", "Fat", "Fiber", "Sugar", "Sodium"]
+for kw, values in demo_nutrients.items():
+    if kw not in items:
+        continue
+    entries = [
+        {"nutrientId": nutrient_ids[name], "amount": amount}
+        for name, amount in zip(nutrient_names, values)
+    ]
+    gql(
+        ADMIN,
+        "mutation($id: ID!, $entries: [ItemNutrientEntryInput!]!) { setItemNutrients(itemId: $id, entries: $entries) { id } }",
+        {"id": items[kw][0], "entries": entries},
+    )
+print("nutrition panels seeded")
+
 
 def ri(kw, qty, unit, optional=None):
     item = {"itemId": items[kw][0], "quantity": qty, "unit": unit}

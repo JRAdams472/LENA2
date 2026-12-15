@@ -272,6 +272,27 @@ export interface NutrientType {
   unitOfMeasure: string;
 }
 
+export interface NutritionEntry {
+  name: string;
+  unit: string;
+  amount: number;
+}
+
+// Ingredient-mass coverage for a nutrition rollup. Unknown-mass lines are
+// counted separately so a missing conversion never reads as exact data.
+export interface NutritionCompleteness {
+  coveredMassGrams: number;
+  totalMassGrams: number;
+  fraction: number;
+  unknownMassLineCount: number;
+}
+
+export interface NutritionTotals {
+  entries: NutritionEntry[];
+  completeness: NutritionCompleteness;
+  warnings: string[];
+}
+
 // One AI-proposed flag in the admin review queue. Accepting writes a real
 // flag under the reviewer's attribution; dismissing keeps the audit row.
 export type AllergenSuggestionStatus = "pending" | "accepted" | "dismissed";

@@ -88,7 +88,9 @@ test.describe("recipes", () => {
     // Clicking the recipe name opens a read-only preview, not the editor.
     await row.getByRole("button", { name: recipeName }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Ingredients")).toBeVisible();
+    await expect(
+      dialog.getByRole("heading", { name: "Ingredients" })
+    ).toBeVisible();
     await expect(dialog.getByText(new RegExp(ingredientName))).toBeVisible();
     await expect(dialog.getByText("1. Sift the flour")).toBeVisible();
     await expect(dialog.getByText("5 min")).toBeVisible();
@@ -96,11 +98,11 @@ test.describe("recipes", () => {
 
     // Closing returns to the unchanged table; the description cell opens
     // the same preview.
-    await dialog.getByRole("button", { name: "Close" }).click();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await row.getByRole("button", { name: "peek at me" }).click();
     await expect(
-      page.getByRole("dialog").getByText("Ingredients")
+      page.getByRole("dialog").getByRole("heading", { name: "Ingredients" })
     ).toBeVisible();
   });
 });

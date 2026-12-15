@@ -39,6 +39,7 @@ import ConfirmDialog from "@/app/components/ConfirmDialog";
 import { fmtDate, fmtQty } from "@/lib/format";
 import { EventFixSuggestion, EventRecipe, EventRecipeItem, EventRecipeStep, EventTimelineRecipe, Item, Recipe } from "@/lib/types";
 import RecipeAutocomplete from "@/app/components/RecipeAutocomplete";
+import { RecipeCardButton } from "@/app/components/RecipeCardDialog";
 
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack", "other"];
 const STEP_TYPES = ["prep", "cook", "rest", "wait", "serve", "other"];
@@ -540,7 +541,13 @@ export default function EventDetailPage({
                       <TableCell>{hhmmOf(r.targetTime)}</TableCell>
                       <TableCell>{r.mealType}</TableCell>
                       <TableCell>
-                        {recipeName(r) ?? <em>Free-form</em>}
+                        {r.recipeID ? (
+                          <RecipeCardButton recipeId={r.recipeID}>
+                            {recipeName(r)}
+                          </RecipeCardButton>
+                        ) : (
+                          recipeName(r) ?? <em>Free-form</em>
+                        )}
                         <AllergyWarningChip warnings={r.allergyWarnings} sx={{ ml: 1 }} />
                       </TableCell>
                       <TableCell>
