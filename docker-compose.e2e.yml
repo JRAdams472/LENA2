@@ -52,6 +52,13 @@ services:
       testissuer:
         condition: service_healthy
 
+  caddy:
+    # The suite only exercises http://localhost:80 — the inert 443/tcp+udp
+    # pair is dropped here because publishing it on CI runners intermittently
+    # fails container start ("failed to bind host port 0.0.0.0:443/tcp").
+    ports: !override
+      - "80:80"
+
   web:
     build:
       context: clients/web
