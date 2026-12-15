@@ -270,6 +270,39 @@ describe("api client: recipes", () => {
     expect((error as ApiError).message).toContain("Recipe 9 not found");
   });
 
+  it("getRecipeNutrition maps totals and completeness", async () => {
+    mockFetch.mockResolvedValueOnce(
+      mockGraphQL({
+        recipeNutrition: {
+          entries: [
+            { name: "Calories", unit: "kcal", amount: 420.5 },
+            { name: "Protein", unit: "g", amount: 24.25 },
+          ],
+          completeness: {
+            coveredMassGrams: 180,
+            totalMassGrams: 240,
+            fraction: 0.75,
+            unknownMassLineCount: 1,
+          },
+          warnings: ["1 line skipped"],
+        },
+      })
+    );
+
+    const nutrition = await api.getRecipeNutrition(5);
+
+    expect(lastRequestBody().variables).toEqual({ recipeId: "5" });
+    expect(lastRequestBody().query).toContain("recipeNutrition");
+    expect(nutrition.entries[0]).toEqual({ name: "Calories", unit: "kcal", amount: 420.5 });
+    expect(nutrition.completeness).toEqual({
+      coveredMassGrams: 180,
+      totalMassGrams: 240,
+      fraction: 0.75,
+      unknownMassLineCount: 1,
+    });
+    expect(nutrition.warnings).toEqual(["1 line skipped"]);
+  });
+
   it("createRecipe posts the mapped input", async () => {
     mockFetch.mockResolvedValueOnce(
       mockGraphQL({ createRecipe: gqlRecipe() })

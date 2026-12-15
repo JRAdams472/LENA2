@@ -505,6 +505,25 @@ describe("meal plan detail page", () => {
         if (body.query.includes("recordSelection") || body.query.includes("recordSearch")) {
           return Promise.resolve(gql({ recordSelection: true, recordSearch: true }));
         }
+        if (body.query.includes("recipeNutrition")) {
+          return Promise.resolve(
+            gql({
+              recipeNutrition: {
+                entries: [
+                  { name: "Calories", unit: "kcal", amount: 320 },
+                  { name: "Protein", unit: "g", amount: 24 },
+                ],
+                completeness: {
+                  coveredMassGrams: 500,
+                  totalMassGrams: 500,
+                  fraction: 1,
+                  unknownMassLineCount: 0,
+                },
+                warnings: [],
+              },
+            })
+          );
+        }
         // The recipe detail query contains `items(view: $view)` and
         // `steps(view: $view)` — check it before the bare `items(` branch.
         if (body.query.includes("recipe(")) {
@@ -555,12 +574,30 @@ describe("meal plan detail page", () => {
       expect(screen.getByText(/Calories: 600\.00 kcal/)).toBeInTheDocument();
     });
 
+    it("opens the shared recipe card from a planned recipe reference", async () => {
+      mockDetail({ thePlan: plannedPlan });
+      await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
+      await waitFor(() => screen.getByText("Chili"));
+
+      fireEvent.click(screen.getByRole("button", { name: "Chili" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(await within(dialog).findByText("Nutrition per serving")).toBeInTheDocument();
+      expect(within(dialog).getByText("320 kcal")).toBeInTheDocument();
+      expect(within(dialog).getByText("40 min")).toBeInTheDocument();
+      expect(within(dialog).getByText("Complete ingredient coverage")).toBeInTheDocument();
+      // The recipe card is a detail view, not the meal-slot editor.
+      expect(screen.queryByText("Mon - Dinner")).not.toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
     it("opens a filled slot and saves it via one updateMealSlot mutation", async () => {
       mockDetail({ thePlan: plannedPlan });
       await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
       await waitFor(() => screen.getByText("Chili"));
 
-      fireEvent.click(screen.getByText("Chili"));
+      fireEvent.click(screen.getByRole("button", { name: "Edit Mon Dinner" }));
       await screen.findByText("Mon - Dinner");
       // Optional-ingredients picker renders once the recipe detail loads —
       // the MUI Select renders its label text in two nodes.
@@ -616,7 +653,7 @@ describe("meal plan detail page", () => {
       await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
       await waitFor(() => screen.getByText("Chili"));
 
-      fireEvent.click(screen.getByText("Chili"));
+      fireEvent.click(screen.getByRole("button", { name: "Edit Mon Dinner" }));
       await screen.findByText("Mon - Dinner");
       fireEvent.click(screen.getByRole("button", { name: "Remove Slot" }));
       // The confirm dialog gates the delete — nothing is sent yet.
@@ -635,7 +672,7 @@ describe("meal plan detail page", () => {
       await renderDetailPage(<MealPlanDetailPage params={Promise.resolve({ id: "1" })} />);
       await waitFor(() => screen.getByText("Chili"));
 
-      fireEvent.click(screen.getByText("Chili"));
+      fireEvent.click(screen.getByRole("button", { name: "Edit Mon Dinner" }));
       await screen.findByText("Mon - Dinner");
       fireEvent.click(screen.getByRole("button", { name: "Remove Slot" }));
       await screen.findByText("Remove this meal slot?");

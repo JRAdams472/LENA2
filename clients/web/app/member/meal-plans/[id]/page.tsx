@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useMemo, useState, useEffect, Fragment } from "react";
+import type { KeyboardEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -21,6 +22,7 @@ import IconButton from "@mui/material/IconButton";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import CloseIcon from "@mui/icons-material/Close";
 import CheckIcon from "@mui/icons-material/Check";
@@ -34,6 +36,7 @@ import { AllergyWarningChip } from "@/app/components/AllergyWarning";
 import { brandedName, brandSuffix, fmtDate, fmtQty } from "@/lib/format";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
 import RecipeAutocomplete from "@/app/components/RecipeAutocomplete";
+import { RecipeCardButton } from "@/app/components/RecipeCardDialog";
 import {
   MealPlan,
   MealSlot,
@@ -895,17 +898,30 @@ export default function MealPlanDetailPage({
   const renderSlotCell = (day: number, mt: number) => {
     const slot = findSlot(day, mt);
     const nut = mealNutrition(day, mt);
+    const openEditor = () =>
+      setSlotDialog({ open: true, day, mealType: mt, slot });
     return (
       <Paper
         key={`${day}-${mt}`}
-        role="button"
-        tabIndex={0}
-        aria-label={`${DAY_NAMES[day]} ${MEAL_TYPES[mt]}${slot?.recipeID ? ` — ${slot.recipe?.recipeName ?? ""}` : " — add a meal"}`}
+        {...(!slot
+          ? {
+              role: "button",
+              tabIndex: 0,
+              "aria-label": `${DAY_NAMES[day]} ${MEAL_TYPES[mt]} — add a meal`,
+              onClick: openEditor,
+              onKeyDown: (e: KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openEditor();
+                }
+              },
+            }
+          : {})}
         sx={{
           p: 1,
           minHeight: 100,
           flex: 1,
-          cursor: "pointer",
+          cursor: slot ? "default" : "pointer",
           border: slot ? "1px solid" : "1px dashed",
           borderColor: slot ? "primary.main" : "divider",
           // Print is a fridge-door sheet: flat paper, uniform ink-friendly
@@ -921,29 +937,48 @@ export default function MealPlanDetailPage({
             color: "#1a1a1a",
           },
         }}
-        onClick={() =>
-          setSlotDialog({ open: true, day, mealType: mt, slot })
-        }
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setSlotDialog({ open: true, day, mealType: mt, slot });
-          }
-        }}
       >
-        {slot?.recipeID ? (
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {slot.recipe?.recipeName ?? `Recipe ${slot.recipeID}`}
-          </Typography>
-        ) : (
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ "@media print": { display: "none" } }}
-          >
-            Nothing planned — tap to add
-          </Typography>
-        )}
+        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.5 }}>
+          {slot?.recipeID ? (
+            <RecipeCardButton
+              recipeId={slot.recipeID}
+              sx={{
+                fontWeight: 600,
+                flexGrow: 1,
+                "@media print": { color: "#1a1a1a" },
+              }}
+            >
+              {slot.recipe?.recipeName ?? `Recipe ${slot.recipeID}`}
+            </RecipeCardButton>
+          ) : (
+            <Typography
+              variant="body2"
+              color={slot ? "text.primary" : "text.secondary"}
+              sx={{
+                flexGrow: 1,
+                fontWeight: slot ? 600 : 400,
+                "@media print": slot ? {} : { display: "none" },
+              }}
+            >
+              {slot ? "Custom meal" : "Nothing planned — tap to add"}
+            </Typography>
+          )}
+          {slot && (
+            <IconButton
+              size="small"
+              aria-label={`Edit ${DAY_NAMES[day]} ${MEAL_TYPES[mt]}`}
+              onClick={openEditor}
+              sx={{
+                flexShrink: 0,
+                mt: -0.5,
+                mr: -0.5,
+                "@media print": { display: "none" },
+              }}
+            >
+              <EditOutlinedIcon fontSize="small" />
+            </IconButton>
+          )}
+        </Box>
         {slot && (
           <Box sx={{ "@media print": { display: "none" } }}>
             <AllergyWarningChip warnings={slot.allergyWarnings} sx={{ mb: 0.5 }} />
@@ -1131,7 +1166,9 @@ export default function MealPlanDetailPage({
                   {MEAL_TYPES[s.mealType] ?? `Meal ${s.mealType}`}
                 </Typography>
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                  {s.recipe.recipeName}
+                  <RecipeCardButton recipeId={s.recipe.recipeID}>
+                    {s.recipe.recipeName}
+                  </RecipeCardButton>
                 </Typography>
                 <Typography
                   variant="body2"

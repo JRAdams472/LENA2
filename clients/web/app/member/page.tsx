@@ -32,6 +32,7 @@ import Fade from "@mui/material/Fade";
 import SectionHeader from "@/app/components/SectionHeader";
 import StatusChip from "@/app/components/StatusChip";
 import EmptyState from "@/app/components/EmptyState";
+import { RecipeCardButton } from "@/app/components/RecipeCardDialog";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import { sizeBadge, stripSize } from "@/lib/format";
 
@@ -381,8 +382,13 @@ export default function Dashboard() {
                   </Box>
                   {slot ? (
                     <Typography variant="body2">
-                      {slot.recipe?.recipeName ??
-                        (slot.recipeID ? `Recipe ${slot.recipeID}` : "Nothing planned")}
+                      {slot.recipeID ? (
+                        <RecipeCardButton recipeId={slot.recipeID}>
+                          {slot.recipe?.recipeName ?? `Recipe ${slot.recipeID}`}
+                        </RecipeCardButton>
+                      ) : (
+                        "Nothing planned"
+                      )}
                     </Typography>
                   ) : (
                     <Box
@@ -503,9 +509,9 @@ export default function Dashboard() {
                         component="div"
                         sx={lineClamp(2)}
                       >
-                        <Link href={`/member/recipes/${s.recipe.recipeID}`}>
+                        <RecipeCardButton recipeId={s.recipe.recipeID}>
                           {s.recipe.recipeName}
-                        </Link>
+                        </RecipeCardButton>
                       </Typography>
                       {meta && (
                         <Typography
