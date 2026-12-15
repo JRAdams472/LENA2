@@ -59,6 +59,80 @@ type NutrientTotal struct {
 	Amount     float64
 }
 
+// NutritionCoverage describes how much of the consumed mass is represented
+// by usable nutrient rows. UnknownMassLineCount counts lines whose mass could
+// not be determined at all (for example a volume line with no portion-gram
+// bridge); they are excluded from the mass denominator rather than silently
+// treated as either covered or uncovered.
+type NutritionCoverage struct {
+	CoveredMassGrams     float64
+	TotalMassGrams       float64
+	UnknownMassLineCount int
+}
+
+// Fraction returns the covered share of measurable mass. Empty inputs and
+// inputs whose mass is entirely unknown report 0 rather than a misleadingly
+// complete 1.
+func (c NutritionCoverage) Fraction() float64 {
+	if c.TotalMassGrams <= 0 {
+		return 0
+	}
+	return c.CoveredMassGrams / c.TotalMassGrams
+}
+
+// MassCoverage calculates ingredient-mass coverage for a set of nutrition
+// lines. A line is covered when at least one of its nutrient rows can be
+// dimensionally converted for aggregation — data that exists but cannot be
+// used does not count as coverage.
+func MassCoverage(
+	lines []NutritionLine,
+	nutrientsByItem map[int64][]NutrientBasis,
+	items map[int64]NutritionItem,
+	units map[int64]NutritionUnit,
+) NutritionCoverage {
+	var out NutritionCoverage
+	for _, line := range lines {
+		grams, ok := lineMassGrams(line, items, units)
+		if !ok {
+			out.UnknownMassLineCount++
+			continue
+		}
+		out.TotalMassGrams += grams
+		for _, n := range nutrientsByItem[line.ItemID] {
+			if n.BasisQuantity <= 0 {
+				continue
+			}
+			if _, warn := convertToBasis(line, n.BasisUnitID, items, units); warn == "" {
+				out.CoveredMassGrams += grams
+				break
+			}
+		}
+	}
+	return out
+}
+
+// lineMassGrams expresses a consumed line in grams by reusing the nutrient
+// conversion rules with gram as the target basis.
+func lineMassGrams(line NutritionLine, items map[int64]NutritionItem, units map[int64]NutritionUnit) (float64, bool) {
+	var gramUnitID int64
+	found := false
+	for id, u := range units {
+		if u.Name == "gram" {
+			gramUnitID = id
+			found = true
+			break
+		}
+	}
+	if !found {
+		return 0, false
+	}
+	grams, warn := convertToBasis(line, gramUnitID, items, units)
+	if warn != "" {
+		return 0, false
+	}
+	return grams, true
+}
+
 // AggregateNutrition totals nutrient amounts across consumed lines,
 // converting each line's quantity into the nutrient's declared basis
 // unit. Lines that cannot be converted (incompatible unit kinds, missing

@@ -231,6 +231,19 @@ type MealSlotItem {
   unit: String!
   isFromRecipe: Boolean!
 }
+
+type NutritionTotals {
+  entries: [NutritionSummary!]!
+  completeness: NutritionCompleteness!
+  warnings: [String!]!
+}
+
+type NutritionCompleteness {
+  coveredMassGrams: Float!
+  totalMassGrams: Float!
+  fraction: Float!              # covered / total measurable mass; 0 when empty
+  unknownMassLineCount: Int!    # lines excluded because mass is unknowable
+}
 ```
 
 ### Grocery — `GroceryList`, `GroceryListItem`, store routing
@@ -291,6 +304,7 @@ type ShoppingLink {
 | `item(id)` | `ID!` | `Item` | Single catalog item |
 | `items(page, pageSize, search, brandId)` | `Int, Int, String, ID` | `ItemPage!` | Paginated catalog items |
 | `recipe(id)` | `ID!` | `Recipe` | Single recipe |
+| `recipeNutrition(recipeId)` | `ID!` | `NutritionTotals!` | Per-serving recipe nutrient totals with mass-coverage completeness metadata |
 | `recipes(page, pageSize, search, categoryIds, isFavorite, mealType, searchMode)` | `Int, Int, String, [ID!], Boolean, String, RecipeSearchMode` | `RecipePage!` | Paginated recipes — `searchMode: semantic` ranks embedded recipes by cosine distance + engagement (see `semanticSearchAvailable`) |
 | `userItems(page, pageSize, search, itemIds, inStock, isFavorite, brandId)` | `Int, Int, String, [ID!], Boolean, Boolean, ID` | `UserItemPage!` | Current user's pantry — `inStock` = qty > 0; `search`/`itemIds`/`brandId` resolve to catalog IDs and AND together |
 | `userBottles(page, pageSize, search, bottleIds)` | `Int, Int, String, [ID!]` | `UserBottlePage!` | Current user's cellar — `bottleIds` restricts to specific catalog bottles (used to overlay holdings onto a catalog listing) |
@@ -298,6 +312,8 @@ type ShoppingLink {
 | `bottles(page, pageSize, search, countryId, regionId, typeId, vintageYear, favoritesOnly)` | `Int, Int, String, ID, ID, ID, Int, Boolean` | `BottlePage!` | Paginated wine bottles — all filters compose server-side |
 | `mealPlan(id)` | `ID!` | `MealPlan` | Single meal plan |
 | `mealPlans(page, pageSize)` | `Int, Int` | `MealPlanPage!` | Current user's plans |
+| `nutrition(mealPlanId)` | `ID!` | `NutritionTotals!` | Whole-plan nutrient totals with completeness metadata |
+| `mealSlotNutrition(slotId)` | `ID!` | `NutritionTotals!` | Per-meal nutrient totals after recipe scaling and slot overrides |
 | `groceryList(id)` | `ID!` | `GroceryList` | Single grocery list |
 | `groceryLists(page, pageSize)` | `Int, Int` | `GroceryListPage!` | Current user's lists |
 | `groceryStores` | — | `[Store!]!` | Household's stores with aisles |
