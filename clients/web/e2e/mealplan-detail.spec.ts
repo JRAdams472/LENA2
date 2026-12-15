@@ -54,9 +54,10 @@ test.describe("meal plan detail", () => {
       await expect(page.getByText("Sun - Breakfast")).toHaveCount(0);
       await expect(page.getByText(note)).toBeVisible();
 
-      // Reopen the same cell and remove the slot — destructive now asks
-      // for confirmation first.
-      await page.getByText(note).click();
+      // Reopen the same cell via its edit affordance — the slot body is
+      // no longer the editor trigger — and remove the slot. Destructive
+      // asks for confirmation first.
+      await page.getByRole("button", { name: "Edit Sun Breakfast" }).click();
       await expect(page.getByText("Sun - Breakfast")).toBeVisible();
       await page
         .getByRole("button", { name: "Remove Slot" })
