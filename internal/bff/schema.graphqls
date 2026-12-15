@@ -168,6 +168,9 @@ type Query {
   # Nutrient totals for one meal-plan slot after recipe serving scaling and
   # slot-item overrides, with the same completeness metadata as recipes.
   mealSlotNutrition(slotId: ID!): NutritionTotals!
+  # Nutrient totals for one day of a meal plan — every slot that day,
+  # aggregated through the same expansion path as the whole-plan totals.
+  mealPlanDayNutrition(mealPlanId: ID!, dayOfWeek: Int!): NutritionTotals!
   groceryList(id: ID!): GroceryList
   groceryLists(page: Int = 1, pageSize: Int = 25, sort: String, sortDesc: Boolean): GroceryListPage!
   # Household stores for routing grocery lists through aisle layouts.

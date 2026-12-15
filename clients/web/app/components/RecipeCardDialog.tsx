@@ -27,20 +27,13 @@ import LocalFireDepartmentIcon from "@mui/icons-material/LocalFireDepartment";
 import RestaurantIcon from "@mui/icons-material/Restaurant";
 import { api } from "@/lib/api";
 import { recipeLineText } from "@/lib/format";
-import { NutritionEntry, NutritionTotals, Recipe, RecipeItem } from "@/lib/types";
+import { Recipe, RecipeItem } from "@/lib/types";
 import { AllergenFlagsLine, AllergyWarningsAlert } from "@/app/components/AllergyWarning";
-
-function formatAmount(amount: number): string {
-  const abs = Math.abs(amount);
-  return new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: abs >= 100 ? 0 : abs >= 10 ? 1 : 2,
-  }).format(amount);
-}
-
-function nutrientNamed(entries: NutritionEntry[], names: string[]): NutritionEntry | undefined {
-  const wanted = new Set(names.map((n) => n.toLowerCase()));
-  return entries.find((e) => wanted.has(e.name.toLowerCase()));
-}
+import {
+  formatNutrientAmount as formatAmount,
+  nutrientNamed,
+  NutritionTotalsPanel,
+} from "@/app/components/NutritionTotalsDialog";
 
 function totalTime(recipe: Recipe): number | null {
   if (recipe.prepTimeMinutes == null && recipe.cookTimeMinutes == null) return null;
@@ -52,55 +45,6 @@ function timeCaption(recipe: Recipe): string {
   if (recipe.prepTimeMinutes != null) parts.push(`${recipe.prepTimeMinutes} prep`);
   if (recipe.cookTimeMinutes != null) parts.push(`${recipe.cookTimeMinutes} cook`);
   return parts.length > 0 ? parts.join(" + ") : "Timing not specified";
-}
-
-function isPartialNutrition(nutrition: NutritionTotals): boolean {
-  const c = nutrition.completeness;
-  return (
-    nutrition.warnings.length > 0 ||
-    c.unknownMassLineCount > 0 ||
-    (c.totalMassGrams > 0 && c.fraction < 0.999)
-  );
-}
-
-function coverageText(nutrition: NutritionTotals): string {
-  const c = nutrition.completeness;
-  const percent = Math.round(c.fraction * 100);
-  const unknown = c.unknownMassLineCount;
-  const unknownText =
-    unknown === 0
-      ? null
-      : `${unknown} ingredient line${unknown === 1 ? "" : "s"} couldn't be measured`;
-  if (c.totalMassGrams <= 0) {
-    return unknownText ?? "No measurable ingredient mass yet";
-  }
-  const measuredText =
-    percent >= 100
-      ? "the measurable ingredients are fully covered"
-      : `${percent}% of measurable ingredient weight is covered`;
-  return [unknownText, measuredText].filter(Boolean).join("; ");
-}
-
-// Backend conversion warnings carry internal item IDs for diagnostics. The
-// card translates them into the action a cook/admin can actually take.
-function nutritionCaveats(warnings: string[]): string[] {
-  const caveats = new Set<string>();
-  for (const warning of warnings) {
-    if (warning.includes("no serving count")) {
-      caveats.add("Add a serving count before per-serving nutrition can be counted");
-    } else if (warning.includes("no linked item or direct nutrition")) {
-      caveats.add("Some ingredients are not linked to nutrition data yet");
-    } else if (
-      warning.includes("cannot convert") ||
-      warning.includes("no net weight") ||
-      warning.includes("unit metadata missing")
-    ) {
-      caveats.add("Some count or volume lines need portion weights before they can be counted");
-    } else {
-      caveats.add("Some nutrition rows need review before they can be counted");
-    }
-  }
-  return [...caveats];
 }
 
 function recipeItemKey(item: RecipeItem): string {
@@ -183,37 +127,6 @@ function MetaStat({
   );
 }
 
-function NutrientRow({ entry, strong = false }: { entry: NutritionEntry; strong?: boolean }) {
-  return (
-    <Box
-      sx={{
-        display: "flex",
-        alignItems: "baseline",
-        justifyContent: "space-between",
-        gap: 2,
-        py: 0.75,
-        borderBottom: "1px solid",
-        borderColor: "divider",
-        "&:last-child": { borderBottom: 0 },
-      }}
-    >
-      <Typography variant="body2" color={strong ? "text.primary" : "text.secondary"}>
-        {entry.name}
-      </Typography>
-      <Typography
-        variant="body2"
-        sx={{
-          fontWeight: strong ? 700 : 500,
-          fontVariantNumeric: "tabular-nums",
-          whiteSpace: "nowrap",
-        }}
-      >
-        {formatAmount(entry.amount)} {entry.unit}
-      </Typography>
-    </Box>
-  );
-}
-
 function RecipeCardSkeleton() {
   return (
     <Box sx={{ p: 3 }}>
@@ -275,12 +188,6 @@ export default function RecipeCardDialog({
   const minutes = recipe ? totalTime(recipe) : null;
   const cuisine = recipe ? cuisineCategory(recipe) : undefined;
   const dietary = recipe ? dietaryCategories(recipe) : [];
-  const nutritionEntries = nutrition?.entries ?? [];
-  const keyNutrients = ["Protein", "Carbohydrates", "Fat", "Fiber", "Sugar", "Sodium"]
-    .map((name) => nutrientNamed(nutritionEntries, [name]))
-    .filter((e): e is NutritionEntry => e !== undefined);
-  const partial = nutrition ? isPartialNutrition(nutrition) : false;
-  const caveats = nutrition ? nutritionCaveats(nutrition.warnings) : [];
 
   const sections = useMemo(() => {
     const items = recipe?.recipeItems ?? [];
@@ -434,60 +341,14 @@ export default function RecipeCardDialog({
               </Alert>
             )}
 
-            {nutrition && nutritionEntries.length === 0 && (
-              <Box
-                sx={{
-                  border: "1px dashed",
-                  borderColor: "divider",
-                  borderRadius: 2,
-                  p: 2,
-                  mb: 2,
-                }}
-                data-testid="recipe-card-nutrition-empty"
-              >
-                <Typography variant="subtitle2">No nutrition data yet</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Ingredients need linked nutrient rows before calories and macros can be counted.
-                </Typography>
-                {caveats.map((caveat) => (
-                  <Typography key={caveat} variant="caption" color="warning.main" sx={{ display: "block", mt: 0.5 }}>
-                    {caveat}
-                  </Typography>
-                ))}
-              </Box>
-            )}
-
-            {nutrition && nutritionEntries.length > 0 && (
-              <Box sx={{ mb: 2 }} data-testid="recipe-card-nutrition">
-                <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
-                  <Typography variant="h6">Nutrition per serving</Typography>
-                  {!partial && (
-                    <Typography variant="caption" color="text.secondary">
-                      Complete ingredient coverage
-                    </Typography>
-                  )}
-                </Box>
-                {partial && (
-                  <Alert severity="warning" sx={{ my: 1 }} data-testid="recipe-card-partial-nutrition">
-                    Partial nutrition: {coverageText(nutrition)}.
-                  </Alert>
-                )}
-                {keyNutrients.length > 0 && (
-                  <Box sx={{ mt: 1 }}>
-                    {keyNutrients.map((entry) => (
-                      <NutrientRow key={entry.name} entry={entry} strong={entry.name === "Protein"} />
-                    ))}
-                  </Box>
-                )}
-                {caveats.length > 0 && (
-                  <Box sx={{ mt: 1 }}>
-                    {caveats.map((caveat) => (
-                      <Typography key={caveat} variant="caption" color="warning.main" sx={{ display: "block" }}>
-                        {caveat}
-                      </Typography>
-                    ))}
-                  </Box>
-                )}
+            {nutrition && (
+              <Box sx={{ mb: 2 }}>
+                <NutritionTotalsPanel
+                  nutrition={nutrition}
+                  heading="Nutrition per serving"
+                  hideCaloriesHero
+                  testIdPrefix="recipe-card-nutrition"
+                />
               </Box>
             )}
 

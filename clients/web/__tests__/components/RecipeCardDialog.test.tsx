@@ -148,7 +148,7 @@ describe("RecipeCardDialog", () => {
     ]);
     expect(within(dialog).getByText(/Avery — Milk/)).toBeInTheDocument();
     expect(within(dialog).getByText("Complete ingredient coverage")).toBeInTheDocument();
-    expect(within(dialog).queryByTestId("recipe-card-partial-nutrition")).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId("recipe-card-nutrition-partial")).not.toBeInTheDocument();
     expect(within(dialog).getByText("Protein")).toBeInTheDocument();
     expect(within(dialog).getByText("38 g")).toBeInTheDocument();
     expect(within(dialog).getByText("1.5 lb chicken breast")).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe("RecipeCardDialog", () => {
     });
     renderCard(<RecipeCardDialog recipeId={5} onClose={jest.fn()} />);
 
-    const indicator = await screen.findByTestId("recipe-card-partial-nutrition");
+    const indicator = await screen.findByTestId("recipe-card-nutrition-partial");
     expect(indicator).toHaveTextContent("Partial nutrition");
     expect(indicator).toHaveTextContent("63% of measurable ingredient weight is covered");
     expect(indicator).toHaveTextContent("2 ingredient lines couldn't be measured");
@@ -209,7 +209,7 @@ describe("RecipeCardDialog", () => {
       "No nutrition data yet"
     );
     expect(screen.getByText("No data")).toBeInTheDocument();
-    expect(screen.queryByTestId("recipe-card-partial-nutrition")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("recipe-card-nutrition-partial")).not.toBeInTheDocument();
   });
 
   it("renders sparse recipes with explicit empty states", async () => {

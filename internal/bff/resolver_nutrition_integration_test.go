@@ -344,6 +344,36 @@ func (h *nutritionHarness) mealSlotNutrition(t *testing.T) nutritionTotalsResult
 	return out.MealSlotNutrition
 }
 
+func (h *nutritionHarness) mealPlanDayNutrition(t *testing.T, day int) nutritionTotalsResult {
+	t.Helper()
+	status, gr := doGraphQL(t, h.srv, h.tok,
+		`query MealPlanDayNutrition($id: ID!, $day: Int!) { mealPlanDayNutrition(mealPlanId: $id, dayOfWeek: $day) { `+nutritionTotalsFields+` } }`,
+		map[string]any{"id": h.mealID, "day": day})
+	require.Equal(t, http.StatusOK, status)
+	require.Empty(t, gr.Errors, "day nutrition query errors")
+	var out struct {
+		MealPlanDayNutrition nutritionTotalsResult `json:"mealPlanDayNutrition"`
+	}
+	decodeData(t, gr.Data, &out)
+	return out.MealPlanDayNutrition
+}
+
+func (h *nutritionHarness) addSlot(t *testing.T, day int, mealType string) string {
+	t.Helper()
+	status, gr := doGraphQL(t, h.srv, h.tok,
+		`mutation AddMealSlot($input: AddMealSlotInput!) { addMealSlot(input: $input) { id } }`,
+		map[string]any{"input": map[string]any{"mealPlanId": h.mealID, "dayOfWeek": day, "mealType": mealType}})
+	require.Equal(t, http.StatusOK, status)
+	require.Empty(t, gr.Errors, "add slot errors")
+	var out struct {
+		AddMealSlot struct {
+			ID string `json:"id"`
+		} `json:"addMealSlot"`
+	}
+	decodeData(t, gr.Data, &out)
+	return out.AddMealSlot.ID
+}
+
 type seedRecipeLine struct {
 	itemID       int64
 	ingredientID *int64
@@ -636,6 +666,65 @@ func TestMealSlotNutritionHonorsRecipeOverrides(t *testing.T) {
 	assert.InDelta(t, 100, res.Completeness.CoveredMassGrams, 0.001)
 	assert.InDelta(t, 100, res.Completeness.TotalMassGrams, 0.001)
 	assert.InDelta(t, 1, res.Completeness.Fraction, 0.0001)
+}
+
+// TestMealPlanDayNutritionAggregatesOnlyThatDay seeds two different recipes
+// on two different days, then proves the day query totals exactly one day —
+// neither the whole plan nor the wrong day leaks into the result.
+func TestMealPlanDayNutritionAggregatesOnlyThatDay(t *testing.T) {
+	ctx := context.Background()
+	pool, err := testutil.SharedTestDB(t, ctx)
+	require.NoError(t, err)
+	h := setupNutritionHarness(t)
+
+	var eggsID, spinachID int64
+	require.NoError(t, pool.QueryRow(ctx, `SELECT ingredient_id FROM inventory.ingredient WHERE name = 'eggs'`).Scan(&eggsID))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT ingredient_id FROM inventory.ingredient WHERE name = 'spinach'`).Scan(&spinachID))
+	egg := seedNutritionItem(t, ctx, pool, "LEN225 Day Egg", eggsID)
+	spinach := seedNutritionItem(t, ctx, pool, "LEN225 Day Spinach", spinachID)
+	setItemCaloriesPer100g(t, ctx, pool, egg, 250)
+	setItemCaloriesPer100g(t, ctx, pool, spinach, 100)
+
+	// The harness slot sits on day 1: 400 g at 250 kcal/100 g is 1000 kcal.
+	dayOneRecipe := seedRecipe(t, ctx, pool, "LEN225 Day One Recipe", 2, []seedRecipeLine{
+		{itemID: egg, quantity: 400, unit: "gram"},
+	})
+	slotID, err := strconv.ParseInt(h.slotID, 10, 64)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE mealplan.meal_slot SET recipe_id = $1, servings = 2 WHERE slot_id = $2`, dayOneRecipe, slotID)
+	require.NoError(t, err)
+
+	// A second slot on day 2: 200 g at 100 kcal/100 g is 200 kcal.
+	dayTwoRecipe := seedRecipe(t, ctx, pool, "LEN225 Day Two Recipe", 1, []seedRecipeLine{
+		{itemID: spinach, quantity: 200, unit: "gram"},
+	})
+	dayTwoSlot := h.addSlot(t, 2, "Lunch")
+	dayTwoSlotID, err := strconv.ParseInt(dayTwoSlot, 10, 64)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE mealplan.meal_slot SET recipe_id = $1, servings = 1 WHERE slot_id = $2`, dayTwoRecipe, dayTwoSlotID)
+	require.NoError(t, err)
+
+	dayOne := h.mealPlanDayNutrition(t, 1)
+	require.Empty(t, dayOne.Warnings)
+	assert.InDelta(t, 1000, totalsAmount(dayOne, "Calories"), 0.001)
+
+	dayTwo := h.mealPlanDayNutrition(t, 2)
+	require.Empty(t, dayTwo.Warnings)
+	assert.InDelta(t, 200, totalsAmount(dayTwo, "Calories"), 0.001)
+
+	// A day with no slots at all reports nothing rather than the plan total.
+	dayThree := h.mealPlanDayNutrition(t, 3)
+	assert.Empty(t, dayThree.Entries)
+	assert.InDelta(t, 0, dayThree.Completeness.TotalMassGrams, 0.0001)
+}
+
+func TestMealPlanDayNutritionRejectsInvalidDay(t *testing.T) {
+	h := setupNutritionHarness(t)
+	status, gr := doGraphQLExpectErrors(t, h.srv, h.tok,
+		`query MealPlanDayNutrition($id: ID!, $day: Int!) { mealPlanDayNutrition(mealPlanId: $id, dayOfWeek: $day) { entries { name unit amount } } }`,
+		map[string]any{"id": h.mealID, "day": 7})
+	require.Equal(t, http.StatusOK, status)
+	require.NotEmpty(t, gr.Errors, "expected a validation error for day 7")
 }
 
 func unitID(t *testing.T, ctx context.Context, pool *pgxpool.Pool, name string) int64 {

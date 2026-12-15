@@ -4555,6 +4555,34 @@ export const api = {
     };
   },
 
+  getMealSlotNutrition: async (slotId: number): Promise<NutritionTotals> => {
+    const data = await request<{ mealSlotNutrition: GqlNutritionTotals }>(
+      `query ($slotId: ID!) {
+        mealSlotNutrition(slotId: $slotId) {
+          entries { name unit amount }
+          completeness { coveredMassGrams totalMassGrams fraction unknownMassLineCount }
+          warnings
+        }
+      }`,
+      { slotId: String(slotId) }
+    );
+    return toNutritionTotals(data.mealSlotNutrition);
+  },
+
+  getMealPlanDayNutrition: async (planId: number, dayOfWeek: number): Promise<NutritionTotals> => {
+    const data = await request<{ mealPlanDayNutrition: GqlNutritionTotals }>(
+      `query ($mealPlanId: ID!, $dayOfWeek: Int!) {
+        mealPlanDayNutrition(mealPlanId: $mealPlanId, dayOfWeek: $dayOfWeek) {
+          entries { name unit amount }
+          completeness { coveredMassGrams totalMassGrams fraction unknownMassLineCount }
+          warnings
+        }
+      }`,
+      { mealPlanId: String(planId), dayOfWeek }
+    );
+    return toNutritionTotals(data.mealPlanDayNutrition);
+  },
+
   getMealSlots: async (planId: number): Promise<MealSlot[]> =>
     (await api.getMealPlan(planId)).mealSlots ?? [],
 
