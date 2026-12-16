@@ -358,6 +358,40 @@ func (h *nutritionHarness) mealPlanDayNutrition(t *testing.T, day int) nutrition
 	return out.MealPlanDayNutrition
 }
 
+type itemNutritionPanelResult struct {
+	Entries []struct {
+		Name   string  `json:"name"`
+		Unit   string  `json:"unit"`
+		Amount float64 `json:"amount"`
+	} `json:"entries"`
+	SourceIngredient *string `json:"sourceIngredient"`
+}
+
+func (h *nutritionHarness) itemNutrition(t *testing.T, itemID int64) itemNutritionPanelResult {
+	t.Helper()
+	status, gr := doGraphQL(t, h.srv, h.tok,
+		`query ItemNutrition($id: ID!) { itemNutrition(itemId: $id) { entries { name unit amount } sourceIngredient } }`,
+		map[string]any{"id": strconv.FormatInt(itemID, 10)})
+	require.Equal(t, http.StatusOK, status)
+	require.Empty(t, gr.Errors, "item nutrition query errors")
+	var out struct {
+		ItemNutrition itemNutritionPanelResult `json:"itemNutrition"`
+	}
+	decodeData(t, gr.Data, &out)
+	return out.ItemNutrition
+}
+
+// panelAmount reads one nutrient amount out of an item panel — same
+// lookup shape as the nutritionTotals helper.
+func panelAmount(panel itemNutritionPanelResult, name string) float64 {
+	for _, e := range panel.Entries {
+		if e.Name == name {
+			return e.Amount
+		}
+	}
+	return 0
+}
+
 func (h *nutritionHarness) addSlot(t *testing.T, day int, mealType string) string {
 	t.Helper()
 	status, gr := doGraphQL(t, h.srv, h.tok,
@@ -725,6 +759,87 @@ func TestMealPlanDayNutritionRejectsInvalidDay(t *testing.T) {
 		map[string]any{"id": h.mealID, "day": 7})
 	require.Equal(t, http.StatusOK, status)
 	require.NotEmpty(t, gr.Errors, "expected a validation error for day 7")
+}
+
+// TestItemNutritionDirectRows proves the item surface returns the item's
+// own nutrient rows when no ingredient-direct panel exists, normalized to
+// the per-100-g display basis.
+func TestItemNutritionDirectRows(t *testing.T) {
+	ctx := context.Background()
+	pool, err := testutil.SharedTestDB(t, ctx)
+	require.NoError(t, err)
+	h := setupNutritionHarness(t)
+
+	var spinachID int64
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT ingredient_id FROM inventory.ingredient WHERE name = 'spinach'`).Scan(&spinachID))
+	itemID := seedNutritionItem(t, ctx, pool, "LEN221 Direct Spinach", spinachID)
+	gramID := unitID(t, ctx, pool, "gram")
+	calID := nutrientTypeID(t, ctx, pool, "Calories")
+	proteinID := nutrientTypeID(t, ctx, pool, "Protein")
+	// Calories on the standard per-100-g basis; protein declared on a
+	// per-50-g basis to prove the normalization math (2.9 per 50 g is
+	// 5.8 per 100 g).
+	_, err = pool.Exec(ctx, `
+		INSERT INTO inventory.food_nutrient (food_id, nutrient_id, amount, basis_quantity, basis_unit_id, created_by)
+		VALUES ($1, $2, 23, 100, $3, 'test'), ($1, $4, 2.9, 50, $3, 'test')`, itemID, calID, gramID, proteinID)
+	require.NoError(t, err)
+
+	panel := h.itemNutrition(t, itemID)
+	require.Nil(t, panel.SourceIngredient, "item rows carry no ingredient provenance")
+	assert.InDelta(t, 23, panelAmount(panel, "Calories"), 0.001)
+	assert.InDelta(t, 5.8, panelAmount(panel, "Protein"), 0.001)
+}
+
+// TestItemNutritionIngredientPanelWins proves the ingredient-direct panel
+// beats the item's own rows — the same precedence the planner counts with.
+func TestItemNutritionIngredientPanelWins(t *testing.T) {
+	ctx := context.Background()
+	pool, err := testutil.SharedTestDB(t, ctx)
+	require.NoError(t, err)
+	h := setupNutritionHarness(t)
+
+	var eggsID int64
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT ingredient_id FROM inventory.ingredient WHERE name = 'eggs'`).Scan(&eggsID))
+	itemID := seedNutritionItem(t, ctx, pool, "LEN221 Branded Eggs", eggsID)
+	gramID := unitID(t, ctx, pool, "gram")
+	calID := nutrientTypeID(t, ctx, pool, "Calories")
+
+	// The item's own row says one thing…
+	_, err = pool.Exec(ctx, `
+		INSERT INTO inventory.food_nutrient (food_id, nutrient_id, amount, basis_quantity, basis_unit_id, created_by)
+		VALUES ($1, $2, 999, 100, $3, 'test')`, itemID, calID, gramID)
+	require.NoError(t, err)
+	// …but the ingredient's direct panel is what the planner counts.
+	_, err = pool.Exec(ctx, `
+		INSERT INTO inventory.ingredient_nutrient (ingredient_id, nutrient_id, amount, basis_quantity, basis_unit_id, fdc_id, created_by)
+		VALUES ($1, $2, 143, 100, $3, 900002, 'test')
+		ON CONFLICT (ingredient_id, nutrient_id) DO NOTHING`, eggsID, calID, gramID)
+	require.NoError(t, err)
+
+	panel := h.itemNutrition(t, itemID)
+	require.NotNil(t, panel.SourceIngredient, "ingredient provenance must be reported")
+	assert.Equal(t, "eggs", *panel.SourceIngredient)
+	assert.InDelta(t, 143, panelAmount(panel, "Calories"), 0.001)
+}
+
+// TestItemNutritionEmpty proves items with no rows anywhere return an
+// honest empty panel rather than an error.
+func TestItemNutritionEmpty(t *testing.T) {
+	ctx := context.Background()
+	pool, err := testutil.SharedTestDB(t, ctx)
+	require.NoError(t, err)
+	h := setupNutritionHarness(t)
+
+	var spinachID int64
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT ingredient_id FROM inventory.ingredient WHERE name = 'spinach'`).Scan(&spinachID))
+	itemID := seedNutritionItem(t, ctx, pool, "LEN221 Bare Item", spinachID)
+
+	panel := h.itemNutrition(t, itemID)
+	assert.Empty(t, panel.Entries)
+	assert.Nil(t, panel.SourceIngredient)
 }
 
 func unitID(t *testing.T, ctx context.Context, pool *pgxpool.Pool, name string) int64 {

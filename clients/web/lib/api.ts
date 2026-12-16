@@ -18,6 +18,7 @@ import {
   FoodFlavor,
   FoodNutrient,
   NutrientType,
+  NutritionEntry,
   NutritionTotals,
   Recipe,
   RecipeItem,
@@ -4567,6 +4568,23 @@ export const api = {
       { slotId: String(slotId) }
     );
     return toNutritionTotals(data.mealSlotNutrition);
+  },
+
+  // Per-item display panel: direct rows with ingredient-panel precedence
+  // resolved server-side. Not an aggregation — no completeness metadata.
+  getItemNutrition: async (itemId: number): Promise<{ entries: NutritionEntry[]; sourceIngredient: string | null }> => {
+    const data = await request<{
+      itemNutrition: { entries: { name: string; unit: string; amount: number }[]; sourceIngredient: string | null };
+    }>(
+      `query ($itemId: ID!) {
+        itemNutrition(itemId: $itemId) {
+          entries { name unit amount }
+          sourceIngredient
+        }
+      }`,
+      { itemId: String(itemId) }
+    );
+    return data.itemNutrition;
   },
 
   getMealPlanDayNutrition: async (planId: number, dayOfWeek: number): Promise<NutritionTotals> => {

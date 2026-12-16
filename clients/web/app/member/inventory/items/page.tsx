@@ -16,6 +16,7 @@ import IconButton from "@mui/material/IconButton";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
+import LocalFireDepartmentOutlinedIcon from "@mui/icons-material/LocalFireDepartmentOutlined";
 import FavoriteToggle from "@/app/components/FavoriteToggle";
 import Switch from "@mui/material/Switch";
 import FormControl from "@mui/material/FormControl";
@@ -29,6 +30,7 @@ import ConfirmDialog from "@/app/components/ConfirmDialog";
 import CrudDialog, { FieldDef } from "@/app/components/CrudDialog";
 import QuantityDialog from "@/app/components/QuantityDialog";
 import IngredientAutocomplete from "@/app/components/IngredientAutocomplete";
+import NutritionTotalsDialog from "@/app/components/NutritionTotalsDialog";
 import AllergenFlagsEditor from "@/app/components/AllergenFlagsEditor";
 import { AllergenFlag, Item, Brand, Ingredient } from "@/lib/types";
 import { useMe } from "@/app/auth/useMe";
@@ -66,6 +68,7 @@ export default function ItemsPage() {
   // column is marked sortable:false below so no dead affordance shows.
   const [sort, setSort] = useState<{ key: string; desc: boolean } | null>(null);
   const [qtyDialogItem, setQtyDialogItem] = useState<Item | null>(null);
+  const [nutritionItem, setNutritionItem] = useState<Item | null>(null);
   const [qtyEditItem, setQtyEditItem] = useState<Item | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Item | null>(null);
   const [saving, setSaving] = useState(false);
@@ -122,6 +125,14 @@ export default function ItemsPage() {
       brandInput === ""
         ? api.getFrequentBrands(10)
         : api.getBrands(brandInput),
+  });
+
+  // The nutrition popup resolves ingredient-panel precedence server-side,
+  // so it is a lazy per-item query rather than a read of the list rows.
+  const itemNutritionQuery = useQuery({
+    queryKey: ["itemNutrition", nutritionItem?.itemID],
+    queryFn: () => api.getItemNutrition(nutritionItem!.itemID),
+    enabled: nutritionItem !== null,
   });
 
   // The edit dialog gets its own brand search so typing there doesn't
@@ -441,7 +452,14 @@ export default function ItemsPage() {
   ];
 
   const extraActions = (row: Item) => (
-    <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+    <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", alignItems: "center" }}>
+      <IconButton
+        size="small"
+        aria-label={`Nutrition for ${row.name}`}
+        onClick={() => setNutritionItem(row)}
+      >
+        <LocalFireDepartmentOutlinedIcon fontSize="small" />
+      </IconButton>
       <Button
         size="small"
         onClick={() => setQtyDialogItem(row)}
@@ -688,6 +706,37 @@ export default function ItemsPage() {
         }
         onClose={() => setDialogOpen(false)}
         onSave={handleSave}
+      />
+      <NutritionTotalsDialog
+        open={nutritionItem !== null}
+        onClose={() => setNutritionItem(null)}
+        title={nutritionItem?.name ?? ""}
+        subtitle={
+          [
+            nutritionItem?.brand,
+            itemNutritionQuery.data?.sourceIngredient
+              ? `Panel from the ${itemNutritionQuery.data.sourceIngredient} ingredient — what recipes count for this item`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        }
+        heading="Nutrition per 100 g"
+        coverageCompleteLabel={null}
+        nutrition={
+          itemNutritionQuery.data && {
+            entries: itemNutritionQuery.data.entries,
+            completeness: {
+              coveredMassGrams: 0,
+              totalMassGrams: 0,
+              fraction: 1,
+              unknownMassLineCount: 0,
+            },
+            warnings: [],
+          }
+        }
+        isLoading={nutritionItem !== null && itemNutritionQuery.isLoading}
+        error={nutritionItem !== null ? (itemNutritionQuery.error as Error | null) : null}
       />
       <QuantityDialog
         open={qtyDialogItem !== null}
