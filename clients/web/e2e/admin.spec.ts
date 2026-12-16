@@ -208,7 +208,6 @@ test.describe("admin review", () => {
     "/member/inventory/brands",
     "/member/inventory/categories",
     "/member/inventory/food-flavors",
-    "/member/inventory/food-nutrients",
     "/member/inventory/nutrient-types",
     "/member/inventory/flavor-profiles",
     "/member/wine/countries",

@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import BrandsPage from "@/app/member/inventory/brands/page";
 import FlavorProfilesPage from "@/app/member/inventory/flavor-profiles/page";
 import FoodFlavorsPage from "@/app/member/inventory/food-flavors/page";
-import FoodNutrientsPage from "@/app/member/inventory/food-nutrients/page";
 import NutrientTypesPage from "@/app/member/inventory/nutrient-types/page";
 
 jest.mock("../../../app/auth/useMe");
@@ -382,88 +381,17 @@ describe("food flavors page", () => {
   });
 });
 
-describe("food nutrients page", () => {
-  const item = {
-    id: "1",
-    name: "Yogurt",
-    upc12: null,
-    upc14: null,
-    unit: "cup",
-    brand: { id: "2", name: "DairyCo" },
-    category: { id: "3", name: "Dairy", description: null },
-    nutrients: [{ amount: 10, nutrient: { id: "1", name: "Sugar", unit: "g" } }],
-    flavors: [],
-  };
-
-  beforeEach(() => {
-    mockFetch.mockImplementation((_, init) => {
-      const body = JSON.parse((init as RequestInit).body as string);
-      if (body.query.includes("removeFoodNutrient")) {
-        return Promise.resolve(gql({ removeFoodNutrient: true }));
-      }
-      if (body.query.includes("addFoodNutrient")) {
-        return Promise.resolve(
-          gql({ addFoodNutrient: { amount: 12, nutrient: { id: "1", name: "Sugar", unit: "g" } } })
-        );
-      }
-      return Promise.resolve(
-        gql({
-          items: {
-            items: [item],
-            pageInfo: { pageNumber: 1, pageSize: 200, totalCount: 1 },
-          },
-        })
-      );
+describe("nutrient types admin guard", () => {
+  it("rejects non-admin users with the forbidden alert and fires no queries", async () => {
+    mockedUseMe.mockReturnValue({
+      me: { role: "member" },
+      isAdmin: false,
+      isLoading: false,
     });
-  });
-
-  it("lists food nutrients", async () => {
-    renderPage(<FoodNutrientsPage />);
-    await waitFor(() => expect(screen.getByText("10 g")).toBeInTheDocument());
-    expect(screen.getByText("Yogurt")).toBeInTheDocument();
-    expect(screen.getByText("Sugar")).toBeInTheDocument();
-    const bodies = getBodies();
-    expect(bodies.some((b) => b.query.includes("items"))).toBe(true);
-  });
-
-  it("creates a food nutrient", async () => {
-    renderPage(<FoodNutrientsPage />);
-    await waitFor(() => screen.getByText("10 g"));
-    fireEvent.click(screen.getByRole("button", { name: /create/i }));
-    fireEvent.change(screen.getByLabelText("Food ID"), { target: { value: "1" } });
-    fireEvent.change(screen.getByLabelText("Nutrient ID"), { target: { value: "1" } });
-    fireEvent.change(screen.getByLabelText("Amount per Serving"), { target: { value: "12" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => {
-      expect(getBodies().some((b) => b.query.includes("addFoodNutrient"))).toBe(true);
-    });
-  });
-
-  it("edits a food nutrient", async () => {
-    renderPage(<FoodNutrientsPage />);
-    await waitFor(() => screen.getByText("10 g"));
-    const row = screen.getByText("10 g").closest("tr")!;
-    fireEvent.click(row.querySelectorAll("button")[0]);
-    fireEvent.change(await screen.findByLabelText("Amount per Serving"), { target: { value: "15" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => {
-      const bodies = getBodies();
-      expect(bodies.some((b) => b.query.includes("removeFoodNutrient"))).toBe(true);
-      expect(bodies.some((b) => b.query.includes("addFoodNutrient"))).toBe(true);
-    });
-  });
-
-  it("deletes a food nutrient", async () => {
-    renderPage(<FoodNutrientsPage />);
-    await waitFor(() => screen.getByText("10 g"));
-    const row = screen.getByText("10 g").closest("tr")!;
-    const buttons = row.querySelectorAll("button");
-    fireEvent.click(buttons[buttons.length - 1]);
-    fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
-    );
-    await waitFor(() => {
-      expect(getBodies().some((b) => b.query.includes("removeFoodNutrient"))).toBe(true);
-    });
+    renderPage(<NutrientTypesPage />);
+    expect(
+      await screen.findByText("Forbidden: this page requires the admin role.")
+    ).toBeInTheDocument();
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });

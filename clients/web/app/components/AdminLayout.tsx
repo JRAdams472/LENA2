@@ -104,7 +104,6 @@ const CORE_NAV: NavEntry[] = [
       { label: "Brands", href: "/member/inventory/brands", adminOnly: true },
       { label: "Categories", href: "/member/inventory/categories", adminOnly: true },
       { label: "Food Flavors", href: "/member/inventory/food-flavors", adminOnly: true },
-      { label: "Food Nutrients", href: "/member/inventory/food-nutrients", adminOnly: true },
       { label: "Nutrient Types", href: "/member/inventory/nutrient-types", adminOnly: true },
       { label: "Flavor Profiles", href: "/member/inventory/flavor-profiles", adminOnly: true },
     ],
