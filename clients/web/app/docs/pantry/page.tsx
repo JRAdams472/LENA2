@@ -32,9 +32,8 @@ export default function Page() {
         <Screenshot src={"/images/inventory-categories.png"} alt={"Web — Categories admin, where the Protein flag lives"} device="web" />
         <P>{<Fragment key={22}>{"The supporting catalogs are admin-managed too. "}<strong key={0}>{"Brands"}</strong>{" are the names items come in:"}</Fragment>}</P>
         <Screenshot src={"/images/inventory-brands.png"} alt={"Web — Brands admin, the shared brand vocabulary"} device="web" />
-        <P>{<Fragment key={23}><strong key={0}>{"Nutrient Types"}</strong>{" define the units nutrition is expressed in (calories, grams of protein…); "}<strong key={1}>{"Food Nutrients"}</strong>{" attach actual values to items and ingredients — together they power the meal-plan Nutrition sheet:"}</Fragment>}</P>
+        <P>{<Fragment key={23}><strong key={0}>{"Nutrient Types"}</strong>{" define the nutrients and units nutrition is expressed in (calories, grams of protein…). Nutrient values live on the items and ingredients themselves — open any item’s nutrition panel to see them — and together they power the meal-plan nutrition totals:"}</Fragment>}</P>
         <Screenshot src={"/images/inventory-nutrient-types.png"} alt={"Web — Nutrient Types admin"} device="web" />
-        <Screenshot src={"/images/inventory-food-nutrients.png"} alt={"Web — Food Nutrients attached to an item"} device="web" />
         <P>{<Fragment key={24}><strong key={0}>{"Flavor Profiles"}</strong>{" are the taste vocabulary and "}<strong key={1}>{"Food Flavors"}</strong>{" apply it to items and ingredients — both feed pairing and recommendation features:"}</Fragment>}</P>
         <Screenshot src={"/images/inventory-flavor-profiles.png"} alt={"Web — Flavor Profiles admin"} device="web" />
         <Screenshot src={"/images/inventory-food-flavors.png"} alt={"Web — Food Flavors on an item or ingredient"} device="web" />
