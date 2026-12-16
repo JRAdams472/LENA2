@@ -181,12 +181,17 @@ export function NutritionTotalsPanel({
   heading,
   caloriesCaption,
   hideCaloriesHero = false,
+  // Aggregation surfaces (recipes, meals, days) report ingredient-mass
+  // coverage; direct panels (items) have no such concept, so they pass
+  // null to keep aggregation language off the panel.
+  coverageCompleteLabel = "Complete ingredient coverage",
   testIdPrefix = "nutrition-panel",
 }: {
   nutrition: NutritionTotals;
   heading: ReactNode;
   caloriesCaption?: string;
   hideCaloriesHero?: boolean;
+  coverageCompleteLabel?: string | null;
   testIdPrefix?: string;
 }) {
   const entries = nutrition.entries ?? [];
@@ -216,7 +221,7 @@ export function NutritionTotalsPanel({
       >
         <Typography variant="subtitle2">No nutrition data yet</Typography>
         <Typography variant="body2" color="text.secondary">
-          Ingredients need linked nutrient rows before calories and macros can be counted.
+          Nutrient rows need to be linked before calories and macros can be counted.
         </Typography>
         {caveats.map((caveat) => (
           <Typography key={caveat} variant="caption" color="warning.main" sx={{ display: "block", mt: 0.5 }}>
@@ -231,9 +236,9 @@ export function NutritionTotalsPanel({
     <Box data-testid={testIdPrefix}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
         <Typography variant="h6">{heading}</Typography>
-        {!partial && (
+        {!partial && coverageCompleteLabel && (
           <Typography variant="caption" color="text.secondary">
-            Complete ingredient coverage
+            {coverageCompleteLabel}
           </Typography>
         )}
       </Box>
@@ -334,6 +339,7 @@ export default function NutritionTotalsDialog({
   subtitle,
   heading,
   caloriesCaption,
+  coverageCompleteLabel,
   nutrition,
   isLoading,
   error,
@@ -344,6 +350,7 @@ export default function NutritionTotalsDialog({
   subtitle?: string;
   heading: ReactNode;
   caloriesCaption?: string;
+  coverageCompleteLabel?: string | null;
   nutrition: NutritionTotals | undefined;
   isLoading: boolean;
   error: Error | null;
@@ -404,6 +411,7 @@ export default function NutritionTotalsDialog({
             nutrition={nutrition}
             heading={heading}
             caloriesCaption={caloriesCaption}
+            coverageCompleteLabel={coverageCompleteLabel}
           />
         ) : null}
       </DialogContent>

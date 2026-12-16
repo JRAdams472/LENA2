@@ -98,6 +98,20 @@ describe("items page", () => {
       if (body.query.includes("setItemFavorite")) {
         return Promise.resolve(gql({ setItemFavorite: true }));
       }
+      if (body.query.includes("itemNutrition")) {
+        return Promise.resolve(
+          gql({
+            itemNutrition: {
+              entries: [
+                { name: "Calories", unit: "kcal", amount: 61 },
+                { name: "Protein", unit: "g", amount: 3.2 },
+                { name: "Vitamin D", unit: "µg", amount: 1.2 },
+              ],
+              sourceIngredient: null,
+            },
+          })
+        );
+      }
       if (body.query.includes("userItems")) {
         return Promise.resolve(
           gql({
@@ -154,6 +168,73 @@ describe("items page", () => {
     expect(bodies.some((b) => b.query.includes("items"))).toBe(true);
     expect(bodies.some((b) => b.query.includes("userItems"))).toBe(true);
     expect(bodies.some((b) => b.query.includes("frequentBrands"))).toBe(true);
+  });
+
+  it("opens the per-item nutrition popup in label form", async () => {
+    renderPage();
+    await waitFor(() => screen.getByText("Milk"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Nutrition for Milk" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Milk")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Nutrition per 100 g")).toBeInTheDocument();
+    expect(within(dialog).getByText("61 kcal")).toBeInTheDocument();
+    expect(within(dialog).getByText("Protein")).toBeInTheDocument();
+    // A direct panel is not an aggregation — no coverage language.
+    expect(within(dialog).queryByText(/Complete ingredient coverage/)).not.toBeInTheDocument();
+    // The query goes out lazily for the clicked row.
+    await waitFor(() =>
+      expect(
+        getBodies().some((b) => b.query.includes("itemNutrition") && b.variables.itemId === "1")
+      ).toBe(true)
+    );
+  });
+
+  it("reports ingredient provenance when the panel comes from the ingredient", async () => {
+    const baseImpl = mockFetch.getMockImplementation();
+    mockFetch.mockImplementation((input, init) => {
+      const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("itemNutrition")) {
+        return Promise.resolve(
+          gql({
+            itemNutrition: {
+              entries: [{ name: "Calories", unit: "kcal", amount: 143 }],
+              sourceIngredient: "eggs",
+            },
+          })
+        );
+      }
+      return baseImpl?.(input, init);
+    });
+    renderPage();
+    await waitFor(() => screen.getByText("Milk"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Nutrition for Milk" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      await within(dialog).findByText(/Panel from the eggs ingredient/)
+    ).toBeInTheDocument();
+    // The brand survives alongside the provenance note.
+    expect(within(dialog).getByText(/DairyCo/)).toBeInTheDocument();
+  });
+
+  it("renders the honest empty state for items without nutrient rows", async () => {
+    const baseImpl = mockFetch.getMockImplementation();
+    mockFetch.mockImplementation((input, init) => {
+      const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("itemNutrition")) {
+        return Promise.resolve(
+          gql({ itemNutrition: { entries: [], sourceIngredient: null } })
+        );
+      }
+      return baseImpl?.(input, init);
+    });
+    renderPage();
+    await waitFor(() => screen.getByText("Milk"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Nutrition for Milk" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("No nutrition data yet")).toBeInTheDocument();
   });
 
   it("creates an item", async () => {

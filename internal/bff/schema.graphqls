@@ -171,6 +171,12 @@ type Query {
   # Nutrient totals for one day of a meal plan — every slot that day,
   # aggregated through the same expansion path as the whole-plan totals.
   mealPlanDayNutrition(mealPlanId: ID!, dayOfWeek: Int!): NutritionTotals!
+  # Per-item nutrition panel rows in display form (amounts normalized to
+  # per 100 g). Resolution mirrors what the planner's read model counts
+  # for this item: the override-aware linked ingredient's direct panel
+  # wins, then the item's own nutrient rows. Empty entries mean neither
+  # exists — an honest no-data state, not an error.
+  itemNutrition(itemId: ID!): ItemNutritionPanel!
   groceryList(id: ID!): GroceryList
   groceryLists(page: Int = 1, pageSize: Int = 25, sort: String, sortDesc: Boolean): GroceryListPage!
   # Household stores for routing grocery lists through aisle layouts.
@@ -1864,6 +1870,17 @@ type NutritionSummary {
   name: String!
   unit: String!
   amount: Float!
+}
+
+# ItemNutritionPanel is the display-ready nutrient panel for one catalog
+# item — unlike NutritionTotals it is a direct panel lookup, so there is
+# no aggregation completeness to report.
+type ItemNutritionPanel {
+  entries: [NutritionSummary!]!
+  # Set when the rows come from the linked ingredient's direct panel
+  # rather than the item's own rows — the same panel the planner counts
+  # when this item is used. Null means the rows are the item's own.
+  sourceIngredient: String
 }
 
 input CreateBottleInput {

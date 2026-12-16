@@ -1236,6 +1236,92 @@ func (r *Resolver) SetItemNutrients(ctx context.Context, args struct {
 	return &itemResolver{inv: r.InventoryService, it: updated, as: r.allergySrc(u)}, nil
 }
 
+// itemNutritionPanelResolver resolves the display-ready per-item nutrient
+// panel. Unlike NutritionTotals there is no aggregation completeness — a
+// panel either exists or it does not.
+type itemNutritionPanelResolver struct {
+	entries          []*nutritionResolver
+	sourceIngredient *string
+}
+
+func (r *itemNutritionPanelResolver) Entries() []*nutritionResolver { return r.entries }
+
+func (r *itemNutritionPanelResolver) SourceIngredient() *string { return r.sourceIngredient }
+
+// ItemNutrition returns the nutrient panel the item surface displays —
+// the same rows the planner's read model counts when this item is used.
+// The override-aware linked ingredient's direct panel wins over the
+// item's own rows, mirroring the aggregation chain; amounts are
+// normalized to per 100 g of panel basis.
+func (r *Resolver) ItemNutrition(ctx context.Context, args struct {
+	ItemID graphql.ID
+}) (*itemNutritionPanelResolver, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	itemID, err := parseID(string(args.ItemID))
+	if err != nil {
+		return nil, err
+	}
+	if _, err := r.InventoryService.GetItemByID(ctx, itemID); err != nil {
+		return nil, err
+	}
+
+	// Ingredient-direct panels win before the item's own rows — the same
+	// precedence the planner counts with (LEN-200).
+	ingredientID, err := r.InventoryService.ResolveItemIngredient(ctx, u.HouseholdID, itemID)
+	if err != nil {
+		return nil, err
+	}
+	if ingredientID != nil {
+		panels, err := r.InventoryService.IngredientNutrientsBatch(ctx, []int64{*ingredientID})
+		if err != nil {
+			return nil, err
+		}
+		if panel := panels[*ingredientID]; len(panel) > 0 {
+			ingredient, err := r.InventoryService.GetIngredientByID(ctx, *ingredientID)
+			if err != nil {
+				return nil, err
+			}
+			entries := make([]*nutritionResolver, 0, len(panel))
+			for _, n := range panel {
+				entries = append(entries, &nutritionResolver{nutrition: nutrition{
+					Name:   n.Name,
+					Unit:   n.Unit,
+					Amount: nutrientPer100g(n.Amount, n.BasisQuantity),
+				}})
+			}
+			return &itemNutritionPanelResolver{entries: entries, sourceIngredient: &ingredient.Name}, nil
+		}
+	}
+
+	rows, err := r.InventoryService.ListFoodNutrientsByItem(ctx, itemID)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]*nutritionResolver, 0, len(rows))
+	for _, n := range rows {
+		entries = append(entries, &nutritionResolver{nutrition: nutrition{
+			Name:   n.Name,
+			Unit:   n.Unit,
+			Amount: nutrientPer100g(n.Amount, n.BasisQuantity),
+		}})
+	}
+	return &itemNutritionPanelResolver{entries: entries}, nil
+}
+
+// nutrientPer100g normalizes a panel amount to the per-100-gram display
+// basis. Panels declare their own basis quantity (grams); the FDC import
+// writes per-100-g rows, so this is a no-op for catalog data and corrects
+// any nonstandard basis rather than misreporting it.
+func nutrientPer100g(amount, basisQuantity float64) float64 {
+	if basisQuantity > 0 && basisQuantity != 100 {
+		return amount * 100 / basisQuantity
+	}
+	return amount
+}
+
 // parseNutrientEntries validates and converts GraphQL nutrient inputs,
 // rejecting duplicate nutrient IDs and negative amounts.
 func parseNutrientEntries(in []itemNutrientEntryInput) ([]inventory.NutrientEntry, error) {
