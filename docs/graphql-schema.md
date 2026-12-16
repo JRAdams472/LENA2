@@ -314,6 +314,8 @@ type ShoppingLink {
 | `mealPlans(page, pageSize)` | `Int, Int` | `MealPlanPage!` | Current user's plans |
 | `nutrition(mealPlanId)` | `ID!` | `NutritionTotals!` | Whole-plan nutrient totals with completeness metadata |
 | `mealSlotNutrition(slotId)` | `ID!` | `NutritionTotals!` | Per-meal nutrient totals after recipe scaling and slot overrides |
+| `mealPlanDayNutrition(mealPlanId, dayOfWeek)` | `ID!, Int!` | `NutritionTotals!` | Per-day nutrient totals — only that day's slots, same expansion path as whole-plan |
+| `itemNutrition(itemId)` | `ID!` | `ItemNutritionPanel!` | Per-item nutrient rows in display form (per 100 g) — linked ingredient's panel wins over the item's own rows; `sourceIngredient` attributes the source. Empty = honest no-data state |
 | `groceryList(id)` | `ID!` | `GroceryList` | Single grocery list |
 | `groceryLists(page, pageSize)` | `Int, Int` | `GroceryListPage!` | Current user's lists |
 | `groceryStores` | — | `[Store!]!` | Household's stores with aisles |
@@ -559,6 +561,6 @@ Added for the Flutter mobile redesign (`mobile-redesign-p0` through `p4`):
 - `itemByUpc(code: String!): Item` — UPC lookup respecting status/visibility rules.
 - `submitItem(input: CreateItemInput!): Item!` — user item submission (creates a `pending` item).
 - `approveItem(id: ID!): Item!` / `rejectItem(id: ID!): Item!` — admin moderation.
-- `setItemNutrients(itemId: ID!, nutrients: [FoodNutrientInput!]!): [FoodNutrient!]!` — write path for nutrition data.
+- `setItemNutrients(itemId: ID!, entries: [ItemNutrientEntryInput!]!): Item!` — write path for nutrition data; replaces all nutrient entries on the item atomically.
 - `incrementUserItem(itemId: ID!, delta: Float!): UserItem` — delta-based pantry adjustment used by grocery sync and scan add/remove.
 - `pendingItems(page: Int = 1, pageSize: Int = 25): ItemPage!` — admin-only list of pending items.
