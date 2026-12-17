@@ -40,6 +40,18 @@ type ParsedDescription struct {
 	// order, for commodity-inversion anchoring ("Fish, salmon, ...").
 	Segments [][]string
 
+	// IdentitySegments is the ordered subset of Segments that contributed
+	// identity tokens — preparation/noise segments excluded. Minted
+	// ingredient names are built from these in original order.
+	IdentitySegments [][]string
+
+	// BaseSurface and IdentitySurfaceSegments are the surface-form
+	// counterparts of Base and IdentitySegments — the tokens before
+	// singularization, index-aligned within each segment. They exist for
+	// display naming only; matching never consults them.
+	BaseSurface             []string
+	IdentitySurfaceSegments [][]string
+
 	// HasBrand is true when the description carries manufacturer markers
 	// outside parentheticals. Brand rows never auto-map.
 	HasBrand bool
@@ -146,6 +158,10 @@ func singularize(tok string) string {
 	switch {
 	case len(tok) <= 2:
 		return tok
+	// Invariant nouns — plural and singular are the same word, so the
+	// ies→y rule must not mangle them ("species" is not "specy").
+	case tok == "species" || tok == "series":
+		return tok
 	case strings.HasSuffix(tok, "ies") && len(tok) > 3:
 		return tok[:len(tok)-3] + "y"
 	case strings.HasSuffix(tok, "oes") && len(tok) > 3:
@@ -166,16 +182,27 @@ var stopwords = map[string]bool{
 // lowercased, parentheticals stripped, punctuation split, stopwords and
 // digit-bearing tokens (3.25%, 2%) dropped, singular-normalized.
 func NormalizeTokens(phrase string) []string {
+	norm, _ := normalizeTokensSurface(phrase)
+	return norm
+}
+
+// normalizeTokensSurface is NormalizeTokens plus the parallel surface
+// forms — the same tokens before singularization. The two slices are
+// index-aligned because both are produced in the same loop: every
+// normalized token has exactly one surface form. Display strings (minted
+// ingredient names) are built from the surface forms; match keys from the
+// normalized ones.
+func normalizeTokensSurface(phrase string) (norm, surface []string) {
 	phrase = strings.ToLower(parenStrip.ReplaceAllString(phrase, ""))
 	parts := tokenSplit.Split(phrase, -1)
-	out := make([]string, 0, len(parts))
 	for _, p := range parts {
 		if p == "" || stopwords[p] || hasDigit.MatchString(p) {
 			continue
 		}
-		out = append(out, singularize(p))
+		norm = append(norm, singularize(p))
+		surface = append(surface, p)
 	}
-	return out
+	return norm, surface
 }
 
 // NormalizeKey is the single-string match key form of NormalizeTokens.
@@ -193,8 +220,9 @@ func ParseDescription(raw string) ParsedDescription {
 	p.HasBrand = allCapsToken.MatchString(bare) || titlePossessive.MatchString(bare)
 
 	segments := strings.Split(raw, ",")
-	baseTokens := NormalizeTokens(segments[0])
+	baseTokens, baseSurface := normalizeTokensSurface(segments[0])
 	p.Base = baseTokens
+	p.BaseSurface = baseSurface
 	if len(baseTokens) > 0 {
 		p.BaseHead = baseTokens[0]
 	}
@@ -215,7 +243,7 @@ func ParseDescription(raw string) ParsedDescription {
 		if s == "" {
 			continue
 		}
-		toks := NormalizeTokens(seg)
+		toks, surface := normalizeTokensSurface(seg)
 		p.Segments = append(p.Segments, toks)
 
 		noise := false
@@ -254,6 +282,8 @@ func ParseDescription(raw string) ParsedDescription {
 			continue
 		}
 		add(toks)
+		p.IdentitySegments = append(p.IdentitySegments, toks)
+		p.IdentitySurfaceSegments = append(p.IdentitySurfaceSegments, surface)
 	}
 	for _, t := range NormalizeTokens(raw) {
 		if disqualifyVocab[t] {

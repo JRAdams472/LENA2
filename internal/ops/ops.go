@@ -35,10 +35,12 @@ func Dispatch(sub string, args []string) int {
 		return Activate(args)
 	case "map":
 		return Map(args)
+	case "mint":
+		return Mint(args)
 	case "link":
 		return Link(args)
 	default:
-		fmt.Fprintf(os.Stderr, "error: unknown ops subcommand %q — want import|activate|map|link\n", sub)
+		fmt.Fprintf(os.Stderr, "error: unknown ops subcommand %q — want import|activate|map|mint|link\n", sub)
 		return 2
 	}
 }
