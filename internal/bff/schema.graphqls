@@ -354,6 +354,14 @@ type Mutation {
   mergeIngredient(fromId: ID!, intoId: ID!): Boolean! @admin
   # Admin: writes the catalog-level item -> ingredient link (null clears).
   setItemIngredient(itemId: ID!, ingredientId: ID): Boolean! @admin
+  # Member-facing guided nutrition sourcing: copies the item's nutrient
+  # panel onto the ingredient (per-100g, item provenance, never overwriting
+  # existing rows) and writes the catalog link with 'member_guided'
+  # provenance. Returns the number of nutrient rows copied. Follows the
+  # getOrCreateIngredient precedent — ingredients are global rows already
+  # member-writable, and this is provenance-stamped curation of the same
+  # kind. Misuse is auditable and reversible.
+  attachIngredientNutrition(itemId: ID!, ingredientId: ID!): Int!
   # Resolves one linking review row: pass an ingredient id to accept
   # (writes the catalog link with admin provenance) or null to dismiss
   # the row as not-linkable. Either way the row leaves the queue.

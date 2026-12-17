@@ -1827,6 +1827,51 @@ func (s *Service) ResolveIngredientItems(ctx context.Context, householdID, ingre
 	return out, nil
 }
 
+// AttachIngredientNutritionFromItem copies a branded item's nutrient panel
+// onto an ingredient (per-100g normalized, item provenance) and writes the
+// member-guided catalog link — the guided popup's pick (LEN-233). Existing
+// ingredient nutrient rows (e.g. USDA-provenance panels) are never
+// overwritten. Returns the number of nutrient rows copied. The copy and the
+// link write commit atomically.
+func (s *Service) AttachIngredientNutritionFromItem(ctx context.Context, ingredientID, itemID int64, by string) (int64, error) {
+	if s.pool == nil {
+		return 0, fmt.Errorf("attach ingredient nutrition: pool unavailable")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("attach ingredient nutrition: %w", domainerr.FromStorage(err))
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	qtx := s.q // fallback if no WithTx wiring; overwritten below when possible
+	if s.newQ != nil {
+		qtx = s.newQ(tx)
+	}
+	copied, err := qtx.CopyItemNutrientsToIngredient(ctx, sqlc.CopyItemNutrientsToIngredientParams{
+		IngredientID: ingredientID,
+		ItemID:       itemID,
+		CreatedBy:    by,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("attach ingredient nutrition: %w", domainerr.FromStorage(err))
+	}
+	n, err := qtx.SetItemIngredientMember(ctx, sqlc.SetItemIngredientMemberParams{
+		ItemID:       itemID,
+		IngredientID: ingredientID,
+		UpdatedBy:    textOrNull(by),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("attach ingredient nutrition: %w", domainerr.FromStorage(err))
+	}
+	if n == 0 {
+		return 0, fmt.Errorf("attach ingredient nutrition: %w", domainerr.ErrNotFound)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("attach ingredient nutrition: %w", domainerr.FromStorage(err))
+	}
+	s.noteCatalogChange()
+	return copied, nil
+}
+
 // SetItemIngredient writes the catalog-level item -> ingredient link.
 // Pass nil to clear it.
 func (s *Service) SetItemIngredient(ctx context.Context, itemID int64, ingredientID *int64, by string) error {

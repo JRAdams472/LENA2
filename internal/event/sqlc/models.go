@@ -495,6 +495,7 @@ type InventoryIngredientNutrient struct {
 	FdcID         pgtype.Int8    `json:"fdc_id"`
 	CreatedBy     string         `json:"created_by"`
 	CreatedAt     time.Time      `json:"created_at"`
+	SourceItemID  pgtype.Int8    `json:"source_item_id"`
 }
 
 type InventoryIngredientPortion struct {

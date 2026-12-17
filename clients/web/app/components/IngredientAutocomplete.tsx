@@ -6,6 +6,7 @@ import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
 import { api } from "@/lib/api";
 import { Ingredient } from "@/lib/types";
+import NutritionSourceDialog from "./NutritionSourceDialog";
 
 const CREATE_ID = -1;
 
@@ -35,6 +36,11 @@ export default function IngredientAutocomplete({
 }) {
   const [input, setInput] = useState("");
   const [debounced, setDebounced] = useState("");
+  // Guided nutrition popup (LEN-233): opens only when a freshly minted
+  // ingredient carries no nutrition — the backend metadata decides, and
+  // since the popup fires on creation only, it can never nag twice for
+  // the same ingredient.
+  const [nutritionPrompt, setNutritionPrompt] = useState<Ingredient | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(input), 300);
@@ -58,6 +64,7 @@ export default function IngredientAutocomplete({
   });
 
   return (
+    <>
     <Autocomplete<Ingredient, false, false, false>
       size={size}
       options={query.data ?? []}
@@ -70,10 +77,13 @@ export default function IngredientAutocomplete({
         if (v?.ingredientID === CREATE_ID) {
           const name = input.trim();
           if (name) {
-            void api.getOrCreateIngredient({ name }).then((ing) => {
-              onChange(ing);
-              setInput(ing.name);
-              onSelect?.(ing);
+            void api.getOrCreateIngredient({ name }).then((res) => {
+              onChange(res.ingredient);
+              setInput(res.ingredient.name);
+              onSelect?.(res.ingredient);
+              if (res.justCreated && !res.nutritionAttached) {
+                setNutritionPrompt(res.ingredient);
+              }
             });
           }
           return;
@@ -121,5 +131,11 @@ export default function IngredientAutocomplete({
       )}
       sx={sx}
     />
+    <NutritionSourceDialog
+      ingredient={nutritionPrompt}
+      open={nutritionPrompt !== null}
+      onClose={() => setNutritionPrompt(null)}
+    />
+    </>
   );
 }

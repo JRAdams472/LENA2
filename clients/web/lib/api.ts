@@ -3061,10 +3061,12 @@ export const api = {
   },
 
   // Members can free-create here — the backend returns the existing row
-  // for a normalized-name match, so callers can't mint duplicates.
-  getOrCreateIngredient: async (input: { name: string; categoryId?: number | null; defaultUnit?: string | null }): Promise<Ingredient> => {
-    const data = await request<{ getOrCreateIngredient: GqlIngredient }>(
-      `mutation ($input: CreateIngredientInput!) { getOrCreateIngredient(input: $input) { ${INGREDIENT_FIELDS} } }`,
+  // for a normalized-name match, so callers can't mint duplicates. The
+  // creation metadata drives the guided nutrition popup (LEN-233): the
+  // popup only opens when a genuinely new row landed without nutrition.
+  getOrCreateIngredient: async (input: { name: string; categoryId?: number | null; defaultUnit?: string | null }): Promise<{ ingredient: Ingredient; justCreated: boolean; nutritionAttached: boolean }> => {
+    const data = await request<{ getOrCreateIngredient: GqlIngredient & { justCreated?: boolean | null; nutritionAttached?: boolean | null } }>(
+      `mutation ($input: CreateIngredientInput!) { getOrCreateIngredient(input: $input) { ${INGREDIENT_FIELDS} justCreated nutritionAttached } }`,
       {
         input: {
           name: input.name,
@@ -3073,7 +3075,22 @@ export const api = {
         },
       }
     );
-    return toIngredient(data.getOrCreateIngredient);
+    return {
+      ingredient: toIngredient(data.getOrCreateIngredient),
+      justCreated: data.getOrCreateIngredient.justCreated === true,
+      nutritionAttached: data.getOrCreateIngredient.nutritionAttached === true,
+    };
+  },
+
+  // Guided nutrition sourcing (LEN-233): copies the item's nutrient panel
+  // onto the ingredient per-100g with item provenance and writes the
+  // member-guided catalog link. Returns rows copied.
+  attachIngredientNutrition: async (itemId: number, ingredientId: number): Promise<number> => {
+    const data = await request<{ attachIngredientNutrition: number }>(
+      `mutation ($itemId: ID!, $ingredientId: ID!) { attachIngredientNutrition(itemId: $itemId, ingredientId: $ingredientId) }`,
+      { itemId: String(itemId), ingredientId: String(ingredientId) }
+    );
+    return data.attachIngredientNutrition;
   },
 
   // Admin dedupe: repoints every reference from fromId onto intoId.
