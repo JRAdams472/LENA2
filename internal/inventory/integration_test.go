@@ -672,7 +672,7 @@ func TestIntegrationGetOrCreateIngredientDedupe(t *testing.T) {
 	ctx := context.Background()
 	svc := newIntegrationService(t, ctx)
 
-	first, err := svc.GetOrCreateIngredient(ctx, "IT Dedupe Corn", nil, nil, itBy)
+	first, _, err := svc.GetOrCreateIngredient(ctx, "IT Dedupe Corn", nil, nil, itBy)
 	require.NoError(t, err)
 	require.NotZero(t, first.IngredientID)
 	assert.Equal(t, "it dedupe corn", first.Name, "stored name is canonical lowercase")
@@ -680,7 +680,7 @@ func TestIntegrationGetOrCreateIngredientDedupe(t *testing.T) {
 	// Case/whitespace variants resolve to the same row — the normalized
 	// unique index backs this, GetOrCreate exercises it end to end.
 	for _, variant := range []string{"IT DEDUPE CORN", "  it   dedupe  corn ", "It Dedupe Corn"} {
-		again, err := svc.GetOrCreateIngredient(ctx, variant, nil, nil, itBy)
+		again, _, err := svc.GetOrCreateIngredient(ctx, variant, nil, nil, itBy)
 		require.NoError(t, err, "variant %q", variant)
 		assert.Equal(t, first.IngredientID, again.IngredientID, "variant %q should dedupe", variant)
 	}
@@ -704,9 +704,9 @@ func TestIntegrationItemIngredientResolution(t *testing.T) {
 
 	cat, err := svc.CreateCategory(ctx, "IT Resolve Category", "", false, itBy)
 	require.NoError(t, err)
-	corn, err := svc.GetOrCreateIngredient(ctx, "it resolve corn", &cat.CategoryID, nil, itBy)
+	corn, _, err := svc.GetOrCreateIngredient(ctx, "it resolve corn", &cat.CategoryID, nil, itBy)
 	require.NoError(t, err)
-	alt, err := svc.GetOrCreateIngredient(ctx, "it resolve maize", &cat.CategoryID, nil, itBy)
+	alt, _, err := svc.GetOrCreateIngredient(ctx, "it resolve maize", &cat.CategoryID, nil, itBy)
 	require.NoError(t, err)
 
 	item, err := svc.CreateItem(ctx, Item{
@@ -781,9 +781,9 @@ func TestIntegrationMergeIngredients(t *testing.T) {
 	hh := testutil.MustHousehold(ctx, t, pool)
 	cat, err := svc.CreateCategory(ctx, "IT Merge Category", "", false, itBy)
 	require.NoError(t, err)
-	src, err := svc.GetOrCreateIngredient(ctx, "it merge source", &cat.CategoryID, nil, itBy)
+	src, _, err := svc.GetOrCreateIngredient(ctx, "it merge source", &cat.CategoryID, nil, itBy)
 	require.NoError(t, err)
-	tgt, err := svc.GetOrCreateIngredient(ctx, "it merge target", &cat.CategoryID, nil, itBy)
+	tgt, _, err := svc.GetOrCreateIngredient(ctx, "it merge target", &cat.CategoryID, nil, itBy)
 	require.NoError(t, err)
 
 	item, err := svc.CreateItem(ctx, Item{
@@ -863,9 +863,9 @@ func TestIntegrationItemIngredientBatchResolution(t *testing.T) {
 
 	cat, err := svc.CreateCategory(ctx, "IT Batch Category", "", false, itBy)
 	require.NoError(t, err)
-	corn, err := svc.GetOrCreateIngredient(ctx, "it batch corn", &cat.CategoryID, nil, itBy)
+	corn, _, err := svc.GetOrCreateIngredient(ctx, "it batch corn", &cat.CategoryID, nil, itBy)
 	require.NoError(t, err)
-	alt, err := svc.GetOrCreateIngredient(ctx, "it batch maize", &cat.CategoryID, nil, itBy)
+	alt, _, err := svc.GetOrCreateIngredient(ctx, "it batch maize", &cat.CategoryID, nil, itBy)
 	require.NoError(t, err)
 
 	linked, err := svc.CreateItem(ctx, Item{

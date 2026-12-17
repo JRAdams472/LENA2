@@ -172,23 +172,34 @@ func chooseRepresentative(rows []Decision, dataTypes map[int64]string) Decision 
 // ingredient's own FDC-derived rows only — hand-curated rows (fdc_id NULL)
 // are never touched.
 func (e *Engine) applyRepresentative(ctx context.Context, ingredientID int64, rep Decision, r *Report) error {
+	return e.applyRepresentativeMode(ctx, ingredientID, rep, r, true)
+}
+
+// applyRepresentativeMode is applyRepresentative with control over the
+// representative bookkeeping. touchFlags is false when the representative
+// row belongs to a different ingredient (runtime canonical attach copying
+// a panel across) — the panel and portions rewrite identically, but the
+// other ingredient's flag stays exactly as the map/mint passes left it.
+func (e *Engine) applyRepresentativeMode(ctx context.Context, ingredientID int64, rep Decision, r *Report, touchFlags bool) error {
 	tx, err := e.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin representative tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if _, err := tx.Exec(ctx, `
-		UPDATE inventory.ingredient_source SET is_representative = FALSE
-		WHERE ingredient_id = $1 AND is_representative`, ingredientID); err != nil {
-		return fmt.Errorf("clear representative flags: %w", err)
+	if touchFlags {
+		if _, err := tx.Exec(ctx, `
+			UPDATE inventory.ingredient_source SET is_representative = FALSE
+			WHERE ingredient_id = $1 AND is_representative`, ingredientID); err != nil {
+			return fmt.Errorf("clear representative flags: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE inventory.ingredient_source SET is_representative = TRUE
+			WHERE ingredient_source_id = $1`, rep.SourceID); err != nil {
+			return fmt.Errorf("mark representative: %w", err)
+		}
+		r.Representatives++
 	}
-	if _, err := tx.Exec(ctx, `
-		UPDATE inventory.ingredient_source SET is_representative = TRUE
-		WHERE ingredient_source_id = $1`, rep.SourceID); err != nil {
-		return fmt.Errorf("mark representative: %w", err)
-	}
-	r.Representatives++
 
 	if _, err := tx.Exec(ctx, `
 		DELETE FROM inventory.ingredient_nutrient WHERE ingredient_id = $1 AND fdc_id IS NOT NULL`, ingredientID); err != nil {

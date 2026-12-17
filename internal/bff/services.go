@@ -164,7 +164,7 @@ type ItemReader interface {
 // overrides and usual-brand records live on UserPrefsService (they are
 // pure userprefs.* tables).
 type IngredientLinker interface {
-	GetOrCreateIngredient(ctx context.Context, name string, categoryID, defaultUnitID *int64, by string) (inventory.Ingredient, error)
+	GetOrCreateIngredient(ctx context.Context, name string, categoryID, defaultUnitID *int64, by string) (inventory.Ingredient, inventory.IngredientCreateMeta, error)
 	MergeIngredients(ctx context.Context, sourceID, targetID int64) error
 	SetItemIngredient(ctx context.Context, itemID int64, ingredientID *int64, by string) error
 	ListItemLinkReviews(ctx context.Context) ([]inventory.ItemLinkReview, error)

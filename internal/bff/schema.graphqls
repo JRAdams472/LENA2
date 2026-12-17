@@ -848,6 +848,13 @@ type Ingredient {
   category: Category
   defaultUnit: String
   isActive: Boolean!
+  # Mutation-result metadata, populated only in the getOrCreateIngredient
+  # response: true when the call minted this row rather than dedupe/fold
+  # returning an existing ingredient. Null everywhere else.
+  justCreated: Boolean
+  # Mutation-result metadata: true when USDA canonical rows donated their
+  # nutrient panel during creation. Null outside the mutation.
+  nutritionAttached: Boolean
   # Canonical allergen flags for the ingredient. Empty means "no allergen
   # data" — not "known safe".
   allergens: [AllergenFlag!]!

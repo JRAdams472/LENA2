@@ -934,7 +934,7 @@ func TestResolver_Inventory_IngredientLinking(t *testing.T) {
 	t.Run("getOrCreateIngredient returns the normalized match", func(t *testing.T) {
 		inv := newInvMock(t)
 		inv.EXPECT().GetOrCreateIngredient(gomock.Any(), "Corn", (*int64)(nil), (*int64)(nil), invTestEmail).
-			Return(inventory.Ingredient{IngredientID: 5, Name: "corn", IsActive: true}, nil)
+			Return(inventory.Ingredient{IngredientID: 5, Name: "corn", IsActive: true}, inventory.IngredientCreateMeta{}, nil)
 		r := &Resolver{InventoryService: inv}
 		// Members may free-create; the service dedupes on normalized name.
 		res, err := r.GetOrCreateIngredient(invUserCtx(), struct{ Input createIngredientInput }{
@@ -943,6 +943,26 @@ func TestResolver_Inventory_IngredientLinking(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, graphql.ID("5"), res.ID())
 		assert.Equal(t, "corn", res.Name())
+	})
+
+	t.Run("getOrCreateIngredient exposes creation metadata", func(t *testing.T) {
+		inv := newInvMock(t)
+		inv.EXPECT().GetOrCreateIngredient(gomock.Any(), "Amaranth", (*int64)(nil), (*int64)(nil), invTestEmail).
+			Return(
+				inventory.Ingredient{IngredientID: 9, Name: "amaranth", IsActive: true},
+				inventory.IngredientCreateMeta{Created: true, NutritionAttached: true},
+				nil,
+			)
+		r := &Resolver{InventoryService: inv}
+		res, err := r.GetOrCreateIngredient(invUserCtx(), struct{ Input createIngredientInput }{
+			Input: createIngredientInput{Name: "Amaranth"},
+		})
+		require.NoError(t, err)
+		// The guided nutrition popup (P3) keys off these two fields.
+		require.NotNil(t, res.JustCreated())
+		assert.True(t, *res.JustCreated())
+		require.NotNil(t, res.NutritionAttached())
+		assert.True(t, *res.NutritionAttached())
 	})
 
 	t.Run("getOrCreateIngredient unauthorized", func(t *testing.T) {
