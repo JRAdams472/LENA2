@@ -32,6 +32,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import CloseIcon from "@mui/icons-material/Close";
+import LocalFireDepartmentIcon from "@mui/icons-material/LocalFireDepartment";
 import * as aiSuggest from "@/lib/ai/suggest";
 import { useLocalEngineReady } from "@/lib/ai/engineStore";
 import { AllergyWarningsAlert, AllergenFlagsLine } from "@/app/components/AllergyWarning";
@@ -39,6 +40,7 @@ import ConfirmDialog from "@/app/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import { Ingredient, Item, PairingSuggestion, Recipe, RecipeItem, RecipeStep, RecipeView } from "@/lib/types";
 import IngredientAutocomplete from "@/app/components/IngredientAutocomplete";
+import NutritionTotalsDialog from "@/app/components/NutritionTotalsDialog";
 import { brandedName, brandSuffix, fmtQty, recipeItemLabel } from "@/lib/format";
 import {
   DeltaDraft,
@@ -137,6 +139,16 @@ export default function RecipeDetailPage() {
     queryKey: ["recipe-canonical", recipeId],
     queryFn: () => api.getRecipe(recipeId, "canonical"),
     enabled: !Number.isNaN(recipeId),
+  });
+
+  // Nutrition dialog: fetched lazily on open. Lines mutate server-side the
+  // moment they're added or tweaked, so opening the dialog always reads the
+  // current recipe — no draft state to reconcile.
+  const [nutritionOpen, setNutritionOpen] = useState(false);
+  const nutritionQuery = useQuery({
+    queryKey: ["recipe-nutrition", recipeId],
+    queryFn: () => api.getRecipeNutrition(recipeId),
+    enabled: nutritionOpen && !Number.isNaN(recipeId),
   });
 
   const groupsQuery = useQuery({
@@ -543,9 +555,20 @@ export default function RecipeDetailPage() {
                 {(acknowledgeMutation.error as Error).message}
               </Alert>
             )}
-            <Typography variant="body2">
-              Servings: {recipeQuery.data.servings ?? "-"}
-            </Typography>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Typography variant="body2">
+                Servings: {recipeQuery.data.servings ?? "-"}
+              </Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<LocalFireDepartmentIcon />}
+                onClick={() => setNutritionOpen(true)}
+                aria-label="Show nutrition per serving"
+              >
+                Nutrition
+              </Button>
+            </Box>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 1 }}>
               <Rating
                 aria-label="Your rating"
@@ -1153,6 +1176,18 @@ export default function RecipeDetailPage() {
           </Box>
         ))}
       </Paper>
+
+      <NutritionTotalsDialog
+        open={nutritionOpen}
+        onClose={() => setNutritionOpen(false)}
+        title={recipeQuery.data?.recipeName ?? ""}
+        subtitle="Reflects the saved recipe — lines apply the moment they're added"
+        heading="Nutrition per serving"
+        caloriesCaption="per serving"
+        nutrition={nutritionQuery.data}
+        isLoading={nutritionOpen && nutritionQuery.isLoading}
+        error={nutritionOpen ? (nutritionQuery.error as Error | null) : null}
+      />
 
       <ConfirmDialog
         open={deleteStepTarget !== null}
