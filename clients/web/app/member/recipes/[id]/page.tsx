@@ -739,7 +739,8 @@ export default function RecipeDetailPage() {
             onChange={setSelectedIngredient}
             onSelect={(ing) => void api.recordSelection("ingredient", ing.ingredientID)}
             onInputTextChange={setDebouncedIngredientInput}
-            sx={{ minWidth: 240 }}
+            helperText={'Type to search — pick Create "…" to mint a missing ingredient'}
+            sx={{ minWidth: 320, flex: "1 1 320px" }}
           />
           <Autocomplete
             size="small"
@@ -784,7 +785,7 @@ export default function RecipeDetailPage() {
                 size="small"
               />
             )}
-            sx={{ minWidth: 260 }}
+            sx={{ minWidth: 300, flex: "1 1 300px" }}
           />
           {selectedItem && (
             <Chip
