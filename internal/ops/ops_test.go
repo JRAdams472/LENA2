@@ -132,6 +132,13 @@ func TestPipelineEndToEnd(t *testing.T) {
 	if rc := Map([]string{"-dsn", dsn, "-operator", "ops-test"}); rc != 0 {
 		t.Errorf("map rc = %d", rc)
 	}
+	mintReport := filepath.Join(t.TempDir(), "mint-report.json")
+	if rc := Mint([]string{"-dsn", dsn, "-operator", "ops-test", "-report", mintReport}); rc != 0 {
+		t.Errorf("mint rc = %d", rc)
+	}
+	if data, err := os.ReadFile(mintReport); err != nil || len(data) == 0 { //nolint:gosec // test-controlled temp path
+		t.Errorf("mint report not written: err=%v len=%d", err, len(data))
+	}
 	if rc := Link([]string{"-dsn", dsn, "-operator", "ops-test"}); rc != 0 {
 		t.Errorf("link rc = %d", rc)
 	}
