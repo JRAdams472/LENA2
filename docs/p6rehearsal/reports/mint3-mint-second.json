@@ -1,0 +1,14 @@
+{
+  "startedAt": "2026-12-17T15:56:48.311725718Z",
+  "durationMs": 8,
+  "noMatchRowsScanned": 0,
+  "identitiesExamined": 0,
+  "ingredientsMinted": 0,
+  "collisionsFolded": 0,
+  "rowsMapped": 0,
+  "groupsSkipped": 0,
+  "representatives": 0,
+  "aliasesWritten": 0,
+  "nutrientRowsWritten": 0,
+  "portionRowsWritten": 0
+}

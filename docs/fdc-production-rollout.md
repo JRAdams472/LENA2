@@ -159,6 +159,26 @@ referenced by any household data are structurally preserved.
 runops map -report /reports/map.json
 ```
 
+### 4.4a Mint — ingredients for unmapped canonical foods (LEN-230)
+
+After the map pass, rows still in `no_match` are canonical USDA foods with
+no ingredient at all. The mint pass groups them by canonical identity
+(preparation state collapses; variety/form survives), creates one
+ingredient per distinct food, and attaches panel + portions + aliases with
+the same provenance discipline as the map pass. Idempotent — re-run any
+time new imports arrive or users need the coverage refreshed:
+
+```bash
+runops mint -report /reports/mint.json
+```
+
+Verify the report before accepting: `ingredientsMinted` should be in the
+low thousands at most on first run, `groupsSkipped` near zero, and a second
+run must mint nothing. Spot-check names in `mintedIngredients` — anything
+reading like a manufactured dish rather than a cooking ingredient is a
+review candidate, not an emergency (rows are reversible through the
+ingredient merge/delete tooling).
+
 ### 4.4 Link — product-to-ingredient links
 
 ```bash
