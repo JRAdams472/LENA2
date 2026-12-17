@@ -801,6 +801,33 @@ func (r *Resolver) SetItemIngredient(ctx context.Context, args struct {
 	return true, nil
 }
 
+// AttachIngredientNutrition copies a branded item's nutrient panel onto an
+// ingredient and writes the member-guided catalog link — the guided popup's
+// pick (LEN-233). Member-facing per the getOrCreateIngredient precedent;
+// writes are provenance-stamped and auditable. Returns rows copied.
+func (r *Resolver) AttachIngredientNutrition(ctx context.Context, args struct {
+	ItemID       graphql.ID
+	IngredientID graphql.ID
+}) (int32, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return 0, err
+	}
+	itemID, err := parseID(string(args.ItemID))
+	if err != nil {
+		return 0, err
+	}
+	ingredientID, err := parseID(string(args.IngredientID))
+	if err != nil {
+		return 0, err
+	}
+	copied, err := r.InventoryService.AttachIngredientNutritionFromItem(ctx, ingredientID, itemID, u.Email)
+	if err != nil {
+		return 0, err
+	}
+	return int64ToInt32(copied), nil
+}
+
 // SetHouseholdItemIngredient records the household-level remap — "this
 // product is a different ingredient for us". Null clears the override.
 func (r *Resolver) SetHouseholdItemIngredient(ctx context.Context, args struct {

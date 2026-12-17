@@ -167,6 +167,7 @@ type IngredientLinker interface {
 	GetOrCreateIngredient(ctx context.Context, name string, categoryID, defaultUnitID *int64, by string) (inventory.Ingredient, inventory.IngredientCreateMeta, error)
 	MergeIngredients(ctx context.Context, sourceID, targetID int64) error
 	SetItemIngredient(ctx context.Context, itemID int64, ingredientID *int64, by string) error
+	AttachIngredientNutritionFromItem(ctx context.Context, ingredientID, itemID int64, by string) (int64, error)
 	ListItemLinkReviews(ctx context.Context) ([]inventory.ItemLinkReview, error)
 	ResolveItemLinkReview(ctx context.Context, itemID int64, ingredientID *int64, by string) error
 }

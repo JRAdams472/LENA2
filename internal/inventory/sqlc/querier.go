@@ -11,6 +11,12 @@ import (
 )
 
 type Querier interface {
+	// Guided nutrient sourcing (LEN-233): copy an item's gram-denominated
+	// nutrient rows onto an ingredient, normalized to per-100g. Rows whose
+	// basis is not gram-denominated cannot convert without portion data and
+	// are honestly skipped. Existing rows (e.g. FDC-provenance panels) are
+	// never overwritten — ON CONFLICT DO NOTHING.
+	CopyItemNutrientsToIngredient(ctx context.Context, arg CopyItemNutrientsToIngredientParams) (int64, error)
 	CountBrandsVisible(ctx context.Context, submittedByUserID pgtype.Int8) (int64, error)
 	CountIngredients(ctx context.Context) (int64, error)
 	CountItems(ctx context.Context, submittedByUserID pgtype.Int8) (int64, error)
@@ -228,6 +234,9 @@ type Querier interface {
 	// Admin resolution writes the catalog link with 'admin' provenance —
 	// the human-reviewed tier distinct from both seed curation and auto_p5.
 	SetItemIngredientAdmin(ctx context.Context, arg SetItemIngredientAdminParams) error
+	// Member-guided link write (LEN-233): the guided popup's explicit pick is
+	// human curation but not admin curation — 'member_guided' provenance.
+	SetItemIngredientMember(ctx context.Context, arg SetItemIngredientMemberParams) (int64, error)
 	SetItemStatus(ctx context.Context, arg SetItemStatusParams) (int64, error)
 	UpdateAllergen(ctx context.Context, arg UpdateAllergenParams) (InventoryAllergen, error)
 	UpdateBrand(ctx context.Context, arg UpdateBrandParams) (InventoryBrand, error)

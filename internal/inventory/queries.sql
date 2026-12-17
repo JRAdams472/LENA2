@@ -1005,3 +1005,29 @@ UPDATE inventory.item
 SET ingredient_id = $2, ingredient_link_source = 'admin',
     updated_by = $3, updated_at = now()
 WHERE item_id = $1;
+
+-- name: CopyItemNutrientsToIngredient :execrows
+-- Guided nutrient sourcing (LEN-233): copy an item's gram-denominated
+-- nutrient rows onto an ingredient, normalized to per-100g. Rows whose
+-- basis is not gram-denominated cannot convert without portion data and
+-- are honestly skipped. Existing rows (e.g. FDC-provenance panels) are
+-- never overwritten — ON CONFLICT DO NOTHING.
+INSERT INTO inventory.ingredient_nutrient (ingredient_id, nutrient_id, amount, basis_quantity, basis_unit_id, source_item_id, created_by)
+SELECT sqlc.arg(ingredient_id)::bigint, fn.nutrient_id, fn.amount * 100.0 / fn.basis_quantity, 100, g.unit_id, sqlc.arg(item_id)::bigint, sqlc.arg(created_by)
+FROM inventory.food_nutrient fn
+JOIN inventory.unit u ON u.unit_id = fn.basis_unit_id
+CROSS JOIN (SELECT unit_id FROM inventory.unit WHERE name = 'gram' LIMIT 1) g
+WHERE fn.food_id = sqlc.arg(item_id)::bigint
+  AND lower(u.name) = 'gram'
+  AND fn.basis_quantity > 0
+ON CONFLICT (ingredient_id, nutrient_id) DO NOTHING;
+
+-- name: SetItemIngredientMember :execrows
+-- Member-guided link write (LEN-233): the guided popup's explicit pick is
+-- human curation but not admin curation — 'member_guided' provenance.
+UPDATE inventory.item
+SET ingredient_id = sqlc.arg(ingredient_id)::bigint,
+    ingredient_link_source = 'member_guided',
+    updated_by    = sqlc.arg(updated_by),
+    updated_at    = now()
+WHERE item_id = sqlc.arg(item_id)::bigint;

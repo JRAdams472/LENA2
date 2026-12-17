@@ -12,6 +12,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const copyItemNutrientsToIngredient = `-- name: CopyItemNutrientsToIngredient :execrows
+INSERT INTO inventory.ingredient_nutrient (ingredient_id, nutrient_id, amount, basis_quantity, basis_unit_id, source_item_id, created_by)
+SELECT $1::bigint, fn.nutrient_id, fn.amount * 100.0 / fn.basis_quantity, 100, g.unit_id, $2::bigint, $3
+FROM inventory.food_nutrient fn
+JOIN inventory.unit u ON u.unit_id = fn.basis_unit_id
+CROSS JOIN (SELECT unit_id FROM inventory.unit WHERE name = 'gram' LIMIT 1) g
+WHERE fn.food_id = $2::bigint
+  AND lower(u.name) = 'gram'
+  AND fn.basis_quantity > 0
+ON CONFLICT (ingredient_id, nutrient_id) DO NOTHING
+`
+
+type CopyItemNutrientsToIngredientParams struct {
+	IngredientID int64  `json:"ingredient_id"`
+	ItemID       int64  `json:"item_id"`
+	CreatedBy    string `json:"created_by"`
+}
+
+// Guided nutrient sourcing (LEN-233): copy an item's gram-denominated
+// nutrient rows onto an ingredient, normalized to per-100g. Rows whose
+// basis is not gram-denominated cannot convert without portion data and
+// are honestly skipped. Existing rows (e.g. FDC-provenance panels) are
+// never overwritten — ON CONFLICT DO NOTHING.
+func (q *Queries) CopyItemNutrientsToIngredient(ctx context.Context, arg CopyItemNutrientsToIngredientParams) (int64, error) {
+	result, err := q.db.Exec(ctx, copyItemNutrientsToIngredient, arg.IngredientID, arg.ItemID, arg.CreatedBy)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countBrandsVisible = `-- name: CountBrandsVisible :one
 SELECT COUNT(*)
 FROM inventory.brand
@@ -3897,6 +3928,31 @@ type SetItemIngredientAdminParams struct {
 func (q *Queries) SetItemIngredientAdmin(ctx context.Context, arg SetItemIngredientAdminParams) error {
 	_, err := q.db.Exec(ctx, setItemIngredientAdmin, arg.ItemID, arg.IngredientID, arg.UpdatedBy)
 	return err
+}
+
+const setItemIngredientMember = `-- name: SetItemIngredientMember :execrows
+UPDATE inventory.item
+SET ingredient_id = $1::bigint,
+    ingredient_link_source = 'member_guided',
+    updated_by    = $2,
+    updated_at    = now()
+WHERE item_id = $3::bigint
+`
+
+type SetItemIngredientMemberParams struct {
+	IngredientID int64       `json:"ingredient_id"`
+	UpdatedBy    pgtype.Text `json:"updated_by"`
+	ItemID       int64       `json:"item_id"`
+}
+
+// Member-guided link write (LEN-233): the guided popup's explicit pick is
+// human curation but not admin curation — 'member_guided' provenance.
+func (q *Queries) SetItemIngredientMember(ctx context.Context, arg SetItemIngredientMemberParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setItemIngredientMember, arg.IngredientID, arg.UpdatedBy, arg.ItemID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setItemStatus = `-- name: SetItemStatus :execrows

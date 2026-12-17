@@ -42,6 +42,21 @@ func (m *MockQuerier) EXPECT() *MockQuerierMockRecorder {
 	return m.recorder
 }
 
+// CopyItemNutrientsToIngredient mocks base method.
+func (m *MockQuerier) CopyItemNutrientsToIngredient(ctx context.Context, arg sqlc.CopyItemNutrientsToIngredientParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CopyItemNutrientsToIngredient", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CopyItemNutrientsToIngredient indicates an expected call of CopyItemNutrientsToIngredient.
+func (mr *MockQuerierMockRecorder) CopyItemNutrientsToIngredient(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CopyItemNutrientsToIngredient", reflect.TypeOf((*MockQuerier)(nil).CopyItemNutrientsToIngredient), ctx, arg)
+}
+
 // CountBrandsVisible mocks base method.
 func (m *MockQuerier) CountBrandsVisible(ctx context.Context, submittedByUserID pgtype.Int8) (int64, error) {
 	m.ctrl.T.Helper()
@@ -1772,6 +1787,21 @@ func (m *MockQuerier) SetItemIngredientAdmin(ctx context.Context, arg sqlc.SetIt
 func (mr *MockQuerierMockRecorder) SetItemIngredientAdmin(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetItemIngredientAdmin", reflect.TypeOf((*MockQuerier)(nil).SetItemIngredientAdmin), ctx, arg)
+}
+
+// SetItemIngredientMember mocks base method.
+func (m *MockQuerier) SetItemIngredientMember(ctx context.Context, arg sqlc.SetItemIngredientMemberParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetItemIngredientMember", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetItemIngredientMember indicates an expected call of SetItemIngredientMember.
+func (mr *MockQuerierMockRecorder) SetItemIngredientMember(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetItemIngredientMember", reflect.TypeOf((*MockQuerier)(nil).SetItemIngredientMember), ctx, arg)
 }
 
 // SetItemStatus mocks base method.

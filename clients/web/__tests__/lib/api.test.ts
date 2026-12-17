@@ -1061,11 +1061,14 @@ describe("api client: ingredients", () => {
       mockGraphQL({ getOrCreateIngredient: gqlIngredient })
     );
 
-    const ing = await api.getOrCreateIngredient({ name: "Corn" });
+    const res = await api.getOrCreateIngredient({ name: "Corn" });
     const vars = lastRequestBody().variables;
     expect(vars.input.name).toBe("Corn");
     expect(vars.input.categoryId).toBeNull();
-    expect(ing.ingredientID).toBe(7);
+    expect(res.ingredient.ingredientID).toBe(7);
+    // The gql fixture carries no metadata — both flags default false.
+    expect(res.justCreated).toBe(false);
+    expect(res.nutritionAttached).toBe(false);
   });
 
   it("updateIngredient sends only provided fields", async () => {
