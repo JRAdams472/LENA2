@@ -379,7 +379,7 @@ type ShoppingLink {
 Ingredients (generic, unbranded):
 
 - `ingredients(page: Int = 1, pageSize: Int = 25, search: String): IngredientPage!` (query)
-- `getOrCreateIngredient(input: CreateIngredientInput!): Ingredient!` — member free-create with normalized-name dedupe; returns the existing row on conflict
+- `getOrCreateIngredient(input: CreateIngredientInput!): Ingredient!` — member free-create with normalized-name dedupe; returns the existing row on conflict. Canonical matching (LEN-230): a variant spelling folds onto the ingredient carrying the food's canonical identity, and genuinely new rows immediately gain the USDA nutrient panel/portions/aliases when Foundation/SR Legacy rows canonicalize to the same food. The response carries mutation-only metadata `justCreated`/`nutritionAttached` (null elsewhere) for the guided nutrition flow
 - `mergeIngredient(fromId: ID!, intoId: ID!): Boolean!` (`@admin`) — repoints every FK to `intoId`, then deactivates `fromId` (the dedupe safety valve)
 - `setItemIngredient(itemId: ID!, ingredientId: ID): Boolean!` (`@admin`) — catalog-level item→ingredient link; null clears
 - `setHouseholdItemIngredient(itemId: ID!, ingredientId: ID): Boolean!` — household override of the catalog link; null clears; wins over `item.ingredient_id` everywhere

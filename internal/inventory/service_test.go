@@ -1475,7 +1475,7 @@ func TestGetOrCreateIngredient_Existing(t *testing.T) {
 	q.EXPECT().FindIngredientByNormalizedName(ctx, "corn").
 		Return(sqlc.InventoryIngredient{IngredientID: 9, Name: "corn", IsActive: true}, nil)
 
-	in, err := s.GetOrCreateIngredient(ctx, "  CORN  ", nil, nil, "alice")
+	in, _, err := s.GetOrCreateIngredient(ctx, "  CORN  ", nil, nil, "alice")
 	require.NoError(t, err)
 	assert.Equal(t, int64(9), in.IngredientID)
 }
@@ -1494,7 +1494,7 @@ func TestGetOrCreateIngredient_Creates(t *testing.T) {
 		UpdatedBy:     pgtype.Text{String: "alice", Valid: true},
 	}).Return(sqlc.InventoryIngredient{IngredientID: 12, Name: "polenta", IsActive: true}, nil)
 
-	in, err := s.GetOrCreateIngredient(ctx, "  polenta ", &catID, &unitID, "alice")
+	in, _, err := s.GetOrCreateIngredient(ctx, "  polenta ", &catID, &unitID, "alice")
 	require.NoError(t, err)
 	assert.Equal(t, int64(12), in.IngredientID)
 }
@@ -1509,7 +1509,7 @@ func TestGetOrCreateIngredient_InsertRace(t *testing.T) {
 	q.EXPECT().FindIngredientByNormalizedName(ctx, "corn").
 		Return(sqlc.InventoryIngredient{IngredientID: 9, Name: "corn"}, nil)
 
-	in, err := s.GetOrCreateIngredient(ctx, "corn", nil, nil, "alice")
+	in, _, err := s.GetOrCreateIngredient(ctx, "corn", nil, nil, "alice")
 	require.NoError(t, err)
 	assert.Equal(t, int64(9), in.IngredientID)
 }
@@ -1517,7 +1517,7 @@ func TestGetOrCreateIngredient_InsertRace(t *testing.T) {
 func TestGetOrCreateIngredient_Blank(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newTestService(t)
-	_, err := s.GetOrCreateIngredient(ctx, "   ", nil, nil, "alice")
+	_, _, err := s.GetOrCreateIngredient(ctx, "   ", nil, nil, "alice")
 	assert.ErrorIs(t, err, domainerr.ErrValidation)
 }
 
@@ -1827,7 +1827,7 @@ func TestCatalogChangeHook(t *testing.T) {
 			q.EXPECT().FindIngredientByNormalizedName(ctx, "flour").Return(sqlc.InventoryIngredient{}, pgx.ErrNoRows)
 			q.EXPECT().CreateIngredient(ctx, gomock.Any()).Return(sqlc.InventoryIngredient{}, nil)
 		}, func(s *Service) error {
-			_, err := s.GetOrCreateIngredient(ctx, "Flour", nil, nil, "admin@example.com")
+			_, _, err := s.GetOrCreateIngredient(ctx, "Flour", nil, nil, "admin@example.com")
 			return err
 		}},
 		{"CreateUnit", func(q *mock.MockQuerier) {
@@ -1900,7 +1900,7 @@ func TestCatalogChangeHook(t *testing.T) {
 		{"GetOrCreateIngredient hit", func(q *mock.MockQuerier) {
 			q.EXPECT().FindIngredientByNormalizedName(ctx, "flour").Return(sqlc.InventoryIngredient{IngredientID: 4, Name: "flour"}, nil)
 		}, func(s *Service) error {
-			_, err := s.GetOrCreateIngredient(ctx, "Flour", nil, nil, "admin@example.com")
+			_, _, err := s.GetOrCreateIngredient(ctx, "Flour", nil, nil, "admin@example.com")
 			return err
 		}},
 	}

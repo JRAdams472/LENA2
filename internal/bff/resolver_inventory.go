@@ -738,11 +738,20 @@ func (r *Resolver) GetOrCreateIngredient(ctx context.Context, args struct{ Input
 		}
 		defaultUnitID = &id
 	}
-	in, err := r.InventoryService.GetOrCreateIngredient(ctx, args.Input.Name, categoryID, defaultUnitID, u.Email)
+	in, meta, err := r.InventoryService.GetOrCreateIngredient(ctx, args.Input.Name, categoryID, defaultUnitID, u.Email)
 	if err != nil {
 		return nil, err
 	}
-	return &ingredientResolver{inv: r.InventoryService, in: in, as: r.allergySrc(u)}, nil
+	// Mutation-result metadata for the guided nutrition flow (LEN-230):
+	// the client opens the branded-source popup only when this call truly
+	// minted the ingredient and no canonical nutrition came with it.
+	return &ingredientResolver{
+		inv:               r.InventoryService,
+		in:                in,
+		as:                r.allergySrc(u),
+		justCreated:       &meta.Created,
+		nutritionAttached: &meta.NutritionAttached,
+	}, nil
 }
 
 // MergeIngredient folds one ingredient into another — the admin dedupe
@@ -832,7 +841,22 @@ type ingredientResolver struct {
 	in  inventory.Ingredient
 	as  *allergySource
 	ac  *allergyContext
+	// justCreated and nutritionAttached are mutation-result metadata —
+	// populated only by the getOrCreateIngredient mutation, null
+	// everywhere else the type surfaces.
+	justCreated       *bool
+	nutritionAttached *bool
 }
+
+// JustCreated reports whether the getOrCreateIngredient call minted this
+// row rather than returning an existing one (exact-name dedupe or
+// canonical fold). Null outside that mutation.
+func (r *ingredientResolver) JustCreated() *bool { return r.justCreated }
+
+// NutritionAttached reports whether USDA canonical rows donated their
+// nutrient panel to this ingredient during creation. Null outside the
+// getOrCreateIngredient mutation.
+func (r *ingredientResolver) NutritionAttached() *bool { return r.nutritionAttached }
 
 func (r *ingredientResolver) ID() graphql.ID {
 	return graphql.ID(strconv.FormatInt(r.in.IngredientID, 10))

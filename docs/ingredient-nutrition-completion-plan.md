@@ -84,8 +84,11 @@ Scope:
   case happened (`created: Boolean`, `nutritionAttached: Boolean` or a
   small payload object) so the UI only opens the guided popup (P3) when
   creation happened **and** no nutrition attached.
-- Matzo meal becomes the canonical regression test: creating it inline
-  attaches the USDA panel immediately.
+- ~~Matzo meal becomes the canonical regression test~~ — **corrected by
+  the P1 rehearsal discovery**: the USDA archives contain no canonical
+  matzo meal food at all (only matzo crackers), so it can never
+  direct-hit. The regression tests use synthetic archive rows instead;
+  matzo meal is the P3/P4 path's canonical case.
 
 Acceptance:
 

@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JRAdams472/LENA2/internal/app/fdcactivate"
+	"github.com/JRAdams472/LENA2/internal/app/fdcmap"
 	"github.com/JRAdams472/LENA2/internal/inventory/sqlc"
 	"github.com/JRAdams472/LENA2/internal/platform/dbtx"
 	"github.com/JRAdams472/LENA2/internal/platform/domainerr"
@@ -1699,20 +1700,61 @@ func normalizeIngredientName(name string) string {
 	return strings.ToLower(strings.Join(strings.Fields(name), " "))
 }
 
+// IngredientCreateMeta carries what happened inside GetOrCreateIngredient
+// beyond the row itself — the guided nutrition flow (LEN-230) keys off it:
+// the popup only makes sense when the ingredient was actually minted here
+// and no canonical nutrition attached.
+type IngredientCreateMeta struct {
+	// Created is true when this call minted a new row rather than
+	// returning an existing one — by exact normalized-name dedupe or by
+	// canonical-identity fold.
+	Created bool
+	// NutritionAttached is true when USDA Foundation/SR Legacy rows
+	// canonicalize to the same food and their panel, portions, and
+	// aliases were copied onto the new ingredient.
+	NutritionAttached bool
+}
+
 // GetOrCreateIngredient returns the ingredient whose normalized name
 // matches, creating it when none exists. The unique index on the
 // normalized expression makes duplicates impossible; on a racing insert
 // the unique violation is converted into a second lookup.
-func (s *Service) GetOrCreateIngredient(ctx context.Context, name string, categoryID, defaultUnitID *int64, by string) (Ingredient, error) {
+//
+// Canonical matching (LEN-230 P2) sits between exact dedupe and creation:
+// when another ingredient already carries this food's canonical identity
+// — exact key, never a lossy parent — the caller gets that ingredient
+// instead of a duplicate. And when a new row is genuinely minted,
+// USDA rows canonicalizing to the same food donate their nutrient panel,
+// portions, and aliases immediately, so a hand-minted ingredient never
+// stays empty when the archive knows the food. Both scans are
+// best-effort: a creation never fails because canonical matching did.
+func (s *Service) GetOrCreateIngredient(ctx context.Context, name string, categoryID, defaultUnitID *int64, by string) (Ingredient, IngredientCreateMeta, error) {
+	var meta IngredientCreateMeta
 	name = normalizeIngredientName(name)
 	if name == "" {
-		return Ingredient{}, fmt.Errorf("get or create ingredient: %w", domainerr.ErrValidation)
+		return Ingredient{}, meta, fmt.Errorf("get or create ingredient: %w", domainerr.ErrValidation)
 	}
 	if row, err := s.q.FindIngredientByNormalizedName(ctx, name); err == nil {
-		return toIngredient(row), nil
+		return toIngredient(row), meta, nil
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return Ingredient{}, fmt.Errorf("get or create ingredient: %w", domainerr.FromStorage(err))
+		return Ingredient{}, meta, fmt.Errorf("get or create ingredient: %w", domainerr.FromStorage(err))
 	}
+
+	// Canonical fold — a variant spelling of a food we already know
+	// returns the canonical ingredient rather than minting a duplicate.
+	key := ""
+	if s.pool != nil {
+		engine := fdcmap.NewEngine(s.pool, by)
+		key = fdcmap.CanonicalIdentityKey(name)
+		if key != "" {
+			if found, err := engine.FindCanonicalIngredient(ctx, key); err == nil && found != nil {
+				if row, err := s.q.GetIngredientByID(ctx, found.ID); err == nil {
+					return toIngredient(row), meta, nil
+				}
+			}
+		}
+	}
+
 	row, err := s.q.CreateIngredient(ctx, sqlc.CreateIngredientParams{
 		Name:          name,
 		CategoryID:    optInt64(categoryID),
@@ -1722,19 +1764,29 @@ func (s *Service) GetOrCreateIngredient(ctx context.Context, name string, catego
 		UpdatedBy:     textOrNull(by),
 	})
 	if err == nil {
+		meta.Created = true
 		s.noteCatalogChange()
-		return toIngredient(row), nil
+		ing := toIngredient(row)
+		// Canonical attach — best-effort; failure leaves the ingredient
+		// bare exactly as before this hook existed.
+		if s.pool != nil && key != "" {
+			engine := fdcmap.NewEngine(s.pool, by)
+			if attached, err := engine.AttachByCanonicalKey(ctx, ing.IngredientID, ing.Name, key); err == nil {
+				meta.NutritionAttached = attached
+			}
+		}
+		return ing, meta, nil
 	}
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
-		return Ingredient{}, fmt.Errorf("get or create ingredient: %w", domainerr.FromStorage(err))
+		return Ingredient{}, meta, fmt.Errorf("get or create ingredient: %w", domainerr.FromStorage(err))
 	}
 	// Lost the insert race — the winner's row is now visible.
 	row, err = s.q.FindIngredientByNormalizedName(ctx, name)
 	if err != nil {
-		return Ingredient{}, fmt.Errorf("get or create ingredient: %w", domainerr.FromStorage(err))
+		return Ingredient{}, meta, fmt.Errorf("get or create ingredient: %w", domainerr.FromStorage(err))
 	}
-	return toIngredient(row), nil
+	return toIngredient(row), meta, nil
 }
 
 // ResolveItemIngredient returns the effective ingredient for a branded
