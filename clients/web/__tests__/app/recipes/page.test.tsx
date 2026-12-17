@@ -467,6 +467,30 @@ describe("recipe detail page", () => {
     });
   });
 
+  it("opens the nutrition dialog with per-serving totals", async () => {
+    renderPage(<RecipeDetailPage />);
+    await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
+
+    // No nutrition fetch until the dialog is opened.
+    expect(
+      getBodies().some((b) => b.query.includes("recipeNutrition"))
+    ).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: /nutrition/i }));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("nutrition-panel-calories")
+      ).toHaveTextContent("410 kcal")
+    );
+    expect(screen.getByText("Nutrition per serving")).toBeInTheDocument();
+    expect(
+      getBodies().some(
+        (b) =>
+          b.query.includes("recipeNutrition") && b.variables.recipeId === "1"
+      )
+    ).toBe(true);
+  });
+
   it("adds a step at the end by default", async () => {
     renderPage(<RecipeDetailPage />);
     await waitFor(() => screen.getByText("Pasta"));
