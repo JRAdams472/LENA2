@@ -365,6 +365,19 @@ describe("recipe detail — household delta", () => {
     ).toBe(true);
   });
 
+  it("shows the inline-creation helper text on the ingredient picker for admins", async () => {
+    mockedUseMe.mockReturnValue({
+      me: { role: "admin", household: { householdID: 9 } },
+      isAdmin: true,
+      isLoading: false,
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
+    expect(
+      screen.getByText(/pick Create ".{0,3}" to mint a missing ingredient/)
+    ).toBeInTheDocument();
+  });
+
   it("hides the tweaks panel for a user with no household", async () => {
     mockedUseMe.mockReturnValue({
       me: { role: "member", household: null },
