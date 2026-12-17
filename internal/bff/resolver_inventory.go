@@ -801,6 +801,36 @@ func (r *Resolver) SetItemIngredient(ctx context.Context, args struct {
 	return true, nil
 }
 
+// SetIngredientNutrients is the manual entry window's write path (LEN-234):
+// replace the ingredient's panel atomically with hand-entered per-100g rows.
+// Member-facing per the same provenance-stamped precedent as the guided
+// attach — ingredients are global rows members already mint freely.
+func (r *Resolver) SetIngredientNutrients(ctx context.Context, args struct {
+	IngredientID graphql.ID
+	Entries      []itemNutrientEntryInput
+}) (*ingredientResolver, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ingredientID, err := parseID(string(args.IngredientID))
+	if err != nil {
+		return nil, err
+	}
+	entries, err := parseNutrientEntries(args.Entries)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.InventoryService.SetIngredientNutrients(ctx, ingredientID, entries, u.Email); err != nil {
+		return nil, err
+	}
+	in, err := r.InventoryService.GetIngredientByID(ctx, ingredientID)
+	if err != nil {
+		return nil, err
+	}
+	return &ingredientResolver{inv: r.InventoryService, in: in, as: r.allergySrc(u)}, nil
+}
+
 // AttachIngredientNutrition copies a branded item's nutrient panel onto an
 // ingredient and writes the member-guided catalog link — the guided popup's
 // pick (LEN-233). Member-facing per the getOrCreateIngredient precedent;

@@ -362,6 +362,12 @@ type Mutation {
   # member-writable, and this is provenance-stamped curation of the same
   # kind. Misuse is auditable and reversible.
   attachIngredientNutrition(itemId: ID!, ingredientId: ID!): Int!
+  # Manual nutrient entry (LEN-234): replaces the ingredient's entire
+  # panel atomically with hand-entered per-100g rows. Member-facing per
+  # the same provenance-stamped precedent as attachIngredientNutrition —
+  # ingredients are global rows already member-creatable. Empty entries
+  # clear the panel. Reuses the item entry shape: nutrient id + amount.
+  setIngredientNutrients(ingredientId: ID!, entries: [ItemNutrientEntryInput!]!): Ingredient!
   # Resolves one linking review row: pass an ingredient id to accept
   # (writes the catalog link with admin provenance) or null to dismiss
   # the row as not-linkable. Either way the row leaves the queue.

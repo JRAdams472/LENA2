@@ -37,6 +37,10 @@ type Querier interface {
 	// The basis defaults to per-100g when the caller does not declare one.
 	CreateFoodNutrient(ctx context.Context, arg CreateFoodNutrientParams) (CreateFoodNutrientRow, error)
 	CreateIngredient(ctx context.Context, arg CreateIngredientParams) (InventoryIngredient, error)
+	// Manual nutrient entry (LEN-234): hand-curated rows are per-100g by
+	// construction and carry neither fdc nor item provenance — created_by is
+	// the audit trail, exactly as the schema comment promises.
+	CreateIngredientNutrient(ctx context.Context, arg CreateIngredientNutrientParams) (int64, error)
 	CreateItem(ctx context.Context, arg CreateItemParams) (InventoryItem, error)
 	CreateNutrientType(ctx context.Context, arg CreateNutrientTypeParams) (InventoryNutrientType, error)
 	CreateUnit(ctx context.Context, arg CreateUnitParams) (InventoryUnit, error)
@@ -48,6 +52,7 @@ type Querier interface {
 	DeleteFoodNutrientsByItem(ctx context.Context, foodID int64) error
 	DeleteIngredient(ctx context.Context, ingredientID int64) (int64, error)
 	DeleteIngredientAllergen(ctx context.Context, arg DeleteIngredientAllergenParams) (int64, error)
+	DeleteIngredientNutrients(ctx context.Context, ingredientID int64) error
 	DeleteIngredientRefsAisle(ctx context.Context, ingredientID pgtype.Int8) error
 	DeleteIngredientRefsEventRecipeItem(ctx context.Context, ingredientID pgtype.Int8) error
 	DeleteIngredientRefsGroceryLine(ctx context.Context, ingredientID pgtype.Int8) error

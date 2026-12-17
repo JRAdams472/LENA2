@@ -518,6 +518,41 @@ func (q *Queries) CreateIngredient(ctx context.Context, arg CreateIngredientPara
 	return i, err
 }
 
+const createIngredientNutrient = `-- name: CreateIngredientNutrient :execrows
+INSERT INTO inventory.ingredient_nutrient (ingredient_id, nutrient_id, amount, basis_quantity, basis_unit_id, created_by)
+VALUES (
+    $1::bigint,
+    $2::bigint,
+    $3::numeric,
+    100,
+    (SELECT unit_id FROM inventory.unit WHERE name = 'gram' LIMIT 1),
+    $4
+)
+`
+
+type CreateIngredientNutrientParams struct {
+	IngredientID int64          `json:"ingredient_id"`
+	NutrientID   int64          `json:"nutrient_id"`
+	Amount       pgtype.Numeric `json:"amount"`
+	CreatedBy    string         `json:"created_by"`
+}
+
+// Manual nutrient entry (LEN-234): hand-curated rows are per-100g by
+// construction and carry neither fdc nor item provenance — created_by is
+// the audit trail, exactly as the schema comment promises.
+func (q *Queries) CreateIngredientNutrient(ctx context.Context, arg CreateIngredientNutrientParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createIngredientNutrient,
+		arg.IngredientID,
+		arg.NutrientID,
+		arg.Amount,
+		arg.CreatedBy,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createItem = `-- name: CreateItem :one
 INSERT INTO inventory.item (name, brand_id, upc12, upc14, category_id, unit_id, status, submitted_by_user_id, created_by, updated_by, net_weight, is_metric)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
@@ -766,6 +801,16 @@ func (q *Queries) DeleteIngredientAllergen(ctx context.Context, arg DeleteIngred
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteIngredientNutrients = `-- name: DeleteIngredientNutrients :exec
+DELETE FROM inventory.ingredient_nutrient
+WHERE ingredient_id = $1
+`
+
+func (q *Queries) DeleteIngredientNutrients(ctx context.Context, ingredientID int64) error {
+	_, err := q.db.Exec(ctx, deleteIngredientNutrients, ingredientID)
+	return err
 }
 
 const deleteIngredientRefsAisle = `-- name: DeleteIngredientRefsAisle :exec

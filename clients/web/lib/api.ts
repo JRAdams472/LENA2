@@ -3082,6 +3082,21 @@ export const api = {
     };
   },
 
+  // Manual nutrient entry (LEN-234): replaces the ingredient's panel
+  // atomically with hand-entered per-100g rows. Empty entries clear it.
+  setIngredientNutrients: async (
+    ingredientId: number,
+    entries: { nutrientId: number; amount: number }[]
+  ): Promise<void> => {
+    await request(
+      `mutation ($ingredientId: ID!, $entries: [ItemNutrientEntryInput!]!) { setIngredientNutrients(ingredientId: $ingredientId, entries: $entries) { id } }`,
+      {
+        ingredientId: String(ingredientId),
+        entries: entries.map((e) => ({ nutrientId: String(e.nutrientId), amount: e.amount })),
+      }
+    );
+  },
+
   // Guided nutrition sourcing (LEN-233): copies the item's nutrient panel
   // onto the ingredient per-100g with item provenance and writes the
   // member-guided catalog link. Returns rows copied.

@@ -1827,6 +1827,38 @@ func (s *Service) ResolveIngredientItems(ctx context.Context, householdID, ingre
 	return out, nil
 }
 
+// SetIngredientNutrients replaces the ingredient's entire nutrient panel
+// atomically with hand-entered per-100g rows — the manual entry window's
+// write path (LEN-234). Replace-all mirrors the item sibling: the edit
+// dialog round-trips the current panel, so partial intent is impossible
+// to express and the result always matches what the cook saw.
+func (s *Service) SetIngredientNutrients(ctx context.Context, ingredientID int64, entries []NutrientEntry, by string) error {
+	return s.InTx(ctx, func(tx *Service) error {
+		if err := tx.q.DeleteIngredientNutrients(ctx, ingredientID); err != nil {
+			return fmt.Errorf("clear ingredient nutrients: %w", err)
+		}
+		for _, e := range entries {
+			n, err := numericFromFloat64(e.Amount)
+			if err != nil {
+				return fmt.Errorf("set ingredient nutrients: %w", err)
+			}
+			nr, err := tx.q.CreateIngredientNutrient(ctx, sqlc.CreateIngredientNutrientParams{
+				IngredientID: ingredientID,
+				NutrientID:   e.NutrientID,
+				Amount:       n,
+				CreatedBy:    by,
+			})
+			if err != nil {
+				return fmt.Errorf("set ingredient nutrients: %w", domainerr.FromStorage(err))
+			}
+			if nr == 0 {
+				return fmt.Errorf("set ingredient nutrients: gram unit missing")
+			}
+		}
+		return nil
+	})
+}
+
 // AttachIngredientNutritionFromItem copies a branded item's nutrient panel
 // onto an ingredient (per-100g normalized, item provenance) and writes the
 // member-guided catalog link — the guided popup's pick (LEN-233). Existing

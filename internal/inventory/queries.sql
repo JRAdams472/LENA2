@@ -1031,3 +1031,21 @@ SET ingredient_id = sqlc.arg(ingredient_id)::bigint,
     updated_by    = sqlc.arg(updated_by),
     updated_at    = now()
 WHERE item_id = sqlc.arg(item_id)::bigint;
+
+-- name: DeleteIngredientNutrients :exec
+DELETE FROM inventory.ingredient_nutrient
+WHERE ingredient_id = $1;
+
+-- name: CreateIngredientNutrient :execrows
+-- Manual nutrient entry (LEN-234): hand-curated rows are per-100g by
+-- construction and carry neither fdc nor item provenance — created_by is
+-- the audit trail, exactly as the schema comment promises.
+INSERT INTO inventory.ingredient_nutrient (ingredient_id, nutrient_id, amount, basis_quantity, basis_unit_id, created_by)
+VALUES (
+    sqlc.arg(ingredient_id)::bigint,
+    sqlc.arg(nutrient_id)::bigint,
+    sqlc.arg(amount)::numeric,
+    100,
+    (SELECT unit_id FROM inventory.unit WHERE name = 'gram' LIMIT 1),
+    sqlc.arg(created_by)
+);
