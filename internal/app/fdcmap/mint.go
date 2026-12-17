@@ -388,7 +388,7 @@ func (e *Engine) mintOrFold(ctx context.Context, norm string, byNormName map[str
 		`SELECT ingredient_id FROM inventory.ingredient
 		 WHERE lower(btrim(regexp_replace(name, '\s+', ' ', 'g'))) = $1
 		 ORDER BY ingredient_id LIMIT 1`, norm).Scan(&existing); err2 != nil {
-		return 0, false, fmt.Errorf("fold after insert conflict (%v): %w", err, err2)
+		return 0, false, fmt.Errorf("fold after insert conflict: %w (lookup: %w)", err, err2)
 	}
 	return existing, false, nil
 }
