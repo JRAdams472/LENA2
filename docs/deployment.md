@@ -443,6 +443,42 @@ exact rehearsal image digests, verifies network isolation and runtime state,
 measures the resource envelope, and proves backup behavior under concurrent
 availability probes before launch sign-off.
 
+### Deploying an update
+
+The update ordering is **checkout first, pins second, images third** —
+reversing any pair of these is how a deploy half-applies while every
+container stays healthy on the old release:
+
+```bash
+cd /opt/lena2/app
+
+# 1. Checkout first — migrations and compose definitions come from the
+#    work tree, so everything downstream is meaningless while it is stale.
+#    (One-time, if `git pull` complains about missing tracking information:
+#    git branch --set-upstream-to=origin/main main)
+git fetch origin && git merge --ff-only origin/main
+
+# 2. Pins second — point .env at the exact immutable images for this
+#    release before touching any container.
+$EDITOR .env   # LENA_API_IMAGE / LENA_WEB_IMAGE commit tags or digests
+
+# 3. Images third — pull, recreate, and re-run the one-shot migration
+#    containers. A plain `up -d` does NOT re-run db-migrate when it
+#    already exited, so force it whenever the release ships migrations:
+docker compose -p lena2 --env-file .env   -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.apple.yml pull
+docker compose -p lena2 --env-file .env   -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.apple.yml   up -d --force-recreate db-migrate db-grant
+docker compose -p lena2 --env-file .env   -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.apple.yml up -d
+```
+
+Then verify — the script checks deploy correctness (checkout matches
+`origin/main`, `.env` pins match the running containers, image provenance
+matches the checkout commit, migrations are applied) on top of runtime
+health. A half-applied deploy fails loudly with the specific cause:
+
+```bash
+bash scripts/vps-verify-production.sh
+```
+
 Centralized Seq/GELF logging is opt-in and binds to loopback only. It is not
 part of the initial 2 GiB production envelope:
 
