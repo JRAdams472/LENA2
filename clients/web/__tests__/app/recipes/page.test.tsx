@@ -1,5 +1,12 @@
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import RecipesPage from "@/app/member/recipes/page";
@@ -29,7 +36,7 @@ function gql(data: object) {
 
 function getBodies() {
   return mockFetch.mock.calls.map((c) =>
-    JSON.parse((c[1] as RequestInit).body as string)
+    JSON.parse((c[1] as RequestInit).body as string),
   );
 }
 
@@ -38,7 +45,7 @@ function renderPage(element: React.ReactElement) {
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={queryClient}>{element}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>{element}</QueryClientProvider>,
   );
 }
 
@@ -87,8 +94,16 @@ const categoryGroups = {
       exclusive: true,
       displayOrder: 6,
       categories: [
-        { id: "21", name: "Mexican", group: { id: "3", name: "Cuisine", exclusive: true, displayOrder: 6 } },
-        { id: "22", name: "Italian", group: { id: "3", name: "Cuisine", exclusive: true, displayOrder: 6 } },
+        {
+          id: "21",
+          name: "Mexican",
+          group: { id: "3", name: "Cuisine", exclusive: true, displayOrder: 6 },
+        },
+        {
+          id: "22",
+          name: "Italian",
+          group: { id: "3", name: "Cuisine", exclusive: true, displayOrder: 6 },
+        },
       ],
     },
     {
@@ -97,7 +112,16 @@ const categoryGroups = {
       exclusive: false,
       displayOrder: 2,
       categories: [
-        { id: "40", name: "Soup", group: { id: "2", name: "Dish Type", exclusive: false, displayOrder: 2 } },
+        {
+          id: "40",
+          name: "Soup",
+          group: {
+            id: "2",
+            name: "Dish Type",
+            exclusive: false,
+            displayOrder: 2,
+          },
+        },
       ],
     },
   ],
@@ -117,17 +141,27 @@ describe("recipes page", () => {
 
   beforeEach(() => {
     scanImportAvailable = false;
-    mockedUseMe.mockReturnValue({ me: { role: "admin" }, isAdmin: true, isLoading: false });
+    mockedUseMe.mockReturnValue({
+      me: { role: "admin" },
+      isAdmin: true,
+      isLoading: false,
+    });
     mockFetch.mockImplementation((_, init) => {
       const body = JSON.parse((init as RequestInit).body as string);
       if (body.query.includes("recipeScanImportAvailable")) {
-        return Promise.resolve(gql({ recipeScanImportAvailable: scanImportAvailable }));
+        return Promise.resolve(
+          gql({ recipeScanImportAvailable: scanImportAvailable }),
+        );
       }
       if (body.query.includes("createRecipe")) {
-        return Promise.resolve(gql({ createRecipe: { ...recipe, id: "2", name: "Pizza" } }));
+        return Promise.resolve(
+          gql({ createRecipe: { ...recipe, id: "2", name: "Pizza" } }),
+        );
       }
       if (body.query.includes("updateRecipe")) {
-        return Promise.resolve(gql({ updateRecipe: { ...recipe, name: "Pasta Updated" } }));
+        return Promise.resolve(
+          gql({ updateRecipe: { ...recipe, name: "Pasta Updated" } }),
+        );
       }
       if (body.query.includes("deleteRecipe")) {
         return Promise.resolve(gql({ deleteRecipe: true }));
@@ -147,7 +181,7 @@ describe("recipes page", () => {
             items: [recipe],
             pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 1 },
           },
-        })
+        }),
       );
     });
   });
@@ -162,25 +196,37 @@ describe("recipes page", () => {
   it("hides scan upload when the server capability is disabled", async () => {
     renderPage(<RecipesPage />);
     await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Upload Recipe Scan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Upload Recipe Scan" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows scan upload to admins when the server capability is enabled", async () => {
     scanImportAvailable = true;
     renderPage(<RecipesPage />);
-    const button = await screen.findByRole("button", { name: "Upload Recipe Scan" });
+    const button = await screen.findByRole("button", {
+      name: "Upload Recipe Scan",
+    });
     fireEvent.click(button);
-    expect(await screen.findByText("Choose a PNG, JPG, or PDF recipe scan.", { exact: false })).toBeInTheDocument();
+    expect(
+      await screen.findByText("Choose a PNG, JPG, or PDF recipe scan.", {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
   });
 
   it("creates a recipe", async () => {
     renderPage(<RecipesPage />);
     await waitFor(() => screen.getByText("Pasta"));
     fireEvent.click(screen.getByRole("button", { name: /create/i }));
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pizza" } });
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Pizza" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
-      expect(getBodies().some((b) => b.query.includes("createRecipe"))).toBe(true);
+      expect(getBodies().some((b) => b.query.includes("createRecipe"))).toBe(
+        true,
+      );
     });
   });
 
@@ -192,10 +238,16 @@ describe("recipes page", () => {
     // is the content editor.
     fireEvent.click(within(row).getByRole("button", { name: "Details" }));
     await screen.findByText("Recipe Details");
-    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Pasta Updated" } });
+    fireEvent.change(await screen.findByLabelText("Name"), {
+      target: { value: "Pasta Updated" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
-      expect(getBodies().some((b) => b.query.includes("updateRecipe") && b.variables.id === "1")).toBe(true);
+      expect(
+        getBodies().some(
+          (b) => b.query.includes("updateRecipe") && b.variables.id === "1",
+        ),
+      ).toBe(true);
     });
   });
 
@@ -203,7 +255,7 @@ describe("recipes page", () => {
     window.history.pushState({}, "", "/member/recipes?create=1");
     renderPage(<RecipesPage />);
     await waitFor(() =>
-      expect(screen.getByText("Create Recipe")).toBeInTheDocument()
+      expect(screen.getByText("Create Recipe")).toBeInTheDocument(),
     );
     window.history.pushState({}, "", "/member/recipes");
   });
@@ -214,10 +266,16 @@ describe("recipes page", () => {
     const row = screen.getByText("Pasta").closest("tr")!;
     fireEvent.click(row.querySelector('[data-testid="row-delete-button"]')!);
     fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Delete",
+      }),
     );
     await waitFor(() => {
-      expect(getBodies().some((b) => b.query.includes("deleteRecipe") && b.variables.id === "1")).toBe(true);
+      expect(
+        getBodies().some(
+          (b) => b.query.includes("deleteRecipe") && b.variables.id === "1",
+        ),
+      ).toBe(true);
     });
   });
 
@@ -226,14 +284,26 @@ describe("recipes page", () => {
       ...recipe,
       items: [
         {
-          id: "11", quantity: 2, unit: "cups", section: "For the sauce",
-          displayOrder: 0, notes: null, isOptional: false, deltaKind: null,
+          id: "11",
+          quantity: 2,
+          unit: "cups",
+          section: "For the sauce",
+          displayOrder: 0,
+          notes: null,
+          isOptional: false,
+          deltaKind: null,
           item: { id: "5", name: "Flour", brand: { id: "1", name: "Ahold" } },
           ingredient: null,
         },
         {
-          id: "12", quantity: 1, unit: "tsp", section: null,
-          displayOrder: 1, notes: null, isOptional: true, deltaKind: null,
+          id: "12",
+          quantity: 1,
+          unit: "tsp",
+          section: null,
+          displayOrder: 1,
+          notes: null,
+          isOptional: true,
+          deltaKind: null,
           item: null,
           ingredient: { id: "7", name: "salt" },
         },
@@ -255,7 +325,12 @@ describe("recipes page", () => {
         return Promise.resolve(gql(categoryGroups));
       }
       return Promise.resolve(
-        gql({ recipes: { items: [recipe], pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 1 } } })
+        gql({
+          recipes: {
+            items: [recipe],
+            pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 1 },
+          },
+        }),
       );
     });
 
@@ -266,25 +341,31 @@ describe("recipes page", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("30 min")).toBeInTheDocument();
     expect(within(dialog).getByText("410 kcal")).toBeInTheDocument();
-    expect(within(dialog).getByTestId("recipe-card-cuisine")).toHaveTextContent("Italian");
-    expect(within(dialog).getByText("Complete ingredient coverage")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("recipe-card-cuisine")).toHaveTextContent(
+      "Italian",
+    );
+    expect(
+      within(dialog).getByText("Complete ingredient coverage"),
+    ).toBeInTheDocument();
     expect(within(dialog).getByText("Ingredients")).toBeInTheDocument();
-    expect(within(dialog).getByText("2 cups Ahold — Flour")).toBeInTheDocument();
-    expect(within(dialog).getByText("1 tsp salt (optional)")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("2 cups Ahold — Flour"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("1 tsp salt (optional)"),
+    ).toBeInTheDocument();
     // Steps sorted by stepNumber, duration shown as secondary.
     expect(within(dialog).getByText("1. Boil water")).toBeInTheDocument();
     expect(within(dialog).getByText("10 min")).toBeInTheDocument();
     expect(within(dialog).getByText("2. Serve")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
 
     // Description cell opens the same preview.
     fireEvent.click(screen.getByRole("button", { name: "Delicious" }));
-    await waitFor(() =>
-      expect(screen.getByRole("dialog")).toBeInTheDocument()
-    );
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
   });
 
   it("offers cocktail ideas to a 21+ user and applies the in-stock toggle", async () => {
@@ -308,7 +389,7 @@ describe("recipes page", () => {
                 missingIngredients: [],
               },
             ],
-          })
+          }),
         );
       }
       if (body.query.includes("recipeCategoryGroups")) {
@@ -320,12 +401,14 @@ describe("recipes page", () => {
             items: [recipe],
             pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 1 },
           },
-        })
+        }),
       );
     });
 
     renderPage(<RecipesPage />);
-    fireEvent.click(await screen.findByRole("button", { name: /cocktail ideas/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /cocktail ideas/i }),
+    );
     await waitFor(() => screen.getByText("Margarita"));
     expect(screen.getByText("In stock")).toBeInTheDocument();
     expect(screen.getByText("citrus on hand")).toBeInTheDocument();
@@ -334,9 +417,11 @@ describe("recipes page", () => {
     await waitFor(() =>
       expect(
         getBodies().some(
-          (b) => b.query.includes("suggestCocktails") && b.variables.inStockOnly === true
-        )
-      ).toBe(true)
+          (b) =>
+            b.query.includes("suggestCocktails") &&
+            b.variables.inStockOnly === true,
+        ),
+      ).toBe(true),
     );
   });
 
@@ -361,19 +446,23 @@ describe("recipes page", () => {
             items: [recipe],
             pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 1 },
           },
-        })
+        }),
       );
     });
 
     renderPage(<RecipesPage />);
     fireEvent.click(await screen.findByLabelText("Semantic"));
-    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "cozy stew" } });
+    fireEvent.change(screen.getByLabelText("Search"), {
+      target: { value: "cozy stew" },
+    });
     await waitFor(() =>
       expect(
         getBodies().some(
-          (b) => b.query.includes("recipes(") && b.variables.searchMode === "semantic"
-        )
-      ).toBe(true)
+          (b) =>
+            b.query.includes("recipes(") &&
+            b.variables.searchMode === "semantic",
+        ),
+      ).toBe(true),
     );
   });
 
@@ -392,14 +481,16 @@ describe("recipes page", () => {
             items: [recipe],
             pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 1 },
           },
-        })
+        }),
       );
     });
 
     renderPage(<RecipesPage />);
     fireEvent.click(await screen.findByLabelText("Semantic"));
     await waitFor(() =>
-      expect(screen.getByText(/Describe what you're in the mood for/)).toBeInTheDocument()
+      expect(
+        screen.getByText(/Describe what you're in the mood for/),
+      ).toBeInTheDocument(),
     );
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
@@ -411,7 +502,7 @@ describe("recipe detail page", () => {
       const body = JSON.parse((init as RequestInit).body as string);
       if (body.query.includes("searchBrands")) {
         return Promise.resolve(
-          gql({ searchBrands: [{ id: "1", name: "DairyCo" }] })
+          gql({ searchBrands: [{ id: "1", name: "DairyCo" }] }),
         );
       }
       if (body.query.includes("updateRecipe")) {
@@ -419,7 +510,7 @@ describe("recipe detail page", () => {
       }
       if (body.query.includes("rateRecipe")) {
         return Promise.resolve(
-          gql({ rateRecipe: { ...recipe, myRating: 5, ratingCount: 5 } })
+          gql({ rateRecipe: { ...recipe, myRating: 5, ratingCount: 5 } }),
         );
       }
       if (body.query.includes("recordView")) {
@@ -461,8 +552,8 @@ describe("recipe detail page", () => {
           (b) =>
             b.query.includes("rateRecipe") &&
             b.variables.recipeId === "1" &&
-            b.variables.rating === 5
-        )
+            b.variables.rating === 5,
+        ),
       ).toBe(true);
     });
   });
@@ -472,29 +563,31 @@ describe("recipe detail page", () => {
     await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
 
     // No nutrition fetch until the dialog is opened.
-    expect(
-      getBodies().some((b) => b.query.includes("recipeNutrition"))
-    ).toBe(false);
+    expect(getBodies().some((b) => b.query.includes("recipeNutrition"))).toBe(
+      false,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /nutrition/i }));
     await waitFor(() =>
-      expect(
-        screen.getByTestId("nutrition-panel-calories")
-      ).toHaveTextContent("410 kcal")
+      expect(screen.getByTestId("nutrition-panel-calories")).toHaveTextContent(
+        "410 kcal",
+      ),
     );
     expect(screen.getByText("Nutrition per serving")).toBeInTheDocument();
     expect(
       getBodies().some(
         (b) =>
-          b.query.includes("recipeNutrition") && b.variables.recipeId === "1"
-      )
+          b.query.includes("recipeNutrition") && b.variables.recipeId === "1",
+      ),
     ).toBe(true);
   });
 
   it("adds a step at the end by default", async () => {
     renderPage(<RecipeDetailPage />);
     await waitFor(() => screen.getByText("Pasta"));
-    fireEvent.change(screen.getByLabelText("Instruction"), { target: { value: "Drain pasta" } });
+    fireEvent.change(screen.getByLabelText("Instruction"), {
+      target: { value: "Drain pasta" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /add step/i }));
     await waitFor(() => {
       const body = getBodies().find((b) => b.query.includes("updateRecipe"));
@@ -511,14 +604,21 @@ describe("recipe detail page", () => {
     await waitFor(() => screen.getByText("Pasta"));
     // "Position" defaults to "At the end" — move it to the beginning.
     fireEvent.mouseDown(screen.getByLabelText("Position"));
-    fireEvent.click(await screen.findByRole("option", { name: "At the beginning" }));
-    fireEvent.change(screen.getByLabelText("Instruction"), { target: { value: "Mise en place" } });
+    fireEvent.click(
+      await screen.findByRole("option", { name: "At the beginning" }),
+    );
+    fireEvent.change(screen.getByLabelText("Instruction"), {
+      target: { value: "Mise en place" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /add step/i }));
     await waitFor(() => {
       const body = getBodies().find((b) => b.query.includes("updateRecipe"));
       expect(body).toBeTruthy();
       expect(body!.variables.input.steps).toEqual([
-        expect.objectContaining({ stepNumber: 1, instruction: "Mise en place" }),
+        expect.objectContaining({
+          stepNumber: 1,
+          instruction: "Mise en place",
+        }),
         expect.objectContaining({ stepNumber: 2, instruction: "Boil water" }),
       ]);
     });
@@ -548,20 +648,30 @@ describe("recipe detail page", () => {
     expect(evt.defaultPrevented).toBe(true);
 
     // Restore the admin default the detail describe relies on.
-    mockedUseMe.mockReturnValue({ me: { role: "admin" }, isAdmin: true, isLoading: false });
+    mockedUseMe.mockReturnValue({
+      me: { role: "admin" },
+      isAdmin: true,
+      isLoading: false,
+    });
   });
 
   it("deletes a step", async () => {
     renderPage(<RecipeDetailPage />);
     await waitFor(() => screen.getByText("Boil water"));
-    const stepRow = screen.getByText("Boil water").closest("[class*=MuiBox-root]") as HTMLElement;
+    const stepRow = screen
+      .getByText("Boil water")
+      .closest("[class*=MuiBox-root]") as HTMLElement;
     const deleteButton = stepRow?.querySelectorAll("button")[1];
     if (deleteButton) fireEvent.click(deleteButton);
     fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Delete",
+      }),
     );
     await waitFor(() => {
-      expect(getBodies().some((b) => b.query.includes("updateRecipe"))).toBe(true);
+      expect(getBodies().some((b) => b.query.includes("updateRecipe"))).toBe(
+        true,
+      );
     });
   });
 
@@ -580,10 +690,20 @@ describe("recipe detail page", () => {
         return Promise.resolve(
           gql({
             suggestPairings: [
-              { bottleId: "501", name: "Ridge 2019", reason: "tannins cut the fat", inCellar: true },
-              { bottleId: null, name: "off-dry Riesling", reason: "acidity lifts the sauce", inCellar: false },
+              {
+                bottleId: "501",
+                name: "Ridge 2019",
+                reason: "tannins cut the fat",
+                inCellar: true,
+              },
+              {
+                bottleId: null,
+                name: "off-dry Riesling",
+                reason: "acidity lifts the sauce",
+                inCellar: false,
+              },
             ],
-          })
+          }),
         );
       }
       if (body.query.includes("recipeCategoryGroups")) {
@@ -597,7 +717,9 @@ describe("recipe detail page", () => {
 
     renderPage(<RecipeDetailPage />);
     await waitFor(() => screen.getByText("Pasta"));
-    fireEvent.click(await screen.findByRole("button", { name: /suggest wine pairing/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /suggest wine pairing/i }),
+    );
     await waitFor(() => screen.getByText(/Ridge 2019 — tannins cut the fat/));
     expect(screen.getByText("In your cellar")).toBeInTheDocument();
     expect(screen.getByText(/off-dry Riesling/)).toBeInTheDocument();
@@ -628,14 +750,18 @@ describe("recipe detail page", () => {
     renderPage(<RecipeDetailPage />);
     await waitFor(() => screen.getByText("Pasta"));
     expect(
-      screen.queryByRole("button", { name: /suggest wine pairing/i })
+      screen.queryByRole("button", { name: /suggest wine pairing/i }),
     ).not.toBeInTheDocument();
   });
 });
 
 describe("recipe categories", () => {
   beforeEach(() => {
-    mockedUseMe.mockReturnValue({ me: { role: "admin" }, isAdmin: true, isLoading: false });
+    mockedUseMe.mockReturnValue({
+      me: { role: "admin" },
+      isAdmin: true,
+      isLoading: false,
+    });
     mockFetch.mockImplementation((_, init) => {
       const body = JSON.parse((init as RequestInit).body as string);
       if (body.query.includes("recordView")) {
@@ -659,7 +785,7 @@ describe("recipe categories", () => {
             items: [recipe],
             pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 1 },
           },
-        })
+        }),
       );
     });
   });
@@ -674,7 +800,9 @@ describe("recipe categories", () => {
 
   it("renders category chips and the picker on the detail page", async () => {
     renderPage(<RecipeDetailPage />);
-    await waitFor(() => expect(screen.getByText("Cuisine: Italian")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Cuisine: Italian")).toBeInTheDocument(),
+    );
     // Exclusive group renders radios labeled "pick one".
     expect(screen.getByText(/pick one/i)).toBeInTheDocument();
     expect(screen.getByLabelText("Mexican")).toBeInTheDocument();
@@ -687,8 +815,10 @@ describe("recipe categories", () => {
     await waitFor(() => {
       expect(
         getBodies().some(
-          (b) => b.query.includes("recordView") && b.variables?.entityType === "recipe"
-        )
+          (b) =>
+            b.query.includes("recordView") &&
+            b.variables?.entityType === "recipe",
+        ),
       ).toBe(true);
     });
   });
@@ -700,22 +830,29 @@ describe("recipe categories", () => {
     await waitFor(() => {
       expect(
         getBodies().some(
-          (b) => b.query.includes("setRecipeCategories") &&
+          (b) =>
+            b.query.includes("setRecipeCategories") &&
             b.variables?.recipeId === "1" &&
-            b.variables?.categoryIds?.includes("21")
-        )
+            b.variables?.categoryIds?.includes("21"),
+        ),
       ).toBe(true);
     });
   });
 
   it("shows members read-only chips and never fetches the picker taxonomy", async () => {
-    mockedUseMe.mockReturnValue({ me: { role: "member" }, isAdmin: false, isLoading: false });
+    mockedUseMe.mockReturnValue({
+      me: { role: "member" },
+      isAdmin: false,
+      isLoading: false,
+    });
     renderPage(<RecipeDetailPage />);
-    await waitFor(() => expect(screen.getByText("Cuisine: Italian")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Cuisine: Italian")).toBeInTheDocument(),
+    );
     expect(screen.queryByText(/pick one/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Mexican")).not.toBeInTheDocument();
     expect(
-      getBodies().every((b) => !b.query.includes("recipeCategoryGroups"))
+      getBodies().every((b) => !b.query.includes("recipeCategoryGroups")),
     ).toBe(true);
   });
 });
@@ -742,7 +879,7 @@ describe("alcohol age gate", () => {
             items: [recipe],
             pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 1 },
           },
-        })
+        }),
       );
     });
   };
@@ -756,10 +893,10 @@ describe("alcohol age gate", () => {
     listMocks(true);
     renderPage(<RecipesPage />);
     await waitFor(() =>
-      expect(screen.getByTestId("alcohol-gate-hint")).toBeInTheDocument()
+      expect(screen.getByTestId("alcohol-gate-hint")).toBeInTheDocument(),
     );
     expect(
-      screen.queryByRole("button", { name: /cocktail ideas/i })
+      screen.queryByRole("button", { name: /cocktail ideas/i }),
     ).not.toBeInTheDocument();
   });
 
@@ -773,10 +910,10 @@ describe("alcohol age gate", () => {
     renderPage(<RecipeDetailPage />);
     await waitFor(() => screen.getByText("Pasta"));
     await waitFor(() =>
-      expect(screen.getByTestId("alcohol-gate-hint")).toBeInTheDocument()
+      expect(screen.getByTestId("alcohol-gate-hint")).toBeInTheDocument(),
     );
     expect(
-      screen.queryByRole("button", { name: /suggest wine pairing/i })
+      screen.queryByRole("button", { name: /suggest wine pairing/i }),
     ).not.toBeInTheDocument();
   });
 
@@ -790,8 +927,8 @@ describe("alcohol age gate", () => {
     renderPage(<RecipesPage />);
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: /cocktail ideas/i })
-      ).toBeInTheDocument()
+        screen.getByRole("button", { name: /cocktail ideas/i }),
+      ).toBeInTheDocument(),
     );
     expect(screen.queryByTestId("alcohol-gate-hint")).not.toBeInTheDocument();
   });
@@ -807,7 +944,160 @@ describe("alcohol age gate", () => {
     await waitFor(() => screen.getByText("Pasta"));
     expect(screen.queryByTestId("alcohol-gate-hint")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /cocktail ideas/i })
+      screen.queryByRole("button", { name: /cocktail ideas/i }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("ingredient-aware preferred-item picker (LEN-240)", () => {
+  const matzoMeal = {
+    ingredientID: 55,
+    id: "55",
+    name: "matzo meal",
+    category: null,
+    defaultUnit: null,
+    isActive: true,
+  };
+  const linked = [
+    {
+      id: "201",
+      name: "Manischewitz Matzo Meal",
+      brand: { id: "11", name: "Manischewitz" },
+    },
+    {
+      id: "202",
+      name: "Yehuda Matzo Meal",
+      brand: { id: "12", name: "Yehuda" },
+    },
+  ];
+  const catalog = [
+    {
+      id: "301",
+      name: "Mango Juice Blend",
+      brand: { id: "13", name: "Florida's Natural" },
+    },
+    {
+      id: "201",
+      name: "Manischewitz Matzo Meal",
+      brand: { id: "11", name: "Manischewitz" },
+    },
+  ];
+
+  function setupDetail() {
+    mockedUseMe.mockReturnValue({
+      me: { role: "admin" },
+      isAdmin: true,
+      isLoading: false,
+    });
+    mockFetch.mockImplementation((_, init) => {
+      const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("itemsByIngredient")) {
+        return Promise.resolve(gql({ itemsByIngredient: linked }));
+      }
+      if (body.query.includes("ingredients(")) {
+        return Promise.resolve(
+          gql({
+            ingredients: {
+              items: [matzoMeal],
+              pageInfo: { pageNumber: 1, pageSize: 20, totalCount: 1 },
+            },
+          }),
+        );
+      }
+      if (body.query.includes("recipe(")) {
+        return Promise.resolve(gql({ recipe: recipe }));
+      }
+      if (body.query.includes("items(")) {
+        return Promise.resolve(
+          gql({
+            items: {
+              items: catalog,
+              pageInfo: { pageNumber: 1, pageSize: 50, totalCount: 2 },
+            },
+          }),
+        );
+      }
+      if (body.query.includes("recipeNutrition")) {
+        return Promise.resolve(gql({ recipeNutrition }));
+      }
+      if (body.query.includes("recipeCategoryGroups")) {
+        return Promise.resolve(gql(categoryGroups));
+      }
+      return Promise.resolve(gql({ recipe: recipe }));
+    });
+    renderPage(<RecipeDetailPage />);
+  }
+
+  async function selectMatzoMeal() {
+    await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
+    const ingBox = screen.getAllByLabelText("Ingredient")[0];
+    fireEvent.mouseDown(ingBox);
+    fireEvent.change(ingBox, { target: { value: "matzo" } });
+    const opt = await screen.findByText("matzo meal", { selector: "li" });
+    fireEvent.click(opt);
+  }
+
+  it("surfaces ingredient-linked items first, before catalog matches", async () => {
+    setupDetail();
+    await selectMatzoMeal();
+    const brandBox = screen.getByLabelText(
+      "Preferred brand (optional)",
+    ) as HTMLInputElement;
+    act(() => brandBox.focus());
+    fireEvent.change(brandBox, { target: { value: "ma" } });
+    let texts: (string | null)[] = [];
+    await waitFor(
+      () => {
+        const options = within(
+          document.querySelector(".MuiAutocomplete-popper") as HTMLElement,
+        ).queryAllByRole("option");
+        texts = options.map((o) => o.textContent);
+        // wait until the catalog search resolves too, not just the linked rows
+        expect(texts.some((t) => t?.includes("Mango Juice Blend"))).toBe(true);
+      },
+      { timeout: 3000 },
+    );
+    expect(texts[0]).toContain("Manischewitz Matzo Meal");
+    expect(texts[1]).toContain("Yehuda Matzo Meal");
+    // catalog item deduped: the linked Manischewitz row appears once
+    expect(
+      texts.filter((t) => t?.includes("Manischewitz Matzo Meal")),
+    ).toHaveLength(1);
+    expect(texts.some((t) => t?.includes("Mango Juice Blend"))).toBe(true);
+  });
+
+  it("shows linked items with no typed text at all", async () => {
+    setupDetail();
+    await selectMatzoMeal();
+    const brandBox = screen.getByLabelText("Preferred brand (optional)");
+    fireEvent.mouseDown(brandBox);
+    await waitFor(
+      () => {
+        const popper = document.querySelector(".MuiAutocomplete-popper");
+        expect(popper?.textContent).toContain("Manischewitz Matzo Meal");
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it("falls back to plain catalog search when no ingredient is selected", async () => {
+    setupDetail();
+    await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
+    const brandBox = screen.getByLabelText(
+      "Preferred brand (optional)",
+    ) as HTMLInputElement;
+    act(() => brandBox.focus());
+    fireEvent.change(brandBox, { target: { value: "mango" } });
+    await waitFor(
+      () => {
+        const popper = document.querySelector(".MuiAutocomplete-popper");
+        expect(popper?.textContent).toContain("Mango Juice Blend");
+      },
+      { timeout: 3000 },
+    );
+    // no linked query fired without an ingredient selected
+    expect(getBodies().some((b) => b.query.includes("itemsByIngredient"))).toBe(
+      false,
+    );
   });
 });

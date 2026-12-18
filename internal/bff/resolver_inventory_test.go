@@ -1683,3 +1683,44 @@ func TestResolver_MaterializeImportableItem(t *testing.T) {
 		assert.Equal(t, graphql.ID("42"), res.ID())
 	})
 }
+
+func TestResolver_Inventory_ItemsByIngredient(t *testing.T) {
+	t.Run("happy path", func(t *testing.T) {
+		inv := newInvMock(t)
+		up := mock.NewMockUserPrefsService(gomock.NewController(t))
+		inv.EXPECT().ItemsByIngredient(gomock.Any(), int64(7), int64(55), int32(100)).Return([]inventory.Item{
+			{ItemID: 1, Name: "Manischewitz Matzo Meal"},
+			{ItemID: 2, Name: "Yehuda Matzo Meal"},
+		}, nil)
+		inv.EXPECT().GetCategoriesByIDs(gomock.Any(), []int64{0}).Return(nil, nil)
+		inv.EXPECT().ListFoodNutrientsByItems(gomock.Any(), []int64{1, 2}).Return(nil, nil)
+		inv.EXPECT().ListFoodFlavorsByItems(gomock.Any(), []int64{1, 2}).Return(nil, nil)
+		inv.EXPECT().ResolveItemIngredients(gomock.Any(), int64(7), []int64{1, 2}).Return(map[int64]*int64{1: nil, 2: nil}, nil)
+		inv.EXPECT().ListItemAllergensByItems(gomock.Any(), []int64{1, 2}).Return(nil, nil)
+		r := &Resolver{InventoryService: inv, UserPrefsService: up}
+		res, err := r.ItemsByIngredient(invCtx(), struct {
+			IngredientID graphql.ID
+		}{IngredientID: "55"})
+		require.NoError(t, err)
+		require.Len(t, res, 2)
+		assert.Equal(t, graphql.ID("1"), res[0].ID())
+	})
+
+	t.Run("unauthorized", func(t *testing.T) {
+		r := &Resolver{InventoryService: newInvMock(t)}
+		_, err := r.ItemsByIngredient(context.Background(), struct {
+			IngredientID graphql.ID
+		}{IngredientID: "55"})
+		require.ErrorContains(t, err, "unauthorized")
+	})
+
+	t.Run("service error", func(t *testing.T) {
+		inv := newInvMock(t)
+		inv.EXPECT().ItemsByIngredient(gomock.Any(), int64(7), int64(55), int32(100)).Return(nil, errInvBoom)
+		r := &Resolver{InventoryService: inv}
+		_, err := r.ItemsByIngredient(invCtx(), struct {
+			IngredientID graphql.ID
+		}{IngredientID: "55"})
+		require.Error(t, err)
+	})
+}

@@ -78,8 +78,7 @@ import {
 } from "./types";
 import { brandedName } from "./format";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "/graphql";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "/graphql";
 
 export class ApiError extends Error {
   status: number;
@@ -94,7 +93,13 @@ export class ApiError extends Error {
   // kept for debugging; `message` is a short human-readable summary.
   body: string | null;
 
-  constructor(status: number, message: string, kind: string | null = null, code: string | null = null, body: string | null = null) {
+  constructor(
+    status: number,
+    message: string,
+    kind: string | null = null,
+    code: string | null = null,
+    body: string | null = null,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -148,8 +153,8 @@ function accountGateKind(body: string): string | null {
 let authTokenGetter: (() => string | null) | null = () =>
   typeof window === "undefined"
     ? null
-    : window.sessionStorage.getItem("lena_id_token") ??
-      window.localStorage.getItem("lena_id_token");
+    : (window.sessionStorage.getItem("lena_id_token") ??
+      window.localStorage.getItem("lena_id_token"));
 let onUnauthorized: (() => void) | null = null;
 // sessionRefresher is registered by AuthProvider: on a 401 it attempts one
 // refresh-token rotation and reports whether a usable access token now
@@ -165,7 +170,9 @@ export function setOnUnauthorized(handler: () => void) {
   onUnauthorized = handler;
 }
 
-export function setSessionRefresher(refresher: (() => Promise<boolean>) | null) {
+export function setSessionRefresher(
+  refresher: (() => Promise<boolean>) | null,
+) {
   sessionRefresher = refresher;
 }
 
@@ -213,7 +220,7 @@ const SESSION_INIT: RequestInit = { credentials: "include" };
 
 export async function createSession(
   idToken: string,
-  device?: string
+  device?: string,
 ): Promise<SessionBundle | null> {
   const res = await fetch(sessionUrl("/auth/session"), {
     ...SESSION_INIT,
@@ -233,7 +240,7 @@ export async function createSession(
 // clients pass the stored token explicitly.
 export async function refreshSessionRequest(
   refreshToken?: string,
-  device?: string
+  device?: string,
 ): Promise<SessionBundle | null> {
   const res = await fetch(sessionUrl("/auth/session/refresh"), {
     ...SESSION_INIT,
@@ -261,13 +268,18 @@ export async function createProviderSession(
   code: string,
   nonce?: string,
   device?: string,
-  codeVerifier?: string
+  codeVerifier?: string,
 ): Promise<SessionBundle> {
   const res = await fetch(sessionUrl(`/auth/session/${provider}`), {
     ...SESSION_INIT,
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, nonce, device: device ?? "web", codeVerifier }),
+    body: JSON.stringify({
+      code,
+      nonce,
+      device: device ?? "web",
+      codeVerifier,
+    }),
   });
   if (!res.ok) {
     // Approval-gate 403s carry a machine-readable body — surface it so
@@ -278,7 +290,7 @@ export async function createProviderSession(
     throw new ApiError(
       res.status,
       `${provider} sign-in failed (HTTP ${res.status})`,
-      kind
+      kind,
     );
   }
   return (await res.json()) as SessionBundle;
@@ -352,7 +364,7 @@ const NETWORK_RETRY_DELAY_MS = 300;
  */
 async function request<T>(
   query: string,
-  variables?: Record<string, unknown>
+  variables?: Record<string, unknown>,
 ): Promise<T> {
   const idToken = getAuthToken();
   const init: RequestInit = {
@@ -361,9 +373,7 @@ async function request<T>(
       Accept: "application/json",
       "Content-Type": "application/json",
       ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
-      ...(isMutation(query)
-        ? { "Idempotency-Key": newIdempotencyKey() }
-        : {}),
+      ...(isMutation(query) ? { "Idempotency-Key": newIdempotencyKey() } : {}),
     },
     body: JSON.stringify({ query, variables: variables ?? {} }),
   };
@@ -396,7 +406,13 @@ async function request<T>(
     if (res.status === 401) {
       onUnauthorized?.();
     }
-    throw new ApiError(res.status, humanErrorMessage(res.status, text), kind, null, text || null);
+    throw new ApiError(
+      res.status,
+      humanErrorMessage(res.status, text),
+      kind,
+      null,
+      text || null,
+    );
   }
 
   const payload = (await res.json()) as GraphQLResponse<T>;
@@ -411,7 +427,7 @@ async function request<T>(
       res.status,
       payload.errors.map((e) => e.message).join("; "),
       null,
-      code ?? null
+      code ?? null,
     );
   }
 
@@ -1284,7 +1300,7 @@ const toHousehold = (h: GqlHousehold): Household => ({
 });
 
 const toHouseholdNotification = (
-  n: GqlHouseholdNotification
+  n: GqlHouseholdNotification,
 ): HouseholdNotification => ({
   notificationID: num(n.id),
   kind: n.kind as NotificationKind,
@@ -1408,7 +1424,9 @@ const toMemberAllergen = (m: GqlMemberAllergen): MemberAllergen => ({
 const ALLERGEN_SUGGESTION_FIELDS = `id recipeId recipeName targetKind ingredientId ingredientName itemId itemName
   allergen { id name description isActive } kind rationale status reviewedAt`;
 
-const toAllergenSuggestion = (s: GqlAllergenSuggestion): AllergenSuggestion => ({
+const toAllergenSuggestion = (
+  s: GqlAllergenSuggestion,
+): AllergenSuggestion => ({
   id: num(s.id),
   recipeId: s.recipeId ? num(s.recipeId) : null,
   recipeName: s.recipeName,
@@ -1448,7 +1466,9 @@ function toItem(i: GqlItem, ui?: GqlUserItem): Item {
     upc14: i.upc14,
     categoryID: num(i.category?.id),
     ingredient: i.ingredient ? toIngredient(i.ingredient) : null,
-    householdIngredient: i.householdIngredient ? toIngredient(i.householdIngredient) : null,
+    householdIngredient: i.householdIngredient
+      ? toIngredient(i.householdIngredient)
+      : null,
     unit: i.unit,
     currentQuantity: ui?.currentQty ?? 0,
     minQuantity: ui?.minQty ?? null,
@@ -1516,7 +1536,9 @@ function toRecipeStep(recipeID: number, s: GqlRecipeStep): RecipeStep {
   };
 }
 
-function toRecipeDeltaItem(i: GqlRecipeDeltaItem): RecipeDelta["items"][number] {
+function toRecipeDeltaItem(
+  i: GqlRecipeDeltaItem,
+): RecipeDelta["items"][number] {
   return {
     recipeDeltaItemID: num(i.id),
     recipeItemID: i.recipeItemId != null ? num(i.recipeItemId) : null,
@@ -1617,7 +1639,9 @@ function toRecipeCategoryGroup(g: GqlRecipeCategoryGroup): RecipeCategoryGroup {
   };
 }
 
-function toRecipeImportDraftItem(item: GqlRecipeImportDraftItem): RecipeImportDraftItem {
+function toRecipeImportDraftItem(
+  item: GqlRecipeImportDraftItem,
+): RecipeImportDraftItem {
   return {
     quantity: item.quantity,
     unit: item.unit,
@@ -1628,7 +1652,9 @@ function toRecipeImportDraftItem(item: GqlRecipeImportDraftItem): RecipeImportDr
   };
 }
 
-function toRecipeImportReviewItem(item: GqlRecipeImportReviewItem): RecipeImportReviewItem {
+function toRecipeImportReviewItem(
+  item: GqlRecipeImportReviewItem,
+): RecipeImportReviewItem {
   const draft = toRecipeImportDraftItem(item.draftItem);
   return {
     ...draft,
@@ -1645,7 +1671,9 @@ function toRecipeImportReviewItem(item: GqlRecipeImportReviewItem): RecipeImport
   };
 }
 
-function toRecipeImportDraft(draft: GqlRecipeImportDraft | null): RecipeImportDraft | null {
+function toRecipeImportDraft(
+  draft: GqlRecipeImportDraft | null,
+): RecipeImportDraft | null {
   if (!draft) return null;
   return {
     name: draft.name,
@@ -1655,11 +1683,16 @@ function toRecipeImportDraft(draft: GqlRecipeImportDraft | null): RecipeImportDr
     cookTimeMinutes: draft.cookTimeMinutes,
     sourceHint: draft.sourceHint,
     items: (draft.items ?? []).map(toRecipeImportDraftItem),
-    steps: (draft.steps ?? []).map((s) => ({ stepNumber: s.stepNumber, instruction: s.instruction })),
+    steps: (draft.steps ?? []).map((s) => ({
+      stepNumber: s.stepNumber,
+      instruction: s.instruction,
+    })),
   };
 }
 
-function toRecipeImportReview(review: GqlRecipeImportReview | null): RecipeImportReview | null {
+function toRecipeImportReview(
+  review: GqlRecipeImportReview | null,
+): RecipeImportReview | null {
   if (!review) return null;
   return {
     pageId: review.pageId,
@@ -1670,7 +1703,10 @@ function toRecipeImportReview(review: GqlRecipeImportReview | null): RecipeImpor
     cookTimeMinutes: review.cookTimeMinutes,
     sourceHint: review.sourceHint,
     items: (review.items ?? []).map(toRecipeImportReviewItem),
-    steps: (review.steps ?? []).map((s) => ({ stepNumber: s.stepNumber, instruction: s.instruction })),
+    steps: (review.steps ?? []).map((s) => ({
+      stepNumber: s.stepNumber,
+      instruction: s.instruction,
+    })),
     approved: review.approved,
   };
 }
@@ -1695,7 +1731,9 @@ function toRecipeImport(r: GqlRecipeImport): RecipeImport {
   };
 }
 
-function toRecipeImportReviewInput(review: RecipeImportReview): Record<string, unknown> {
+function toRecipeImportReviewInput(
+  review: RecipeImportReview,
+): Record<string, unknown> {
   return {
     name: review.name,
     description: review.description,
@@ -1715,7 +1753,12 @@ function toRecipeImportReviewInput(review: RecipeImportReview): Record<string, u
       itemName: it.itemName,
       unitId: it.unitId,
       confidence: it.confidence,
-      suggestions: it.suggestions.map((s) => ({ id: s.id, name: s.name, kind: s.kind, score: s.score })),
+      suggestions: it.suggestions.map((s) => ({
+        id: s.id,
+        name: s.name,
+        kind: s.kind,
+        score: s.score,
+      })),
       // "accepted" has no input field — carry it through as approved so a
       // save doesn't un-resolve rows the matcher already cleared.
       approved: it.approved || it.status === "accepted",
@@ -1800,7 +1843,7 @@ function toBottle(b: GqlBottle, ub?: GqlUserBottle): Bottle {
         percentage: g.percentage,
         bottle: null as unknown as Bottle,
         grapeVariety: toGrapeVariety(g.grapeVariety),
-      })
+      }),
     ),
     bottleFlavorProfiles: (b.flavorProfiles ?? []).map(
       (f): BottleFlavorProfile => ({
@@ -1809,7 +1852,7 @@ function toBottle(b: GqlBottle, ub?: GqlUserBottle): Bottle {
         flavorProfileName: f.flavorProfile.name,
         description: f.flavorProfile.description,
         isActive: f.flavorProfile.isActive,
-      })
+      }),
     ),
   };
 }
@@ -2100,13 +2143,16 @@ function toEventTimeline(t: GqlEventTimeline): EventTimeline {
 }
 
 function usualBrandLabel(
-  b: NonNullable<GqlGroceryListItem["usualBrand"]> | null | undefined
+  b: NonNullable<GqlGroceryListItem["usualBrand"]> | null | undefined,
 ): string | null {
   if (!b) return null;
   return brandedName(b.brand?.name, b.name);
 }
 
-function toGroceryListItem(listID: number, i: GqlGroceryListItem): GroceryListItem {
+function toGroceryListItem(
+  listID: number,
+  i: GqlGroceryListItem,
+): GroceryListItem {
   return {
     ...audit(),
     groceryListItemID: num(i.id),
@@ -2267,7 +2313,9 @@ const USER_BOTTLE_FIELDS = `
 
 // fetchCellarHoldings pulls the household's cellar rows for the given
 // catalog bottle IDs so catalog pages can overlay quantity/location/etc.
-async function fetchCellarHoldings(bottleIds: string[]): Promise<Map<string, GqlUserBottle>> {
+async function fetchCellarHoldings(
+  bottleIds: string[],
+): Promise<Map<string, GqlUserBottle>> {
   const holdings = new Map<string, GqlUserBottle>();
   if (bottleIds.length === 0) return holdings;
   const data = await request<{ userBottles: { items: GqlUserBottle[] } }>(
@@ -2276,7 +2324,7 @@ async function fetchCellarHoldings(bottleIds: string[]): Promise<Map<string, Gql
         items { ${USER_BOTTLE_FIELDS} }
       }
     }`,
-    { bottleIds }
+    { bottleIds },
   );
   for (const ub of data.userBottles.items) holdings.set(ub.bottle.id, ub);
   return holdings;
@@ -2343,7 +2391,11 @@ const GROCERY_LIST_FIELDS = `
 // there would cost a schema + resolver change for datasets that fit in a
 // single response. Documented choice, not an oversight: real entities
 // (items, recipes, bottles) use server-paged connection queries.
-function pagedSlice<T>(all: T[], pageNumber: number, pageSize: number): PagedResult<T> {
+function pagedSlice<T>(
+  all: T[],
+  pageNumber: number,
+  pageSize: number,
+): PagedResult<T> {
   const start = (pageNumber - 1) * pageSize;
   return {
     items: all.slice(start, start + pageSize),
@@ -2362,7 +2414,7 @@ export const api = {
   // Auth
   getMe: async (): Promise<User> => {
     const data = await request<{ me: GqlUser }>(
-      `query { me { id email displayName firstName lastName backupEmail birthdate role isActive isProtected lastLoginAt isSearchable disclaimerAccepted household { ${HOUSEHOLD_FIELDS} } } }`
+      `query { me { id email displayName firstName lastName backupEmail birthdate role isActive isProtected lastLoginAt isSearchable disclaimerAccepted household { ${HOUSEHOLD_FIELDS} } } }`,
     );
     return toUser(data.me);
   },
@@ -2378,7 +2430,7 @@ export const api = {
   }): Promise<User> => {
     const data = await request<{ updateMyProfile: GqlUser }>(
       `mutation ($input: UpdateProfileInput!) { updateMyProfile(input: $input) { id email displayName firstName lastName backupEmail birthdate role isActive isProtected lastLoginAt isSearchable } }`,
-      { input }
+      { input },
     );
     return toUser(data.updateMyProfile);
   },
@@ -2388,7 +2440,7 @@ export const api = {
   // state and leave the member area on success.
   deleteMyAccount: async (): Promise<boolean> => {
     const data = await request<{ deleteMyAccount: boolean }>(
-      `mutation { deleteMyAccount }`
+      `mutation { deleteMyAccount }`,
     );
     return data.deleteMyAccount;
   },
@@ -2396,7 +2448,7 @@ export const api = {
   // Household
   getMyHousehold: async (): Promise<Household | null> => {
     const data = await request<{ myHousehold: GqlHousehold | null }>(
-      `query { myHousehold { ${HOUSEHOLD_FIELDS} } }`
+      `query { myHousehold { ${HOUSEHOLD_FIELDS} } }`,
     );
     return data.myHousehold ? toHousehold(data.myHousehold) : null;
   },
@@ -2404,7 +2456,7 @@ export const api = {
   // Every household the caller belongs to; isActive marks the pointer.
   getMyHouseholds: async (): Promise<Household[]> => {
     const data = await request<{ myHouseholds: GqlHousehold[] }>(
-      `query { myHouseholds { ${HOUSEHOLD_FIELDS} } }`
+      `query { myHouseholds { ${HOUSEHOLD_FIELDS} } }`,
     );
     return (data.myHouseholds ?? []).map(toHousehold);
   },
@@ -2413,7 +2465,7 @@ export const api = {
   createHousehold: async (name?: string): Promise<Household> => {
     const data = await request<{ createHousehold: GqlHousehold }>(
       `mutation ($name: String) { createHousehold(name: $name) { ${HOUSEHOLD_FIELDS} } }`,
-      { name: name?.trim() || null }
+      { name: name?.trim() || null },
     );
     return toHousehold(data.createHousehold);
   },
@@ -2423,25 +2475,25 @@ export const api = {
   setActiveHousehold: async (householdID: number): Promise<Household> => {
     const data = await request<{ setActiveHousehold: GqlHousehold }>(
       `mutation ($householdId: ID!) { setActiveHousehold(householdId: $householdId) { ${HOUSEHOLD_FIELDS} } }`,
-      { householdId: String(householdID) }
+      { householdId: String(householdID) },
     );
     return toHousehold(data.setActiveHousehold);
   },
 
   getHouseholdInvites: async (): Promise<HouseholdInvite[]> => {
     const data = await request<{ householdInvites: GqlHouseholdInvite[] }>(
-      `query { householdInvites { id status createdAt fromUser { id displayName firstName lastName } toUser { id displayName firstName lastName } } }`
+      `query { householdInvites { id status createdAt fromUser { id displayName firstName lastName } toUser { id displayName firstName lastName } } }`,
     );
     return (data.householdInvites ?? []).map(toHouseholdInvite);
   },
 
   searchHouseholdUsers: async (
     term: string,
-    limit = 20
+    limit = 20,
   ): Promise<HouseholdUser[]> => {
     const data = await request<{ searchHouseholdUsers: GqlHouseholdUser[] }>(
       `query ($term: String!, $limit: Int) { searchHouseholdUsers(term: $term, limit: $limit) { id displayName firstName lastName } }`,
-      { term, limit }
+      { term, limit },
     );
     return (data.searchHouseholdUsers ?? []).map(toHouseholdUser);
   },
@@ -2449,7 +2501,7 @@ export const api = {
   inviteHouseholdMember: async (userID: number): Promise<HouseholdInvite> => {
     const data = await request<{ inviteHouseholdMember: GqlHouseholdInvite }>(
       `mutation ($userId: ID!) { inviteHouseholdMember(userId: $userId) { id status createdAt fromUser { id displayName firstName lastName } toUser { id displayName firstName lastName } } }`,
-      { userId: String(userID) }
+      { userId: String(userID) },
     );
     return toHouseholdInvite(data.inviteHouseholdMember);
   },
@@ -2459,7 +2511,7 @@ export const api = {
   // households as additional memberships.
   acceptHouseholdInvite: async (
     inviteID: number,
-    mergeFromHouseholdID?: number
+    mergeFromHouseholdID?: number,
   ): Promise<Household> => {
     const data = await request<{ acceptHouseholdInvite: GqlHousehold }>(
       `mutation ($inviteId: ID!, $mergeFromHouseholdId: ID) { acceptHouseholdInvite(inviteId: $inviteId, mergeFromHouseholdId: $mergeFromHouseholdId) { ${HOUSEHOLD_FIELDS} } }`,
@@ -2467,15 +2519,17 @@ export const api = {
         inviteId: String(inviteID),
         mergeFromHouseholdId:
           mergeFromHouseholdID != null ? String(mergeFromHouseholdID) : null,
-      }
+      },
     );
     return toHousehold(data.acceptHouseholdInvite);
   },
 
-  declineHouseholdInvite: async (inviteID: number): Promise<HouseholdInvite> => {
+  declineHouseholdInvite: async (
+    inviteID: number,
+  ): Promise<HouseholdInvite> => {
     const data = await request<{ declineHouseholdInvite: GqlHouseholdInvite }>(
       `mutation ($inviteId: ID!) { declineHouseholdInvite(inviteId: $inviteId) { id status createdAt fromUser { id displayName firstName lastName } toUser { id displayName firstName lastName } } }`,
-      { inviteId: String(inviteID) }
+      { inviteId: String(inviteID) },
     );
     return toHouseholdInvite(data.declineHouseholdInvite);
   },
@@ -2483,7 +2537,7 @@ export const api = {
   cancelHouseholdInvite: async (inviteID: number): Promise<HouseholdInvite> => {
     const data = await request<{ cancelHouseholdInvite: GqlHouseholdInvite }>(
       `mutation ($inviteId: ID!) { cancelHouseholdInvite(inviteId: $inviteId) { id status createdAt fromUser { id displayName firstName lastName } toUser { id displayName firstName lastName } } }`,
-      { inviteId: String(inviteID) }
+      { inviteId: String(inviteID) },
     );
     return toHouseholdInvite(data.cancelHouseholdInvite);
   },
@@ -2493,7 +2547,7 @@ export const api = {
   leaveHousehold: async (householdID?: number): Promise<boolean> => {
     const data = await request<{ leaveHousehold: boolean }>(
       `mutation ($householdId: ID) { leaveHousehold(householdId: $householdId) }`,
-      { householdId: householdID != null ? String(householdID) : null }
+      { householdId: householdID != null ? String(householdID) : null },
     );
     return data.leaveHousehold;
   },
@@ -2501,18 +2555,18 @@ export const api = {
   renameHousehold: async (name: string): Promise<Household> => {
     const data = await request<{ renameHousehold: GqlHousehold }>(
       `mutation ($name: String!) { renameHousehold(name: $name) { ${HOUSEHOLD_FIELDS} } }`,
-      { name }
+      { name },
     );
     return toHousehold(data.renameHousehold);
   },
 
   setHouseholdRole: async (
     userID: number,
-    role: HouseholdRole
+    role: HouseholdRole,
   ): Promise<Household> => {
     const data = await request<{ setHouseholdRole: GqlHousehold }>(
       `mutation ($userId: ID!, $role: HouseholdRole!) { setHouseholdRole(userId: $userId, role: $role) { ${HOUSEHOLD_FIELDS} } }`,
-      { userId: String(userID), role }
+      { userId: String(userID), role },
     );
     return toHousehold(data.setHouseholdRole);
   },
@@ -2520,41 +2574,37 @@ export const api = {
   removeHouseholdMember: async (userID: number): Promise<Household> => {
     const data = await request<{ removeHouseholdMember: GqlHousehold }>(
       `mutation ($userId: ID!) { removeHouseholdMember(userId: $userId) { ${HOUSEHOLD_FIELDS} } }`,
-      { userId: String(userID) }
+      { userId: String(userID) },
     );
     return toHousehold(data.removeHouseholdMember);
   },
 
-  transferHouseholdOwnership: async (
-    userID: number
-  ): Promise<Household> => {
+  transferHouseholdOwnership: async (userID: number): Promise<Household> => {
     const data = await request<{ transferHouseholdOwnership: GqlHousehold }>(
       `mutation ($userId: ID!) { transferHouseholdOwnership(userId: $userId) { ${HOUSEHOLD_FIELDS} } }`,
-      { userId: String(userID) }
+      { userId: String(userID) },
     );
     return toHousehold(data.transferHouseholdOwnership);
   },
 
-  getMyNotifications: async (
-    limit = 20
-  ): Promise<HouseholdNotification[]> => {
+  getMyNotifications: async (limit = 20): Promise<HouseholdNotification[]> => {
     const data = await request<{ myNotifications: GqlHouseholdNotification[] }>(
       `query ($limit: Int) { myNotifications(limit: $limit) { id kind foodEventId title body recipeId itemId createdAt readAt actor { id displayName firstName lastName } } }`,
-      { limit }
+      { limit },
     );
     return (data.myNotifications ?? []).map(toHouseholdNotification);
   },
 
   getUnreadNotificationCount: async (): Promise<number> => {
     const data = await request<{ unreadNotificationCount: number }>(
-      `query { unreadNotificationCount }`
+      `query { unreadNotificationCount }`,
     );
     return data.unreadNotificationCount ?? 0;
   },
 
   markAllNotificationsRead: async (): Promise<boolean> => {
     const data = await request<{ markAllNotificationsRead: boolean }>(
-      `mutation { markAllNotificationsRead }`
+      `mutation { markAllNotificationsRead }`,
     );
     return data.markAllNotificationsRead;
   },
@@ -2562,7 +2612,7 @@ export const api = {
   markNotificationRead: async (notificationId: number): Promise<boolean> => {
     const data = await request<{ markNotificationRead: boolean }>(
       `mutation ($notificationId: ID!) { markNotificationRead(notificationId: $notificationId) }`,
-      { notificationId: String(notificationId) }
+      { notificationId: String(notificationId) },
     );
     return data.markNotificationRead;
   },
@@ -2573,40 +2623,40 @@ export const api = {
     const data = await request<{
       myNotificationPreferences: GqlNotificationCategoryPreference[];
     }>(
-      `query { myNotificationPreferences { category label enabled pushEnabled mutedUntil } }`
+      `query { myNotificationPreferences { category label enabled pushEnabled mutedUntil } }`,
     );
     return data.myNotificationPreferences ?? [];
   },
 
   setNotificationCategoryEnabled: async (
     category: string,
-    enabled: boolean
+    enabled: boolean,
   ): Promise<boolean> => {
     const data = await request<{ setNotificationCategoryEnabled: boolean }>(
       `mutation ($category: String!, $enabled: Boolean!) { setNotificationCategoryEnabled(category: $category, enabled: $enabled) }`,
-      { category, enabled }
+      { category, enabled },
     );
     return data.setNotificationCategoryEnabled;
   },
 
   setNotificationCategoryPushEnabled: async (
     category: string,
-    enabled: boolean
+    enabled: boolean,
   ): Promise<boolean> => {
     const data = await request<{ setNotificationCategoryPushEnabled: boolean }>(
       `mutation ($category: String!, $enabled: Boolean!) { setNotificationCategoryPushEnabled(category: $category, enabled: $enabled) }`,
-      { category, enabled }
+      { category, enabled },
     );
     return data.setNotificationCategoryPushEnabled;
   },
 
   registerDeviceToken: async (
     token: string,
-    platform: string
+    platform: string,
   ): Promise<boolean> => {
     const data = await request<{ registerDeviceToken: boolean }>(
       `mutation ($token: String!, $platform: String!) { registerDeviceToken(token: $token, platform: $platform) }`,
-      { token, platform }
+      { token, platform },
     );
     return data.registerDeviceToken;
   },
@@ -2614,18 +2664,18 @@ export const api = {
   unregisterDeviceToken: async (token: string): Promise<boolean> => {
     const data = await request<{ unregisterDeviceToken: boolean }>(
       `mutation ($token: String!) { unregisterDeviceToken(token: $token) }`,
-      { token }
+      { token },
     );
     return data.unregisterDeviceToken;
   },
 
   muteNotifications: async (
     category: string | null,
-    until: string
+    until: string,
   ): Promise<boolean> => {
     const data = await request<{ muteNotifications: boolean }>(
       `mutation ($category: String, $until: Time!) { muteNotifications(category: $category, until: $until) }`,
-      { category, until }
+      { category, until },
     );
     return data.muteNotifications;
   },
@@ -2633,19 +2683,19 @@ export const api = {
   clearNotificationMute: async (category: string | null): Promise<boolean> => {
     const data = await request<{ clearNotificationMute: boolean }>(
       `mutation ($category: String) { clearNotificationMute(category: $category) }`,
-      { category }
+      { category },
     );
     return data.clearNotificationMute;
   },
 
   addItemToCurrentGroceryList: async (
-    itemID: number
+    itemID: number,
   ): Promise<GroceryListItem | null> => {
     const data = await request<{
       addItemToCurrentGroceryList: GqlGroceryListItem;
     }>(
       `mutation ($itemId: ID!) { addItemToCurrentGroceryList(itemId: $itemId) { id item { id name } ingredient { id name } usualBrand { id name brand { id name } } manualItemName quantityNeeded unitOfMeasure source isChecked } }`,
-      { itemId: String(itemID) }
+      { itemId: String(itemID) },
     );
     // The returned row's list id isn't on the GraphQL type; the caller only
     // needs the created row to confirm the add and name the item.
@@ -2657,42 +2707,49 @@ export const api = {
   // Admin user management
   getUsers: async (
     page: number,
-    pageSize: number
+    pageSize: number,
   ): Promise<PagedResult<User>> => {
     const data = await request<{ users: GqlUserPage }>(
       `query ($page: Int, $pageSize: Int) { users(page: $page, pageSize: $pageSize) { items { id email displayName firstName lastName backupEmail role isActive approvalStatus isProtected lastLoginAt } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page, pageSize }
+      { page, pageSize },
     );
     return {
       items: data.users.items.map(toUser),
       pageNumber: data.users.pageInfo.pageNumber,
       pageSize: data.users.pageInfo.pageSize,
       totalCount: data.users.pageInfo.totalCount,
-      totalPages: Math.ceil(data.users.pageInfo.totalCount / data.users.pageInfo.pageSize) || 1,
+      totalPages:
+        Math.ceil(
+          data.users.pageInfo.totalCount / data.users.pageInfo.pageSize,
+        ) || 1,
     };
   },
 
   getPendingUsers: async (
     page: number,
-    pageSize: number
+    pageSize: number,
   ): Promise<PagedResult<User>> => {
     const data = await request<{ pendingUsers: GqlUserPage }>(
       `query ($page: Int, $pageSize: Int) { pendingUsers(page: $page, pageSize: $pageSize) { items { id email displayName firstName lastName role isActive approvalStatus isProtected lastLoginAt } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page, pageSize }
+      { page, pageSize },
     );
     return {
       items: data.pendingUsers.items.map(toUser),
       pageNumber: data.pendingUsers.pageInfo.pageNumber,
       pageSize: data.pendingUsers.pageInfo.pageSize,
       totalCount: data.pendingUsers.pageInfo.totalCount,
-      totalPages: Math.ceil(data.pendingUsers.pageInfo.totalCount / data.pendingUsers.pageInfo.pageSize) || 1,
+      totalPages:
+        Math.ceil(
+          data.pendingUsers.pageInfo.totalCount /
+            data.pendingUsers.pageInfo.pageSize,
+        ) || 1,
     };
   },
 
   approveUser: async (userId: number): Promise<User> => {
     const data = await request<{ approveUser: GqlUser }>(
       `mutation ($userId: ID!) { approveUser(userId: $userId) { id email role isActive approvalStatus } }`,
-      { userId: String(userId) }
+      { userId: String(userId) },
     );
     return toUser(data.approveUser);
   },
@@ -2700,15 +2757,18 @@ export const api = {
   denyUser: async (userId: number): Promise<User> => {
     const data = await request<{ denyUser: GqlUser }>(
       `mutation ($userId: ID!) { denyUser(userId: $userId) { id email role isActive approvalStatus } }`,
-      { userId: String(userId) }
+      { userId: String(userId) },
     );
     return toUser(data.denyUser);
   },
 
-  setUserRole: async (userId: number, role: "member" | "admin"): Promise<User> => {
+  setUserRole: async (
+    userId: number,
+    role: "member" | "admin",
+  ): Promise<User> => {
     const data = await request<{ setUserRole: GqlUser }>(
       `mutation ($userId: ID!, $role: Role!) { setUserRole(userId: $userId, role: $role) { id email displayName firstName lastName backupEmail role isActive isProtected lastLoginAt } }`,
-      { userId: String(userId), role }
+      { userId: String(userId), role },
     );
     return toUser(data.setUserRole);
   },
@@ -2716,7 +2776,7 @@ export const api = {
   setUserActive: async (userId: number, isActive: boolean): Promise<User> => {
     const data = await request<{ setUserActive: GqlUser }>(
       `mutation ($userId: ID!, $isActive: Boolean!) { setUserActive(userId: $userId, isActive: $isActive) { id email displayName firstName lastName backupEmail role isActive isProtected lastLoginAt } }`,
-      { userId: String(userId), isActive }
+      { userId: String(userId), isActive },
     );
     return toUser(data.setUserActive);
   },
@@ -2725,7 +2785,7 @@ export const api = {
   getItemsByIds: async (ids: number[]): Promise<Item[]> =>
     (
       await Promise.all(
-        [...new Set(ids)].map((id) => api.getItem(id).catch(() => null))
+        [...new Set(ids)].map((id) => api.getItem(id).catch(() => null)),
       )
     ).filter((i): i is Item => i !== null),
 
@@ -2737,7 +2797,7 @@ export const api = {
     inStock?: boolean,
     isFavorite?: boolean,
     sort?: { key: string; desc: boolean },
-    includeLegacy?: boolean
+    includeLegacy?: boolean,
   ): Promise<PagedResult<Item>> => {
     const term = (search ?? "").trim();
     if (inStock || isFavorite) {
@@ -2757,11 +2817,11 @@ export const api = {
           brandId: brandId ? String(brandId) : null,
           inStock: inStock ?? null,
           isFavorite: isFavorite ?? null,
-        }
+        },
       );
       return toPaged(
         data.userItems.items.map((ui) => toItem(ui.item, ui)),
-        data.userItems.pageInfo
+        data.userItems.pageInfo,
       );
     }
     const data = await request<{ items: GqlItemPage }>(
@@ -2779,7 +2839,7 @@ export const api = {
         sort: sort?.key ?? null,
         sortDesc: sort?.desc ?? null,
         includeLegacy: includeLegacy ?? null,
-      }
+      },
     );
     // Household state only for the rows on this page — a second request bounded
     // by pageSize instead of fetching the whole pantry.
@@ -2792,25 +2852,28 @@ export const api = {
                 items { id currentQty minQty purchaseAt expiresAt notes isFavorite item { id } }
               }
             }`,
-            { itemIds: itemIDs.map(String), pageSize: itemIDs.length }
+            { itemIds: itemIDs.map(String), pageSize: itemIDs.length },
           )
         ).userItems.items
       : [];
     const prefs = new Map(rows.map((ui) => [num(ui.item.id), ui]));
     return toPaged(
       data.items.items.map((i) => toItem(i, prefs.get(num(i.id)))),
-      data.items.pageInfo
+      data.items.pageInfo,
     );
   },
 
-  searchImportableItems: async (search: string, cap: number = 10): Promise<ImportableItem[]> => {
+  searchImportableItems: async (
+    search: string,
+    cap: number = 10,
+  ): Promise<ImportableItem[]> => {
     const data = await request<{ importableItems: GqlImportableItem[] }>(
       `query ($search: String!, $cap: Int) {
         importableItems(search: $search, cap: $cap) {
           batchId fdcId displayName brandDisplay category servingSize servingSizeUnit householdServing gtin14
         }
       }`,
-      { search: search.trim(), cap }
+      { search: search.trim(), cap },
     );
     return (data.importableItems ?? []).map((g) => ({
       batchID: num(g.batchId),
@@ -2825,31 +2888,52 @@ export const api = {
     }));
   },
 
-  materializeImportableItem: async (batchID: number, fdcID: number): Promise<Item> => {
+  materializeImportableItem: async (
+    batchID: number,
+    fdcID: number,
+  ): Promise<Item> => {
     const data = await request<{ materializeImportableItem: GqlItem }>(
       `mutation ($batchId: ID!, $fdcId: ID!) {
         materializeImportableItem(batchId: $batchId, fdcId: $fdcId) { ${ITEM_FIELDS} }
       }`,
-      { batchId: String(batchID), fdcId: String(fdcID) }
+      { batchId: String(batchID), fdcId: String(fdcID) },
     );
     return toItem(data.materializeImportableItem);
   },
 
-  searchItems: async (search: string, brandId?: number, limit: number = 50): Promise<Item[]> => {
+  searchItems: async (
+    search: string,
+    brandId?: number,
+    limit: number = 50,
+  ): Promise<Item[]> => {
     const data = await request<{ items: GqlItemPage }>(
       `query ($search: String, $brandId: ID, $limit: Int) {
         items(page: 1, pageSize: $limit, search: $search, brandId: $brandId) {
           items { ${ITEM_FIELDS} }
         }
       }`,
-      { search: search.trim() || null, brandId: brandId ? String(brandId) : null, limit }
+      {
+        search: search.trim() || null,
+        brandId: brandId ? String(brandId) : null,
+        limit,
+      },
     );
     return (data.items.items ?? []).map((i) => toItem(i));
   },
 
+  // Reverse lookup for ingredient-aware pickers (LEN-240): catalog items
+  // linked to one ingredient — small, unpaged, name-ordered.
+  getItemsByIngredient: async (ingredientId: number): Promise<Item[]> => {
+    const data = await request<{ itemsByIngredient: GqlItem[] }>(
+      `query ($ingredientId: ID!) { itemsByIngredient(ingredientId: $ingredientId) { ${ITEM_FIELDS} } }`,
+      { ingredientId: String(ingredientId) },
+    );
+    return (data.itemsByIngredient ?? []).map((i) => toItem(i));
+  },
+
   getUnits: async (): Promise<Unit[]> => {
     const data = await request<{ units: GqlUnit[] }>(
-      `query { units { id name abbreviation kind isActive } }`
+      `query { units { id name abbreviation kind isActive } }`,
     );
     return (data.units ?? []).map(toUnit);
   },
@@ -2859,7 +2943,7 @@ export const api = {
     if (s === "") return [];
     const data = await request<{ searchBrands: GqlBrand[] }>(
       `query ($term: String!, $limit: Int) { searchBrands(term: $term, limit: $limit) { ${BRAND_FIELDS} } }`,
-      { term: s, limit: 50 }
+      { term: s, limit: 50 },
     );
     return (data.searchBrands ?? []).map(toBrand);
   },
@@ -2867,7 +2951,7 @@ export const api = {
   getFrequentBrands: async (limit = 10): Promise<Brand[]> => {
     const data = await request<{ frequentBrands: GqlBrand[] }>(
       `query ($limit: Int) { frequentBrands(limit: $limit) { ${BRAND_FIELDS} } }`,
-      { limit }
+      { limit },
     );
     return (data.frequentBrands ?? []).map(toBrand);
   },
@@ -2875,36 +2959,39 @@ export const api = {
   getFrequentItems: async (limit = 10): Promise<Item[]> => {
     const data = await request<{ frequentItems: GqlItem[] }>(
       `query ($limit: Int) { frequentItems(limit: $limit) { ${ITEM_FIELDS} } }`,
-      { limit }
+      { limit },
     );
     return (data.frequentItems ?? []).map((i) => toItem(i));
   },
 
-  recordSelection: async (entityType: string, entityId: number): Promise<void> => {
+  recordSelection: async (
+    entityType: string,
+    entityId: number,
+  ): Promise<void> => {
     await request<{ recordSelection: boolean }>(
       `mutation ($entityType: EntityType!, $entityId: ID!) { recordSelection(entityType: $entityType, entityId: $entityId) }`,
-      { entityType, entityId: String(entityId) }
+      { entityType, entityId: String(entityId) },
     );
   },
 
   recordSearch: async (entityType: string, term: string): Promise<void> => {
     await request<{ recordSearch: boolean }>(
       `mutation ($entityType: EntityType!, $term: String!) { recordSearch(entityType: $entityType, term: $term) }`,
-      { entityType, term }
+      { entityType, term },
     );
   },
 
   recordView: async (entityType: string, entityId: number): Promise<void> => {
     await request<{ recordView: boolean }>(
       `mutation ($entityType: EntityType!, $entityId: ID!) { recordView(entityType: $entityType, entityId: $entityId) }`,
-      { entityType, entityId: String(entityId) }
+      { entityType, entityId: String(entityId) },
     );
   },
 
   getItem: async (id: number): Promise<Item> => {
     const data = await request<{ item: GqlItem | null }>(
       `query ($id: ID!) { item(id: $id) { ${ITEM_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     if (!data.item) throw new ApiError(404, `Item ${id} not found`);
     return toItem(data.item);
@@ -2913,18 +3000,18 @@ export const api = {
   getItemByUpc: async (code: string): Promise<Item | null> => {
     const data = await request<{ itemByUpc: GqlItem | null }>(
       `query ($code: String!) { itemByUpc(code: $code) { ${ITEM_FIELDS} } }`,
-      { code }
+      { code },
     );
     return data.itemByUpc ? toItem(data.itemByUpc) : null;
   },
 
   getPendingItems: async (
     page: number,
-    pageSize: number
+    pageSize: number,
   ): Promise<PagedResult<Item>> => {
     const data = await request<{ pendingItems: GqlItemPage }>(
       `query ($page: Int, $pageSize: Int) { pendingItems(page: $page, pageSize: $pageSize) { items { ${ITEM_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page, pageSize }
+      { page, pageSize },
     );
     return {
       items: (data.pendingItems.items ?? []).map((i) => toItem(i)),
@@ -2934,8 +3021,9 @@ export const api = {
       totalPages: Math.max(
         1,
         Math.ceil(
-          data.pendingItems.pageInfo.totalCount / data.pendingItems.pageInfo.pageSize
-        )
+          data.pendingItems.pageInfo.totalCount /
+            data.pendingItems.pageInfo.pageSize,
+        ),
       ),
     };
   },
@@ -2943,7 +3031,7 @@ export const api = {
   approveItem: async (id: number): Promise<Item> => {
     const data = await request<{ approveItem: GqlItem }>(
       `mutation ($id: ID!) { approveItem(id: $id) { ${ITEM_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return toItem(data.approveItem);
   },
@@ -2951,13 +3039,13 @@ export const api = {
   rejectItem: async (id: number): Promise<Item> => {
     const data = await request<{ rejectItem: GqlItem }>(
       `mutation ($id: ID!) { rejectItem(id: $id) { ${ITEM_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return toItem(data.rejectItem);
   },
 
   createItem: async (
-    item: Omit<Item, keyof AuditableEntity | "status" | "submittedByMe">
+    item: Omit<Item, keyof AuditableEntity | "status" | "submittedByMe">,
   ): Promise<Item> => {
     const data = await request<{ createItem: GqlItem }>(
       `mutation ($input: CreateItemInput!) { createItem(input: $input) { ${ITEM_FIELDS} } }`,
@@ -2970,7 +3058,7 @@ export const api = {
           categoryId: String(item.categoryID),
           unit: item.unit,
         },
-      }
+      },
     );
     return toItem(data.createItem);
   },
@@ -2978,14 +3066,16 @@ export const api = {
   updateItem: async (id: number, item: Partial<Item>): Promise<Item> => {
     const input: Record<string, unknown> = {};
     if (item.name !== undefined) input.name = item.name;
-    if (item.brandID !== undefined) input.brandId = item.brandID != null ? String(item.brandID) : null;
+    if (item.brandID !== undefined)
+      input.brandId = item.brandID != null ? String(item.brandID) : null;
     if (item.upc12 !== undefined) input.upc12 = item.upc12;
     if (item.upc14 !== undefined) input.upc14 = item.upc14;
-    if (item.categoryID !== undefined) input.categoryId = String(item.categoryID);
+    if (item.categoryID !== undefined)
+      input.categoryId = String(item.categoryID);
     if (item.unit !== undefined) input.unit = item.unit;
     const data = await request<{ updateItem: GqlItem }>(
       `mutation ($id: ID!, $input: UpdateItemInput!) { updateItem(id: $id, input: $input) { ${ITEM_FIELDS} } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toItem(data.updateItem);
   },
@@ -2993,7 +3083,7 @@ export const api = {
   deleteItem: async (id: number): Promise<Item | null> => {
     await request<{ deleteItem: boolean }>(
       `mutation ($id: ID!) { deleteItem(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
@@ -3010,45 +3100,74 @@ export const api = {
   // Generic ingredients — the semantic identity recipes and grocery needs
   // key on; branded items are optional purchasing representatives.
 
-  getIngredients: async (page: number, pageSize: number, search?: string, sort?: { key: string; desc: boolean }): Promise<PagedResult<Ingredient>> => {
+  getIngredients: async (
+    page: number,
+    pageSize: number,
+    search?: string,
+    sort?: { key: string; desc: boolean },
+  ): Promise<PagedResult<Ingredient>> => {
     const data = await request<{ ingredients: GqlIngredientPage }>(
       `query ($page: Int, $pageSize: Int, $search: String, $sort: String, $sortDesc: Boolean) { ingredients(page: $page, pageSize: $pageSize, search: $search, sort: $sort, sortDesc: $sortDesc) { items { ${INGREDIENT_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page, pageSize, search: search || null, sort: sort?.key ?? null, sortDesc: sort?.desc ?? null }
+      {
+        page,
+        pageSize,
+        search: search || null,
+        sort: sort?.key ?? null,
+        sortDesc: sort?.desc ?? null,
+      },
     );
-    return toPaged(data.ingredients.items.map(toIngredient), data.ingredients.pageInfo);
+    return toPaged(
+      data.ingredients.items.map(toIngredient),
+      data.ingredients.pageInfo,
+    );
   },
 
-  searchIngredients: async (search: string, pageSize = 20): Promise<Ingredient[]> => {
+  searchIngredients: async (
+    search: string,
+    pageSize = 20,
+  ): Promise<Ingredient[]> => {
     const page = await api.getIngredients(1, pageSize, search);
     return page.items;
   },
 
-  createIngredient: async (input: { name: string; categoryId?: number | null; defaultUnit?: string | null }): Promise<Ingredient> => {
+  createIngredient: async (input: {
+    name: string;
+    categoryId?: number | null;
+    defaultUnit?: string | null;
+  }): Promise<Ingredient> => {
     const data = await request<{ createIngredient: GqlIngredient }>(
       `mutation ($input: CreateIngredientInput!) { createIngredient(input: $input) { ${INGREDIENT_FIELDS} } }`,
       {
         input: {
           name: input.name,
-          categoryId: input.categoryId != null ? String(input.categoryId) : null,
+          categoryId:
+            input.categoryId != null ? String(input.categoryId) : null,
           defaultUnit: input.defaultUnit ?? null,
         },
-      }
+      },
     );
     return toIngredient(data.createIngredient);
   },
 
   updateIngredient: async (
     id: number,
-    input: { name?: string; categoryId?: number | null; defaultUnit?: string | null; isActive?: boolean }
+    input: {
+      name?: string;
+      categoryId?: number | null;
+      defaultUnit?: string | null;
+      isActive?: boolean;
+    },
   ): Promise<Ingredient> => {
     const vars: Record<string, unknown> = {};
     if (input.name !== undefined) vars.name = input.name;
-    if (input.categoryId !== undefined) vars.categoryId = input.categoryId != null ? String(input.categoryId) : null;
+    if (input.categoryId !== undefined)
+      vars.categoryId =
+        input.categoryId != null ? String(input.categoryId) : null;
     if (input.defaultUnit !== undefined) vars.defaultUnit = input.defaultUnit;
     if (input.isActive !== undefined) vars.isActive = input.isActive;
     const data = await request<{ updateIngredient: GqlIngredient }>(
       `mutation ($id: ID!, $input: UpdateIngredientInput!) { updateIngredient(id: $id, input: $input) { ${INGREDIENT_FIELDS} } }`,
-      { id: String(id), input: vars }
+      { id: String(id), input: vars },
     );
     return toIngredient(data.updateIngredient);
   },
@@ -3056,7 +3175,7 @@ export const api = {
   deleteIngredient: async (id: number): Promise<void> => {
     await request<{ deleteIngredient: boolean }>(
       `mutation ($id: ID!) { deleteIngredient(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
   },
 
@@ -3064,16 +3183,30 @@ export const api = {
   // for a normalized-name match, so callers can't mint duplicates. The
   // creation metadata drives the guided nutrition popup (LEN-233): the
   // popup only opens when a genuinely new row landed without nutrition.
-  getOrCreateIngredient: async (input: { name: string; categoryId?: number | null; defaultUnit?: string | null }): Promise<{ ingredient: Ingredient; justCreated: boolean; nutritionAttached: boolean }> => {
-    const data = await request<{ getOrCreateIngredient: GqlIngredient & { justCreated?: boolean | null; nutritionAttached?: boolean | null } }>(
+  getOrCreateIngredient: async (input: {
+    name: string;
+    categoryId?: number | null;
+    defaultUnit?: string | null;
+  }): Promise<{
+    ingredient: Ingredient;
+    justCreated: boolean;
+    nutritionAttached: boolean;
+  }> => {
+    const data = await request<{
+      getOrCreateIngredient: GqlIngredient & {
+        justCreated?: boolean | null;
+        nutritionAttached?: boolean | null;
+      };
+    }>(
       `mutation ($input: CreateIngredientInput!) { getOrCreateIngredient(input: $input) { ${INGREDIENT_FIELDS} justCreated nutritionAttached } }`,
       {
         input: {
           name: input.name,
-          categoryId: input.categoryId != null ? String(input.categoryId) : null,
+          categoryId:
+            input.categoryId != null ? String(input.categoryId) : null,
           defaultUnit: input.defaultUnit ?? null,
         },
-      }
+      },
     );
     return {
       ingredient: toIngredient(data.getOrCreateIngredient),
@@ -3086,24 +3219,30 @@ export const api = {
   // atomically with hand-entered per-100g rows. Empty entries clear it.
   setIngredientNutrients: async (
     ingredientId: number,
-    entries: { nutrientId: number; amount: number }[]
+    entries: { nutrientId: number; amount: number }[],
   ): Promise<void> => {
     await request(
       `mutation ($ingredientId: ID!, $entries: [ItemNutrientEntryInput!]!) { setIngredientNutrients(ingredientId: $ingredientId, entries: $entries) { id } }`,
       {
         ingredientId: String(ingredientId),
-        entries: entries.map((e) => ({ nutrientId: String(e.nutrientId), amount: e.amount })),
-      }
+        entries: entries.map((e) => ({
+          nutrientId: String(e.nutrientId),
+          amount: e.amount,
+        })),
+      },
     );
   },
 
   // Guided nutrition sourcing (LEN-233): copies the item's nutrient panel
   // onto the ingredient per-100g with item provenance and writes the
   // member-guided catalog link. Returns rows copied.
-  attachIngredientNutrition: async (itemId: number, ingredientId: number): Promise<number> => {
+  attachIngredientNutrition: async (
+    itemId: number,
+    ingredientId: number,
+  ): Promise<number> => {
     const data = await request<{ attachIngredientNutrition: number }>(
       `mutation ($itemId: ID!, $ingredientId: ID!) { attachIngredientNutrition(itemId: $itemId, ingredientId: $ingredientId) }`,
-      { itemId: String(itemId), ingredientId: String(ingredientId) }
+      { itemId: String(itemId), ingredientId: String(ingredientId) },
     );
     return data.attachIngredientNutrition;
   },
@@ -3112,37 +3251,55 @@ export const api = {
   mergeIngredient: async (fromId: number, intoId: number): Promise<void> => {
     await request<{ mergeIngredient: boolean }>(
       `mutation ($fromId: ID!, $intoId: ID!) { mergeIngredient(fromId: $fromId, intoId: $intoId) }`,
-      { fromId: String(fromId), intoId: String(intoId) }
+      { fromId: String(fromId), intoId: String(intoId) },
     );
   },
 
   // Admin: catalog-level item -> ingredient link (null clears).
   getItemLinkReviews: async (): Promise<ItemLinkReview[]> => {
     const data = await request<{ itemLinkReviews: ItemLinkReview[] }>(
-      `query { itemLinkReviews { itemId itemName brandName reason createdAt candidates { ingredientId name } } }`
+      `query { itemLinkReviews { itemId itemName brandName reason createdAt candidates { ingredientId name } } }`,
     );
     return data.itemLinkReviews;
   },
 
-  resolveItemLinkReview: async (itemId: number, ingredientId: number | null): Promise<void> => {
+  resolveItemLinkReview: async (
+    itemId: number,
+    ingredientId: number | null,
+  ): Promise<void> => {
     await request<{ resolveItemLinkReview: boolean }>(
       `mutation ($itemId: ID!, $ingredientId: ID) { resolveItemLinkReview(itemId: $itemId, ingredientId: $ingredientId) }`,
-      { itemId: String(itemId), ingredientId: ingredientId == null ? null : String(ingredientId) }
+      {
+        itemId: String(itemId),
+        ingredientId: ingredientId == null ? null : String(ingredientId),
+      },
     );
   },
 
-  setItemIngredient: async (itemId: number, ingredientId: number | null): Promise<void> => {
+  setItemIngredient: async (
+    itemId: number,
+    ingredientId: number | null,
+  ): Promise<void> => {
     await request<{ setItemIngredient: boolean }>(
       `mutation ($itemId: ID!, $ingredientId: ID) { setItemIngredient(itemId: $itemId, ingredientId: $ingredientId) }`,
-      { itemId: String(itemId), ingredientId: ingredientId != null ? String(ingredientId) : null }
+      {
+        itemId: String(itemId),
+        ingredientId: ingredientId != null ? String(ingredientId) : null,
+      },
     );
   },
 
   // Household remap: "this item is a different ingredient for us".
-  setHouseholdItemIngredient: async (itemId: number, ingredientId: number | null): Promise<void> => {
+  setHouseholdItemIngredient: async (
+    itemId: number,
+    ingredientId: number | null,
+  ): Promise<void> => {
     await request<{ setHouseholdItemIngredient: boolean }>(
       `mutation ($itemId: ID!, $ingredientId: ID) { setHouseholdItemIngredient(itemId: $itemId, ingredientId: $ingredientId) }`,
-      { itemId: String(itemId), ingredientId: ingredientId != null ? String(ingredientId) : null }
+      {
+        itemId: String(itemId),
+        ingredientId: ingredientId != null ? String(ingredientId) : null,
+      },
     );
   },
 
@@ -3150,14 +3307,14 @@ export const api = {
 
   getAllergens: async (): Promise<Allergen[]> => {
     const data = await request<{ allergens: GqlAllergen[] }>(
-      `query { allergens { id name description isActive } }`
+      `query { allergens { id name description isActive } }`,
     );
     return (data.allergens ?? []).map(toAllergen);
   },
 
   getMyAllergies: async (): Promise<MemberAllergen[]> => {
     const data = await request<{ myAllergies: GqlMemberAllergen[] }>(
-      `query { myAllergies { kind allergen { id name description isActive } } }`
+      `query { myAllergies { kind allergen { id name description isActive } } }`,
     );
     return (data.myAllergies ?? []).map(toMemberAllergen);
   },
@@ -3167,27 +3324,36 @@ export const api = {
   // LEN-31: records the caller's acceptance of the medical/allergen
   // disclaimer. Required before setMyAllergy(on: true) will succeed.
   acceptDisclaimer: async (): Promise<void> => {
-    await request<{ acceptDisclaimer: boolean }>(`mutation { acceptDisclaimer }`);
-  },
-
-  setMyAllergy: async (allergenId: number, kind: "allergy" | "dietary", on: boolean): Promise<void> => {
-    await request<{ setMyAllergy: boolean }>(
-      `mutation ($allergenId: ID!, $kind: MemberAllergyKind!, $on: Boolean!) { setMyAllergy(allergenId: $allergenId, kind: $kind, on: $on) }`,
-      { allergenId: String(allergenId), kind, on }
+    await request<{ acceptDisclaimer: boolean }>(
+      `mutation { acceptDisclaimer }`,
     );
   },
 
-  createAllergen: async (input: { name: string; description?: string | null }): Promise<Allergen> => {
+  setMyAllergy: async (
+    allergenId: number,
+    kind: "allergy" | "dietary",
+    on: boolean,
+  ): Promise<void> => {
+    await request<{ setMyAllergy: boolean }>(
+      `mutation ($allergenId: ID!, $kind: MemberAllergyKind!, $on: Boolean!) { setMyAllergy(allergenId: $allergenId, kind: $kind, on: $on) }`,
+      { allergenId: String(allergenId), kind, on },
+    );
+  },
+
+  createAllergen: async (input: {
+    name: string;
+    description?: string | null;
+  }): Promise<Allergen> => {
     const data = await request<{ createAllergen: GqlAllergen }>(
       `mutation ($input: CreateAllergenInput!) { createAllergen(input: $input) { id name description isActive } }`,
-      { input: { name: input.name, description: input.description ?? null } }
+      { input: { name: input.name, description: input.description ?? null } },
     );
     return toAllergen(data.createAllergen);
   },
 
   updateAllergen: async (
     id: number,
-    input: { name?: string; description?: string | null; isActive?: boolean }
+    input: { name?: string; description?: string | null; isActive?: boolean },
   ): Promise<Allergen> => {
     const vars: Record<string, unknown> = {};
     if (input.name !== undefined) vars.name = input.name;
@@ -3195,59 +3361,86 @@ export const api = {
     if (input.isActive !== undefined) vars.isActive = input.isActive;
     const data = await request<{ updateAllergen: GqlAllergen }>(
       `mutation ($id: ID!, $input: UpdateAllergenInput!) { updateAllergen(id: $id, input: $input) { id name description isActive } }`,
-      { id: String(id), input: vars }
+      { id: String(id), input: vars },
     );
     return toAllergen(data.updateAllergen);
   },
 
   // Admin curation: set an ingredient/item flag ("contains" or
   // "may_contain"); null kind clears the flag.
-  setIngredientAllergen: async (ingredientId: number, allergenId: number, kind: "contains" | "may_contain" | null): Promise<void> => {
+  setIngredientAllergen: async (
+    ingredientId: number,
+    allergenId: number,
+    kind: "contains" | "may_contain" | null,
+  ): Promise<void> => {
     await request<{ setIngredientAllergen: boolean }>(
       `mutation ($ingredientId: ID!, $allergenId: ID!, $kind: AllergenFlagKind) { setIngredientAllergen(ingredientId: $ingredientId, allergenId: $allergenId, kind: $kind) }`,
-      { ingredientId: String(ingredientId), allergenId: String(allergenId), kind }
+      {
+        ingredientId: String(ingredientId),
+        allergenId: String(allergenId),
+        kind,
+      },
     );
   },
 
-  setItemAllergen: async (itemId: number, allergenId: number, kind: "contains" | "may_contain" | null): Promise<void> => {
+  setItemAllergen: async (
+    itemId: number,
+    allergenId: number,
+    kind: "contains" | "may_contain" | null,
+  ): Promise<void> => {
     await request<{ setItemAllergen: boolean }>(
       `mutation ($itemId: ID!, $allergenId: ID!, $kind: AllergenFlagKind) { setItemAllergen(itemId: $itemId, allergenId: $allergenId, kind: $kind) }`,
-      { itemId: String(itemId), allergenId: String(allergenId), kind }
+      { itemId: String(itemId), allergenId: String(allergenId), kind },
     );
   },
 
   /* -------------------- allergen flag review queue -------------------- */
 
-  getAllergenSuggestions: async (status?: "pending" | "accepted" | "dismissed"): Promise<AllergenSuggestion[]> => {
-    const data = await request<{ allergenSuggestions: GqlAllergenSuggestion[] }>(
+  getAllergenSuggestions: async (
+    status?: "pending" | "accepted" | "dismissed",
+  ): Promise<AllergenSuggestion[]> => {
+    const data = await request<{
+      allergenSuggestions: GqlAllergenSuggestion[];
+    }>(
       `query ($status: String) { allergenSuggestions(status: $status) { ${ALLERGEN_SUGGESTION_FIELDS} } }`,
-      { status: status ?? null }
+      { status: status ?? null },
     );
     return (data.allergenSuggestions ?? []).map(toAllergenSuggestion);
   },
 
   // Admin: run the AI suggester over one recipe and enqueue the validated
   // proposals. Returns the rows actually created (dupes drop server-side).
-  suggestRecipeAllergens: async (recipeId: number, maxSuggestions?: number): Promise<AllergenSuggestion[]> => {
-    const data = await request<{ suggestRecipeAllergens: GqlAllergenSuggestion[] }>(
+  suggestRecipeAllergens: async (
+    recipeId: number,
+    maxSuggestions?: number,
+  ): Promise<AllergenSuggestion[]> => {
+    const data = await request<{
+      suggestRecipeAllergens: GqlAllergenSuggestion[];
+    }>(
       `mutation ($recipeId: ID!, $max: Int) { suggestRecipeAllergens(recipeId: $recipeId, maxSuggestions: $max) { ${ALLERGEN_SUGGESTION_FIELDS} } }`,
-      { recipeId: String(recipeId), max: maxSuggestions ?? null }
+      { recipeId: String(recipeId), max: maxSuggestions ?? null },
     );
     return (data.suggestRecipeAllergens ?? []).map(toAllergenSuggestion);
   },
 
   acceptAllergenSuggestion: async (id: number): Promise<AllergenSuggestion> => {
-    const data = await request<{ acceptAllergenSuggestion: GqlAllergenSuggestion }>(
+    const data = await request<{
+      acceptAllergenSuggestion: GqlAllergenSuggestion;
+    }>(
       `mutation ($id: ID!) { acceptAllergenSuggestion(id: $id) { ${ALLERGEN_SUGGESTION_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return toAllergenSuggestion(data.acceptAllergenSuggestion);
   },
 
-  dismissAllergenSuggestion: async (id: number): Promise<AllergenSuggestion> => {
-    const data = await request<{ dismissAllergenSuggestion: GqlAllergenSuggestion }>(
+  dismissAllergenSuggestion: async (
+    id: number,
+  ): Promise<AllergenSuggestion> => {
+    const data = await request<{
+      dismissAllergenSuggestion: GqlAllergenSuggestion;
+    }>(
       `mutation ($id: ID!) { dismissAllergenSuggestion(id: $id) { ${ALLERGEN_SUGGESTION_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return toAllergenSuggestion(data.dismissAllergenSuggestion);
   },
@@ -3261,7 +3454,7 @@ export const api = {
     purchaseDate?: string | null,
     expiryDate?: string | null,
     minQuantity?: number | null,
-    notes?: string | null
+    notes?: string | null,
   ): Promise<void> => {
     await request<{ adjustUserItem: unknown }>(
       `mutation ($itemId: ID!, $quantity: Float!, $purchaseAt: Time, $expiresAt: Time, $minQty: Float, $notes: String) {
@@ -3274,7 +3467,7 @@ export const api = {
         expiresAt: expiryDate,
         minQty: minQuantity,
         notes,
-      }
+      },
     );
   },
 
@@ -3283,14 +3476,14 @@ export const api = {
       `mutation ($itemId: ID!, $isFavorite: Boolean!) {
         setItemFavorite(itemId: $itemId, isFavorite: $isFavorite) { id }
       }`,
-      { itemId: String(id), isFavorite }
+      { itemId: String(id), isFavorite },
     );
   },
 
   // Inventory reference data
   getFlavorProfiles: async (): Promise<FlavorProfile[]> => {
     const data = await request<{ flavorProfiles: GqlFlavorProfile[] }>(
-      `query { flavorProfiles { id name isActive } }`
+      `query { flavorProfiles { id name isActive } }`,
     );
     return data.flavorProfiles.map(toFlavorProfile);
   },
@@ -3298,21 +3491,26 @@ export const api = {
   getActiveFlavorProfiles: async (): Promise<FlavorProfile[]> =>
     (await api.getFlavorProfiles()).filter((f) => f.isActive),
 
-  createFlavorProfile: async (profile: Omit<FlavorProfile, keyof AuditableEntity>): Promise<FlavorProfile> => {
+  createFlavorProfile: async (
+    profile: Omit<FlavorProfile, keyof AuditableEntity>,
+  ): Promise<FlavorProfile> => {
     const data = await request<{ createFlavorProfile: GqlFlavorProfile }>(
       `mutation ($input: CreateFlavorProfileInput!) { createFlavorProfile(input: $input) { id name isActive } }`,
-      { input: { name: profile.flavorName } }
+      { input: { name: profile.flavorName } },
     );
     return toFlavorProfile(data.createFlavorProfile);
   },
 
-  updateFlavorProfile: async (id: number, profile: Partial<FlavorProfile>): Promise<FlavorProfile> => {
+  updateFlavorProfile: async (
+    id: number,
+    profile: Partial<FlavorProfile>,
+  ): Promise<FlavorProfile> => {
     const input: Record<string, unknown> = {};
     if (profile.flavorName !== undefined) input.name = profile.flavorName;
     if (profile.isActive !== undefined) input.isActive = profile.isActive;
     const data = await request<{ updateFlavorProfile: GqlFlavorProfile }>(
       `mutation ($id: ID!, $input: UpdateFlavorProfileInput!) { updateFlavorProfile(id: $id, input: $input) { id name isActive } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toFlavorProfile(data.updateFlavorProfile);
   },
@@ -3320,25 +3518,30 @@ export const api = {
   deleteFlavorProfile: async (id: number): Promise<FlavorProfile | null> => {
     await request<{ deleteFlavorProfile: boolean }>(
       `mutation ($id: ID!) { deleteFlavorProfile(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
 
-  getBrandsPaged: async (page: number, pageSize: number): Promise<PagedResult<Brand>> => {
+  getBrandsPaged: async (
+    page: number,
+    pageSize: number,
+  ): Promise<PagedResult<Brand>> => {
     const data = await request<{
       brands: { items: GqlBrand[]; pageInfo: GqlPageInfo };
     }>(
       `query ($page: Int!, $pageSize: Int!) { brands(page: $page, pageSize: $pageSize) { items { ${BRAND_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page, pageSize }
+      { page, pageSize },
     );
     return toPaged(data.brands.items.map(toBrand), data.brands.pageInfo);
   },
 
-  createBrand: async (brand: Omit<Brand, keyof AuditableEntity>): Promise<Brand> => {
+  createBrand: async (
+    brand: Omit<Brand, keyof AuditableEntity>,
+  ): Promise<Brand> => {
     const data = await request<{ createBrand: GqlBrand }>(
       `mutation ($input: CreateBrandInput!) { createBrand(input: $input) { ${BRAND_FIELDS} } }`,
-      { input: { name: brand.brandName } }
+      { input: { name: brand.brandName } },
     );
     return toBrand(data.createBrand);
   },
@@ -3348,7 +3551,7 @@ export const api = {
     if (brand.brandName !== undefined) input.name = brand.brandName;
     const data = await request<{ updateBrand: GqlBrand }>(
       `mutation ($id: ID!, $input: UpdateBrandInput!) { updateBrand(id: $id, input: $input) { ${BRAND_FIELDS} } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toBrand(data.updateBrand);
   },
@@ -3356,14 +3559,14 @@ export const api = {
   deleteBrand: async (id: number): Promise<Brand | null> => {
     await request<{ deleteBrand: boolean }>(
       `mutation ($id: ID!) { deleteBrand(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
 
   getCategories: async (): Promise<Category[]> => {
     const data = await request<{ categories: GqlCategory[] }>(
-      `query { categories { id name description isActive isProtein } }`
+      `query { categories { id name description isActive isProtein } }`,
     );
     return data.categories.map(toCategory);
   },
@@ -3371,23 +3574,35 @@ export const api = {
   getActiveCategories: async (): Promise<Category[]> =>
     (await api.getCategories()).filter((c) => c.isActive),
 
-  createCategory: async (category: Omit<Category, keyof AuditableEntity>): Promise<Category> => {
+  createCategory: async (
+    category: Omit<Category, keyof AuditableEntity>,
+  ): Promise<Category> => {
     const data = await request<{ createCategory: GqlCategory }>(
       `mutation ($input: CreateCategoryInput!) { createCategory(input: $input) { id name description isActive isProtein } }`,
-      { input: { name: category.categoryName, description: category.description, isProtein: category.isProtein } }
+      {
+        input: {
+          name: category.categoryName,
+          description: category.description,
+          isProtein: category.isProtein,
+        },
+      },
     );
     return toCategory(data.createCategory);
   },
 
-  updateCategory: async (id: number, category: Partial<Category>): Promise<Category> => {
+  updateCategory: async (
+    id: number,
+    category: Partial<Category>,
+  ): Promise<Category> => {
     const input: Record<string, unknown> = {};
     if (category.categoryName !== undefined) input.name = category.categoryName;
-    if (category.description !== undefined) input.description = category.description;
+    if (category.description !== undefined)
+      input.description = category.description;
     if (category.isActive !== undefined) input.isActive = category.isActive;
     if (category.isProtein !== undefined) input.isProtein = category.isProtein;
     const data = await request<{ updateCategory: GqlCategory }>(
       `mutation ($id: ID!, $input: UpdateCategoryInput!) { updateCategory(id: $id, input: $input) { id name description isActive isProtein } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toCategory(data.updateCategory);
   },
@@ -3395,28 +3610,33 @@ export const api = {
   deleteCategory: async (id: number): Promise<Category | null> => {
     await request<{ deleteCategory: boolean }>(
       `mutation ($id: ID!) { deleteCategory(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
 
   // Flavors hang off items, so paging is over items — a page's row count
   // varies with how many flavors each item carries.
-  getFoodFlavorsPaged: async (page: number, pageSize: number): Promise<PagedResult<FoodFlavor>> => {
+  getFoodFlavorsPaged: async (
+    page: number,
+    pageSize: number,
+  ): Promise<PagedResult<FoodFlavor>> => {
     const data = await request<{ items: GqlItemPage }>(
       `query ($page: Int, $pageSize: Int) { items(page: $page, pageSize: $pageSize) { items { ${ITEM_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page, pageSize }
+      { page, pageSize },
     );
     const rows = data.items.items.flatMap((i) =>
       (i.flavors ?? []).map((f) => ({
         ...toFoodFlavor(num(i.id), f),
         item: toItem(i),
-      }))
+      })),
     );
     return toPaged(rows, data.items.pageInfo);
   },
 
-  createFoodFlavor: async (foodFlavor: Omit<FoodFlavor, keyof AuditableEntity>): Promise<FoodFlavor> => {
+  createFoodFlavor: async (
+    foodFlavor: Omit<FoodFlavor, keyof AuditableEntity>,
+  ): Promise<FoodFlavor> => {
     const data = await request<{ addFoodFlavor: GqlFoodFlavor }>(
       `mutation ($input: AddFoodFlavorInput!) {
         addFoodFlavor(input: $input) { intensity flavor { id name isActive } }
@@ -3427,15 +3647,19 @@ export const api = {
           flavorId: String(foodFlavor.flavorId),
           intensity: foodFlavor.intensityScore,
         },
-      }
+      },
     );
     return toFoodFlavor(foodFlavor.foodId, data.addFoodFlavor);
   },
 
-  updateFoodFlavor: async (foodId: number, flavorId: number, foodFlavor: Partial<FoodFlavor>): Promise<FoodFlavor> => {
+  updateFoodFlavor: async (
+    foodId: number,
+    flavorId: number,
+    foodFlavor: Partial<FoodFlavor>,
+  ): Promise<FoodFlavor> => {
     await request<{ removeFoodFlavor: boolean }>(
       `mutation ($itemId: ID!, $flavorId: ID!) { removeFoodFlavor(itemId: $itemId, flavorId: $flavorId) }`,
-      { itemId: String(foodId), flavorId: String(flavorId) }
+      { itemId: String(foodId), flavorId: String(flavorId) },
     );
     const data = await request<{ addFoodFlavor: GqlFoodFlavor }>(
       `mutation ($input: AddFoodFlavorInput!) {
@@ -3447,36 +3671,44 @@ export const api = {
           flavorId: String(flavorId),
           intensity: foodFlavor.intensityScore ?? 0,
         },
-      }
+      },
     );
     return toFoodFlavor(foodId, data.addFoodFlavor);
   },
 
-  deleteFoodFlavor: async (foodId: number, flavorId: number): Promise<FoodFlavor | null> => {
+  deleteFoodFlavor: async (
+    foodId: number,
+    flavorId: number,
+  ): Promise<FoodFlavor | null> => {
     await request<{ removeFoodFlavor: boolean }>(
       `mutation ($itemId: ID!, $flavorId: ID!) { removeFoodFlavor(itemId: $itemId, flavorId: $flavorId) }`,
-      { itemId: String(foodId), flavorId: String(flavorId) }
+      { itemId: String(foodId), flavorId: String(flavorId) },
     );
     return null;
   },
 
   // Nutrients hang off items — paging is over items, so a page's row
   // count varies with how many nutrients each item carries.
-  getFoodNutrientsPaged: async (page: number, pageSize: number): Promise<PagedResult<FoodNutrient>> => {
+  getFoodNutrientsPaged: async (
+    page: number,
+    pageSize: number,
+  ): Promise<PagedResult<FoodNutrient>> => {
     const data = await request<{ items: GqlItemPage }>(
       `query ($page: Int, $pageSize: Int) { items(page: $page, pageSize: $pageSize) { items { ${ITEM_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page, pageSize }
+      { page, pageSize },
     );
     const rows = data.items.items.flatMap((i) =>
       (i.nutrients ?? []).map((n) => ({
         ...toFoodNutrient(num(i.id), n),
         item: toItem(i),
-      }))
+      })),
     );
     return toPaged(rows, data.items.pageInfo);
   },
 
-  createFoodNutrient: async (foodNutrient: Omit<FoodNutrient, keyof AuditableEntity>): Promise<FoodNutrient> => {
+  createFoodNutrient: async (
+    foodNutrient: Omit<FoodNutrient, keyof AuditableEntity>,
+  ): Promise<FoodNutrient> => {
     const data = await request<{ addFoodNutrient: GqlFoodNutrient }>(
       `mutation ($input: AddFoodNutrientInput!) {
         addFoodNutrient(input: $input) { amount nutrient { id name unit } }
@@ -3487,15 +3719,19 @@ export const api = {
           nutrientId: String(foodNutrient.nutrientId),
           amount: foodNutrient.amountPerServing,
         },
-      }
+      },
     );
     return toFoodNutrient(foodNutrient.foodId, data.addFoodNutrient);
   },
 
-  updateFoodNutrient: async (foodId: number, nutrientId: number, foodNutrient: Partial<FoodNutrient>): Promise<FoodNutrient> => {
+  updateFoodNutrient: async (
+    foodId: number,
+    nutrientId: number,
+    foodNutrient: Partial<FoodNutrient>,
+  ): Promise<FoodNutrient> => {
     await request<{ removeFoodNutrient: boolean }>(
       `mutation ($itemId: ID!, $nutrientId: ID!) { removeFoodNutrient(itemId: $itemId, nutrientId: $nutrientId) }`,
-      { itemId: String(foodId), nutrientId: String(nutrientId) }
+      { itemId: String(foodId), nutrientId: String(nutrientId) },
     );
     const data = await request<{ addFoodNutrient: GqlFoodNutrient }>(
       `mutation ($input: AddFoodNutrientInput!) {
@@ -3507,27 +3743,32 @@ export const api = {
           nutrientId: String(nutrientId),
           amount: foodNutrient.amountPerServing ?? 0,
         },
-      }
+      },
     );
     return toFoodNutrient(foodId, data.addFoodNutrient);
   },
 
-  deleteFoodNutrient: async (foodId: number, nutrientId: number): Promise<FoodNutrient | null> => {
+  deleteFoodNutrient: async (
+    foodId: number,
+    nutrientId: number,
+  ): Promise<FoodNutrient | null> => {
     await request<{ removeFoodNutrient: boolean }>(
       `mutation ($itemId: ID!, $nutrientId: ID!) { removeFoodNutrient(itemId: $itemId, nutrientId: $nutrientId) }`,
-      { itemId: String(foodId), nutrientId: String(nutrientId) }
+      { itemId: String(foodId), nutrientId: String(nutrientId) },
     );
     return null;
   },
 
   getNutrientTypes: async (): Promise<NutrientType[]> => {
     const data = await request<{ nutrientTypes: GqlNutrientType[] }>(
-      `query { nutrientTypes { id name unit } }`
+      `query { nutrientTypes { id name unit } }`,
     );
     return data.nutrientTypes.map(toNutrientType);
   },
 
-  createNutrientType: async (nutrientType: Omit<NutrientType, keyof AuditableEntity>): Promise<NutrientType> => {
+  createNutrientType: async (
+    nutrientType: Omit<NutrientType, keyof AuditableEntity>,
+  ): Promise<NutrientType> => {
     const data = await request<{ createNutrientType: GqlNutrientType }>(
       `mutation ($input: CreateNutrientTypeInput!) { createNutrientType(input: $input) { id name unit } }`,
       {
@@ -3535,18 +3776,23 @@ export const api = {
           name: nutrientType.nutrientName,
           unit: nutrientType.unitOfMeasure,
         },
-      }
+      },
     );
     return toNutrientType(data.createNutrientType);
   },
 
-  updateNutrientType: async (id: number, nutrientType: Partial<NutrientType>): Promise<NutrientType> => {
+  updateNutrientType: async (
+    id: number,
+    nutrientType: Partial<NutrientType>,
+  ): Promise<NutrientType> => {
     const input: Record<string, unknown> = {};
-    if (nutrientType.nutrientName !== undefined) input.name = nutrientType.nutrientName;
-    if (nutrientType.unitOfMeasure !== undefined) input.unit = nutrientType.unitOfMeasure;
+    if (nutrientType.nutrientName !== undefined)
+      input.name = nutrientType.nutrientName;
+    if (nutrientType.unitOfMeasure !== undefined)
+      input.unit = nutrientType.unitOfMeasure;
     const data = await request<{ updateNutrientType: GqlNutrientType }>(
       `mutation ($id: ID!, $input: UpdateNutrientTypeInput!) { updateNutrientType(id: $id, input: $input) { id name unit } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toNutrientType(data.updateNutrientType);
   },
@@ -3554,7 +3800,7 @@ export const api = {
   deleteNutrientType: async (id: number): Promise<NutrientType | null> => {
     await request<{ deleteNutrientType: boolean }>(
       `mutation ($id: ID!) { deleteNutrientType(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
@@ -3563,7 +3809,7 @@ export const api = {
   getBottlesPaged: async (
     pageNumber: number,
     pageSize: number,
-    filters: BottleFilters = {}
+    filters: BottleFilters = {},
   ): Promise<PagedResult<Bottle>> => {
     const data = await request<{ bottles: GqlBottlePage }>(
       `query ($page: Int, $pageSize: Int, $search: String, $countryId: ID, $regionId: ID, $typeId: ID, $vintageYear: Int, $favoritesOnly: Boolean) {
@@ -3581,19 +3827,21 @@ export const api = {
         typeId: filters.typeId != null ? String(filters.typeId) : null,
         vintageYear: filters.vintageYear ?? null,
         favoritesOnly: filters.favoritesOnly ?? null,
-      }
+      },
     );
-    const holdings = await fetchCellarHoldings(data.bottles.items.map((b) => b.id));
+    const holdings = await fetchCellarHoldings(
+      data.bottles.items.map((b) => b.id),
+    );
     return toPaged(
       data.bottles.items.map((b) => toBottle(b, holdings.get(b.id))),
-      data.bottles.pageInfo
+      data.bottles.pageInfo,
     );
   },
 
   getBottle: async (id: number): Promise<Bottle> => {
     const data = await request<{ bottle: GqlBottle | null }>(
       `query ($id: ID!) { bottle(id: $id) { ${BOTTLE_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     if (!data.bottle) throw new ApiError(404, `Bottle ${id} not found`);
     const holdings = await fetchCellarHoldings([String(id)]);
@@ -3606,28 +3854,42 @@ export const api = {
     pageNumber: number,
     pageSize: number,
     search?: string,
-    sort?: { key: string; desc: boolean }
+    sort?: { key: string; desc: boolean },
   ): Promise<PagedResult<Bottle>> => {
-    const data = await request<{ userBottles: { items: GqlUserBottle[]; pageInfo: GqlPageInfo } }>(
+    const data = await request<{
+      userBottles: { items: GqlUserBottle[]; pageInfo: GqlPageInfo };
+    }>(
       `query ($page: Int, $pageSize: Int, $search: String, $sort: String, $sortDesc: Boolean) {
         userBottles(page: $page, pageSize: $pageSize, search: $search, sort: $sort, sortDesc: $sortDesc) {
           items { ${USER_BOTTLE_FIELDS} }
           pageInfo { pageNumber pageSize totalCount }
         }
       }`,
-      { page: pageNumber, pageSize, search: search?.trim() || null, sort: sort?.key ?? null, sortDesc: sort?.desc ?? null }
+      {
+        page: pageNumber,
+        pageSize,
+        search: search?.trim() || null,
+        sort: sort?.key ?? null,
+        sortDesc: sort?.desc ?? null,
+      },
     );
-    return toPaged(data.userBottles.items.map((ub) => toBottle(ub.bottle, ub)), data.userBottles.pageInfo);
+    return toPaged(
+      data.userBottles.items.map((ub) => toBottle(ub.bottle, ub)),
+      data.userBottles.pageInfo,
+    );
   },
 
   // Cellar quantity +/-: `quantity` is the new total, matching the
   // pantry's adjustUserItem.
-  adjustBottleQuantity: async (bottleId: number, quantity: number): Promise<Bottle> => {
+  adjustBottleQuantity: async (
+    bottleId: number,
+    quantity: number,
+  ): Promise<Bottle> => {
     const data = await request<{ adjustUserBottle: GqlUserBottle }>(
       `mutation ($bottleId: ID!, $quantity: Int!) {
         adjustUserBottle(bottleId: $bottleId, quantity: $quantity) { ${USER_BOTTLE_FIELDS} }
       }`,
-      { bottleId: String(bottleId), quantity }
+      { bottleId: String(bottleId), quantity },
     );
     const ub = data.adjustUserBottle;
     return toBottle(ub.bottle, ub);
@@ -3646,27 +3908,33 @@ export const api = {
       storageTemp?: number | null;
       location?: string | null;
       notes?: string | null;
-    }
+    },
   ): Promise<Bottle> => {
     const input: Record<string, unknown> = {};
     if (fields.quantity !== undefined) input.quantity = fields.quantity;
-    if (fields.bottleNumber !== undefined) input.bottleNumber = fields.bottleNumber;
-    if (fields.purchaseDate !== undefined) input.purchaseAt = fields.purchaseDate;
-    if (fields.purchasePrice !== undefined) input.purchasePrice = fields.purchasePrice;
-    if (fields.storageTemp !== undefined) input.storageTemp = fields.storageTemp;
+    if (fields.bottleNumber !== undefined)
+      input.bottleNumber = fields.bottleNumber;
+    if (fields.purchaseDate !== undefined)
+      input.purchaseAt = fields.purchaseDate;
+    if (fields.purchasePrice !== undefined)
+      input.purchasePrice = fields.purchasePrice;
+    if (fields.storageTemp !== undefined)
+      input.storageTemp = fields.storageTemp;
     if (fields.location !== undefined) input.location = fields.location;
     if (fields.notes !== undefined) input.notes = fields.notes;
     const data = await request<{ updateUserBottle: GqlUserBottle }>(
       `mutation ($bottleId: ID!, $input: UpdateUserBottleInput!) {
         updateUserBottle(bottleId: $bottleId, input: $input) { ${USER_BOTTLE_FIELDS} }
       }`,
-      { bottleId: String(bottleId), input }
+      { bottleId: String(bottleId), input },
     );
     const ub = data.updateUserBottle;
     return toBottle(ub.bottle, ub);
   },
 
-  createBottle: async (bottle: Omit<Bottle, keyof AuditableEntity>): Promise<Bottle> => {
+  createBottle: async (
+    bottle: Omit<Bottle, keyof AuditableEntity>,
+  ): Promise<Bottle> => {
     const data = await request<{ createBottle: GqlBottle }>(
       `mutation ($input: CreateBottleInput!) { createBottle(input: $input) { ${BOTTLE_FIELDS} } }`,
       {
@@ -3684,28 +3952,35 @@ export const api = {
           oakIntegration: bottle.oakIntegration,
           bottleSize: bottle.bottleSize,
         },
-      }
+      },
     );
     return toBottle(data.createBottle);
   },
 
-  updateBottle: async (id: number, bottle: Partial<Bottle>): Promise<Bottle> => {
+  updateBottle: async (
+    id: number,
+    bottle: Partial<Bottle>,
+  ): Promise<Bottle> => {
     const input: Record<string, unknown> = {};
     if (bottle.typeID !== undefined) input.typeId = String(bottle.typeID);
-    if (bottle.countryID !== undefined) input.countryId = String(bottle.countryID);
+    if (bottle.countryID !== undefined)
+      input.countryId = String(bottle.countryID);
     if (bottle.regionID !== undefined) input.regionId = String(bottle.regionID);
-    if (bottle.vintageYear !== undefined) input.vintageYear = bottle.vintageYear;
+    if (bottle.vintageYear !== undefined)
+      input.vintageYear = bottle.vintageYear;
     if (bottle.vineyard !== undefined) input.vineyard = bottle.vineyard;
     if (bottle.abv !== undefined) input.abv = bottle.abv;
     if (bottle.acidity !== undefined) input.acidity = bottle.acidity;
-    if (bottle.tanninLevel !== undefined) input.tanninLevel = bottle.tanninLevel;
+    if (bottle.tanninLevel !== undefined)
+      input.tanninLevel = bottle.tanninLevel;
     if (bottle.body !== undefined) input.body = bottle.body;
     if (bottle.sweetness !== undefined) input.sweetness = bottle.sweetness;
-    if (bottle.oakIntegration !== undefined) input.oakIntegration = bottle.oakIntegration;
+    if (bottle.oakIntegration !== undefined)
+      input.oakIntegration = bottle.oakIntegration;
     if (bottle.bottleSize !== undefined) input.bottleSize = bottle.bottleSize;
     const data = await request<{ updateBottle: GqlBottle }>(
       `mutation ($id: ID!, $input: UpdateBottleInput!) { updateBottle(id: $id, input: $input) { ${BOTTLE_FIELDS} } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toBottle(data.updateBottle);
   },
@@ -3713,14 +3988,16 @@ export const api = {
   deleteBottle: async (id: number): Promise<Bottle | null> => {
     await request<{ deleteBottle: boolean }>(
       `mutation ($id: ID!) { deleteBottle(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
 
   // Member path: same input shape as createBottle, but the row lands in
   // 'pending' status — visible to the submitter until an admin moderates.
-  submitBottle: async (bottle: Omit<Bottle, keyof AuditableEntity>): Promise<Bottle> => {
+  submitBottle: async (
+    bottle: Omit<Bottle, keyof AuditableEntity>,
+  ): Promise<Bottle> => {
     const data = await request<{ submitBottle: GqlBottle }>(
       `mutation ($input: CreateBottleInput!) { submitBottle(input: $input) { ${BOTTLE_FIELDS} } }`,
       {
@@ -3738,29 +4015,29 @@ export const api = {
           oakIntegration: bottle.oakIntegration,
           bottleSize: bottle.bottleSize,
         },
-      }
+      },
     );
     return toBottle(data.submitBottle);
   },
 
   getPendingBottles: async (
     page: number,
-    pageSize: number
+    pageSize: number,
   ): Promise<PagedResult<Bottle>> => {
     const data = await request<{ pendingBottles: GqlBottlePage }>(
       `query ($page: Int, $pageSize: Int) { pendingBottles(page: $page, pageSize: $pageSize) { items { ${BOTTLE_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page, pageSize }
+      { page, pageSize },
     );
     return toPaged(
       (data.pendingBottles.items ?? []).map((b) => toBottle(b)),
-      data.pendingBottles.pageInfo
+      data.pendingBottles.pageInfo,
     );
   },
 
   approveBottle: async (id: number): Promise<Bottle> => {
     const data = await request<{ approveBottle: GqlBottle }>(
       `mutation ($id: ID!) { approveBottle(id: $id) { ${BOTTLE_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return toBottle(data.approveBottle);
   },
@@ -3768,16 +4045,18 @@ export const api = {
   rejectBottle: async (id: number): Promise<Bottle> => {
     const data = await request<{ rejectBottle: GqlBottle }>(
       `mutation ($id: ID!) { rejectBottle(id: $id) { ${BOTTLE_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return toBottle(data.rejectBottle);
   },
 
-  getBottlesByCountryId: async (countryId: number): Promise<PagedResult<Bottle>> =>
-    api.getBottlesPaged(1, 200, { countryId }),
+  getBottlesByCountryId: async (
+    countryId: number,
+  ): Promise<PagedResult<Bottle>> => api.getBottlesPaged(1, 200, { countryId }),
 
-  getBottlesByRegionId: async (regionId: number): Promise<PagedResult<Bottle>> =>
-    api.getBottlesPaged(1, 200, { regionId }),
+  getBottlesByRegionId: async (
+    regionId: number,
+  ): Promise<PagedResult<Bottle>> => api.getBottlesPaged(1, 200, { regionId }),
 
   getBottlesByTypeId: async (typeId: number): Promise<PagedResult<Bottle>> =>
     api.getBottlesPaged(1, 200, { typeId }),
@@ -3795,7 +4074,7 @@ export const api = {
 
   getBottleCount: async (): Promise<number> => {
     const data = await request<{ bottles: { pageInfo: GqlPageInfo } }>(
-      `query { bottles(page: 1, pageSize: 1) { pageInfo { pageNumber pageSize totalCount } } }`
+      `query { bottles(page: 1, pageSize: 1) { pageInfo { pageNumber pageSize totalCount } } }`,
     );
     return data.bottles.pageInfo.totalCount;
   },
@@ -3805,24 +4084,29 @@ export const api = {
       `mutation ($bottleId: ID!, $isFavorite: Boolean!) {
         setBottleFavorite(bottleId: $bottleId, isFavorite: $isFavorite) { id }
       }`,
-      { bottleId: String(id), isFavorite }
+      { bottleId: String(id), isFavorite },
     );
   },
 
   // Wine reference data
   getCountries: async (): Promise<Country[]> => {
     const data = await request<{ countries: GqlCountry[] }>(
-      `query { countries { id name isoCode description } }`
+      `query { countries { id name isoCode description } }`,
     );
     return data.countries.map(toCountry);
   },
 
-  getCountriesPaged: async (pageNumber: number, pageSize: number): Promise<PagedResult<Country>> =>
+  getCountriesPaged: async (
+    pageNumber: number,
+    pageSize: number,
+  ): Promise<PagedResult<Country>> =>
     pagedSlice(await api.getCountries(), pageNumber, pageSize),
 
   getActiveCountries: async (): Promise<Country[]> => api.getCountries(),
 
-  createCountry: async (country: Omit<Country, keyof AuditableEntity>): Promise<Country> => {
+  createCountry: async (
+    country: Omit<Country, keyof AuditableEntity>,
+  ): Promise<Country> => {
     const data = await request<{ createCountry: GqlCountry }>(
       `mutation ($input: CreateCountryInput!) { createCountry(input: $input) { id name isoCode description } }`,
       {
@@ -3831,20 +4115,24 @@ export const api = {
           isoCode: country.isoCode,
           description: country.description,
         },
-      }
+      },
     );
     return toCountry(data.createCountry);
   },
 
-  updateCountry: async (id: number, country: Partial<Country>): Promise<Country> => {
+  updateCountry: async (
+    id: number,
+    country: Partial<Country>,
+  ): Promise<Country> => {
     const input: Record<string, unknown> = {};
     if (country.countryName !== undefined) input.name = country.countryName;
     if (country.isoCode !== undefined) input.isoCode = country.isoCode;
-    if (country.description !== undefined) input.description = country.description;
+    if (country.description !== undefined)
+      input.description = country.description;
     if (country.isActive !== undefined) input.isActive = country.isActive;
     const data = await request<{ updateCountry: GqlCountry }>(
       `mutation ($id: ID!, $input: UpdateCountryInput!) { updateCountry(id: $id, input: $input) { id name isoCode description } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toCountry(data.updateCountry);
   },
@@ -3852,35 +4140,40 @@ export const api = {
   deleteCountry: async (id: number): Promise<Country | null> => {
     await request<{ deleteCountry: boolean }>(
       `mutation ($id: ID!) { deleteCountry(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
 
   getRegions: async (): Promise<Region[]> => {
     const countries = await request<{ countries: GqlCountry[] }>(
-      `query { countries { id name isoCode description } }`
+      `query { countries { id name isoCode description } }`,
     );
     // One round-trip per country, in parallel — the serial loop was an
     // N+1 on every page that loads the region picker.
     const pages = await Promise.all(
-      countries.countries.map((c) => api.getRegionsByCountryId(num(c.id)))
+      countries.countries.map((c) => api.getRegionsByCountryId(num(c.id))),
     );
     return pages.flat();
   },
 
-  getRegionsPaged: async (pageNumber: number, pageSize: number): Promise<PagedResult<Region>> =>
+  getRegionsPaged: async (
+    pageNumber: number,
+    pageSize: number,
+  ): Promise<PagedResult<Region>> =>
     pagedSlice(await api.getRegions(), pageNumber, pageSize),
 
   getRegionsByCountryId: async (countryId: number): Promise<Region[]> => {
     const data = await request<{ regions: GqlRegion[] }>(
       `query ($countryId: ID!) { regions(countryId: $countryId) { id name description country { id name isoCode description } } }`,
-      { countryId: String(countryId) }
+      { countryId: String(countryId) },
     );
     return data.regions.map(toRegion);
   },
 
-  createRegion: async (region: Omit<Region, keyof AuditableEntity>): Promise<Region> => {
+  createRegion: async (
+    region: Omit<Region, keyof AuditableEntity>,
+  ): Promise<Region> => {
     const data = await request<{ createRegion: GqlRegion }>(
       `mutation ($input: CreateRegionInput!) { createRegion(input: $input) { id name description country { id name isoCode description } } }`,
       {
@@ -3889,20 +4182,25 @@ export const api = {
           name: region.regionName,
           description: region.description,
         },
-      }
+      },
     );
     return toRegion(data.createRegion);
   },
 
-  updateRegion: async (id: number, region: Partial<Region>): Promise<Region> => {
+  updateRegion: async (
+    id: number,
+    region: Partial<Region>,
+  ): Promise<Region> => {
     const input: Record<string, unknown> = {};
-    if (region.countryID !== undefined) input.countryId = String(region.countryID);
+    if (region.countryID !== undefined)
+      input.countryId = String(region.countryID);
     if (region.regionName !== undefined) input.name = region.regionName;
-    if (region.description !== undefined) input.description = region.description;
+    if (region.description !== undefined)
+      input.description = region.description;
     if (region.isActive !== undefined) input.isActive = region.isActive;
     const data = await request<{ updateRegion: GqlRegion }>(
       `mutation ($id: ID!, $input: UpdateRegionInput!) { updateRegion(id: $id, input: $input) { id name description country { id name isoCode description } } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toRegion(data.updateRegion);
   },
@@ -3910,22 +4208,27 @@ export const api = {
   deleteRegion: async (id: number): Promise<Region | null> => {
     await request<{ deleteRegion: boolean }>(
       `mutation ($id: ID!) { deleteRegion(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
 
   getTypes: async (): Promise<WineType[]> => {
     const data = await request<{ types: GqlWineType[] }>(
-      `query { types { id name description } }`
+      `query { types { id name description } }`,
     );
     return data.types.map(toWineType);
   },
 
-  getTypesPaged: async (pageNumber: number, pageSize: number): Promise<PagedResult<WineType>> =>
+  getTypesPaged: async (
+    pageNumber: number,
+    pageSize: number,
+  ): Promise<PagedResult<WineType>> =>
     pagedSlice(await api.getTypes(), pageNumber, pageSize),
 
-  createType: async (type: Omit<WineType, keyof AuditableEntity>): Promise<WineType> => {
+  createType: async (
+    type: Omit<WineType, keyof AuditableEntity>,
+  ): Promise<WineType> => {
     const data = await request<{ createType: GqlWineType }>(
       `mutation ($input: CreateTypeInput!) { createType(input: $input) { id name description } }`,
       {
@@ -3933,19 +4236,22 @@ export const api = {
           name: type.typeName,
           description: type.description,
         },
-      }
+      },
     );
     return toWineType(data.createType);
   },
 
-  updateType: async (id: number, type: Partial<WineType>): Promise<WineType> => {
+  updateType: async (
+    id: number,
+    type: Partial<WineType>,
+  ): Promise<WineType> => {
     const input: Record<string, unknown> = {};
     if (type.typeName !== undefined) input.name = type.typeName;
     if (type.description !== undefined) input.description = type.description;
     if (type.isActive !== undefined) input.isActive = type.isActive;
     const data = await request<{ updateType: GqlWineType }>(
       `mutation ($id: ID!, $input: UpdateTypeInput!) { updateType(id: $id, input: $input) { id name description } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toWineType(data.updateType);
   },
@@ -3953,40 +4259,49 @@ export const api = {
   deleteType: async (id: number): Promise<WineType | null> => {
     await request<{ deleteType: boolean }>(
       `mutation ($id: ID!) { deleteType(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
 
   getVintages: async (): Promise<Vintage[]> => {
     const data = await request<{ vintages: GqlVintage[] }>(
-      `query { vintages { id year description isActive } }`
+      `query { vintages { id year description isActive } }`,
     );
     return data.vintages.map(toVintage);
   },
 
-  getVintagesPaged: async (pageNumber: number, pageSize: number): Promise<PagedResult<Vintage>> =>
+  getVintagesPaged: async (
+    pageNumber: number,
+    pageSize: number,
+  ): Promise<PagedResult<Vintage>> =>
     pagedSlice(await api.getVintages(), pageNumber, pageSize),
 
   getActiveVintages: async (): Promise<Vintage[]> =>
     (await api.getVintages()).filter((v) => v.isActive),
 
-  createVintage: async (vintage: Omit<Vintage, keyof AuditableEntity>): Promise<Vintage> => {
+  createVintage: async (
+    vintage: Omit<Vintage, keyof AuditableEntity>,
+  ): Promise<Vintage> => {
     const data = await request<{ createVintage: GqlVintage }>(
       `mutation ($input: CreateVintageInput!) { createVintage(input: $input) { id year description isActive } }`,
-      { input: { year: vintage.year, description: vintage.description } }
+      { input: { year: vintage.year, description: vintage.description } },
     );
     return toVintage(data.createVintage);
   },
 
-  updateVintage: async (id: number, vintage: Partial<Vintage>): Promise<Vintage> => {
+  updateVintage: async (
+    id: number,
+    vintage: Partial<Vintage>,
+  ): Promise<Vintage> => {
     const input: Record<string, unknown> = {};
     if (vintage.year !== undefined) input.year = vintage.year;
-    if (vintage.description !== undefined) input.description = vintage.description;
+    if (vintage.description !== undefined)
+      input.description = vintage.description;
     if (vintage.isActive !== undefined) input.isActive = vintage.isActive;
     const data = await request<{ updateVintage: GqlVintage }>(
       `mutation ($id: ID!, $input: UpdateVintageInput!) { updateVintage(id: $id, input: $input) { id year description isActive } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toVintage(data.updateVintage);
   },
@@ -3994,14 +4309,14 @@ export const api = {
   deleteVintage: async (id: number): Promise<Vintage | null> => {
     await request<{ deleteVintage: boolean }>(
       `mutation ($id: ID!) { deleteVintage(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
 
   getGrapeVarieties: async (): Promise<GrapeVariety[]> => {
     const data = await request<{ grapeVarieties: GqlGrapeVariety[] }>(
-      `query { grapeVarieties { id name description isActive } }`
+      `query { grapeVarieties { id name description isActive } }`,
     );
     return data.grapeVarieties.map(toGrapeVariety);
   },
@@ -4009,22 +4324,35 @@ export const api = {
   getActiveGrapeVarieties: async (): Promise<GrapeVariety[]> =>
     (await api.getGrapeVarieties()).filter((g) => g.isActive),
 
-  createGrapeVariety: async (grapeVariety: Omit<GrapeVariety, keyof AuditableEntity>): Promise<GrapeVariety> => {
+  createGrapeVariety: async (
+    grapeVariety: Omit<GrapeVariety, keyof AuditableEntity>,
+  ): Promise<GrapeVariety> => {
     const data = await request<{ createGrapeVariety: GqlGrapeVariety }>(
       `mutation ($input: CreateGrapeVarietyInput!) { createGrapeVariety(input: $input) { id name description isActive } }`,
-      { input: { name: grapeVariety.grapeVarietyName, description: grapeVariety.description } }
+      {
+        input: {
+          name: grapeVariety.grapeVarietyName,
+          description: grapeVariety.description,
+        },
+      },
     );
     return toGrapeVariety(data.createGrapeVariety);
   },
 
-  updateGrapeVariety: async (id: number, grapeVariety: Partial<GrapeVariety>): Promise<GrapeVariety> => {
+  updateGrapeVariety: async (
+    id: number,
+    grapeVariety: Partial<GrapeVariety>,
+  ): Promise<GrapeVariety> => {
     const input: Record<string, unknown> = {};
-    if (grapeVariety.grapeVarietyName !== undefined) input.name = grapeVariety.grapeVarietyName;
-    if (grapeVariety.description !== undefined) input.description = grapeVariety.description;
-    if (grapeVariety.isActive !== undefined) input.isActive = grapeVariety.isActive;
+    if (grapeVariety.grapeVarietyName !== undefined)
+      input.name = grapeVariety.grapeVarietyName;
+    if (grapeVariety.description !== undefined)
+      input.description = grapeVariety.description;
+    if (grapeVariety.isActive !== undefined)
+      input.isActive = grapeVariety.isActive;
     const data = await request<{ updateGrapeVariety: GqlGrapeVariety }>(
       `mutation ($id: ID!, $input: UpdateGrapeVarietyInput!) { updateGrapeVariety(id: $id, input: $input) { id name description isActive } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toGrapeVariety(data.updateGrapeVariety);
   },
@@ -4032,14 +4360,14 @@ export const api = {
   deleteGrapeVariety: async (id: number): Promise<GrapeVariety | null> => {
     await request<{ deleteGrapeVariety: boolean }>(
       `mutation ($id: ID!) { deleteGrapeVariety(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
 
   getWineFlavorProfiles: async (): Promise<WineFlavorProfile[]> => {
     const data = await request<{ wineFlavorProfiles: GqlWineFlavorProfile[] }>(
-      `query { wineFlavorProfiles { id name description isActive } }`
+      `query { wineFlavorProfiles { id name description isActive } }`,
     );
     return data.wineFlavorProfiles.map(toWineFlavorProfile);
   },
@@ -4047,30 +4375,49 @@ export const api = {
   getActiveWineFlavorProfiles: async (): Promise<WineFlavorProfile[]> =>
     (await api.getWineFlavorProfiles()).filter((f) => f.isActive),
 
-  createWineFlavorProfile: async (flavorProfile: Omit<WineFlavorProfile, keyof AuditableEntity>): Promise<WineFlavorProfile> => {
-    const data = await request<{ createWineFlavorProfile: GqlWineFlavorProfile }>(
+  createWineFlavorProfile: async (
+    flavorProfile: Omit<WineFlavorProfile, keyof AuditableEntity>,
+  ): Promise<WineFlavorProfile> => {
+    const data = await request<{
+      createWineFlavorProfile: GqlWineFlavorProfile;
+    }>(
       `mutation ($input: CreateWineFlavorProfileInput!) { createWineFlavorProfile(input: $input) { id name description isActive } }`,
-      { input: { name: flavorProfile.flavorProfileName, description: flavorProfile.description } }
+      {
+        input: {
+          name: flavorProfile.flavorProfileName,
+          description: flavorProfile.description,
+        },
+      },
     );
     return toWineFlavorProfile(data.createWineFlavorProfile);
   },
 
-  updateWineFlavorProfile: async (id: number, flavorProfile: Partial<WineFlavorProfile>): Promise<WineFlavorProfile> => {
+  updateWineFlavorProfile: async (
+    id: number,
+    flavorProfile: Partial<WineFlavorProfile>,
+  ): Promise<WineFlavorProfile> => {
     const input: Record<string, unknown> = {};
-    if (flavorProfile.flavorProfileName !== undefined) input.name = flavorProfile.flavorProfileName;
-    if (flavorProfile.description !== undefined) input.description = flavorProfile.description;
-    if (flavorProfile.isActive !== undefined) input.isActive = flavorProfile.isActive;
-    const data = await request<{ updateWineFlavorProfile: GqlWineFlavorProfile }>(
+    if (flavorProfile.flavorProfileName !== undefined)
+      input.name = flavorProfile.flavorProfileName;
+    if (flavorProfile.description !== undefined)
+      input.description = flavorProfile.description;
+    if (flavorProfile.isActive !== undefined)
+      input.isActive = flavorProfile.isActive;
+    const data = await request<{
+      updateWineFlavorProfile: GqlWineFlavorProfile;
+    }>(
       `mutation ($id: ID!, $input: UpdateWineFlavorProfileInput!) { updateWineFlavorProfile(id: $id, input: $input) { id name description isActive } }`,
-      { id: String(id), input }
+      { id: String(id), input },
     );
     return toWineFlavorProfile(data.updateWineFlavorProfile);
   },
 
-  deleteWineFlavorProfile: async (id: number): Promise<WineFlavorProfile | null> => {
+  deleteWineFlavorProfile: async (
+    id: number,
+  ): Promise<WineFlavorProfile | null> => {
     await request<{ deleteWineFlavorProfile: boolean }>(
       `mutation ($id: ID!) { deleteWineFlavorProfile(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
@@ -4084,7 +4431,7 @@ export const api = {
     categoryIds?: number[],
     searchMode?: "keyword" | "semantic",
     mealType?: string,
-    sort?: { key: string; desc: boolean }
+    sort?: { key: string; desc: boolean },
   ): Promise<PagedResult<Recipe>> => {
     const data = await request<{ recipes: GqlRecipePage }>(
       `query ($page: Int, $pageSize: Int, $search: String, $categoryIds: [ID!], $isFavorite: Boolean, $searchMode: RecipeSearchMode, $mealType: String, $sort: String, $sortDesc: Boolean) {
@@ -4102,7 +4449,7 @@ export const api = {
         mealType: mealType ?? null,
         sort: sort?.key ?? null,
         sortDesc: sort?.desc ?? null,
-      }
+      },
     );
     const items = data.recipes.items.map(toRecipe);
     return toPaged(items, data.recipes.pageInfo);
@@ -4111,10 +4458,13 @@ export const api = {
   // view selects effective (household delta applied) vs. canonical rows.
   // Mutation flows must pass "canonical" — writing effective rows back
   // would bake household tweaks into the shared recipe.
-  getRecipe: async (id: number, view: RecipeView = "effective"): Promise<Recipe> => {
+  getRecipe: async (
+    id: number,
+    view: RecipeView = "effective",
+  ): Promise<Recipe> => {
     const data = await request<{ recipe: GqlRecipe | null }>(
       `query ($id: ID!, $view: RecipeView!) { recipe(id: $id) { ${RECIPE_DETAIL_FIELDS} } }`,
-      { id: String(id), view }
+      { id: String(id), view },
     );
     if (!data.recipe) throw new ApiError(404, `Recipe ${id} not found`);
     return toRecipe(data.recipe);
@@ -4129,15 +4479,17 @@ export const api = {
           warnings
         }
       }`,
-      { recipeId: String(id) }
+      { recipeId: String(id) },
     );
     return toNutritionTotals(data.recipeNutrition);
   },
 
-  createRecipe: async (recipe: Omit<Recipe, keyof AuditableEntity>): Promise<Recipe> => {
+  createRecipe: async (
+    recipe: Omit<Recipe, keyof AuditableEntity>,
+  ): Promise<Recipe> => {
     const data = await request<{ createRecipe: GqlRecipe }>(
       `mutation ($input: CreateRecipeInput!) { createRecipe(input: $input) { ${RECIPE_FIELDS} } }`,
-      { input: toRecipeInput(recipe) }
+      { input: toRecipeInput(recipe) },
     );
     return toRecipe(data.createRecipe);
   },
@@ -4146,7 +4498,11 @@ export const api = {
   // delta's effective rows never leak into the shared recipe. Callers
   // replacing items/steps pass replaceContents — plain edits keep the
   // canonical rows even when the caller's object carries effective ones.
-  updateRecipe: async (id: number, recipe: Partial<Recipe>, opts?: { replaceContents?: boolean }): Promise<Recipe> => {
+  updateRecipe: async (
+    id: number,
+    recipe: Partial<Recipe>,
+    opts?: { replaceContents?: boolean },
+  ): Promise<Recipe> => {
     const existing = await api.getRecipe(id, "canonical");
     const merged = { ...existing, ...recipe };
     if (!opts?.replaceContents) {
@@ -4155,7 +4511,7 @@ export const api = {
     }
     const data = await request<{ updateRecipe: GqlRecipe }>(
       `mutation ($id: ID!, $input: CreateRecipeInput!) { updateRecipe(id: $id, input: $input) { ${RECIPE_FIELDS} } }`,
-      { id: String(id), input: toRecipeInput(merged) }
+      { id: String(id), input: toRecipeInput(merged) },
     );
     return toRecipe(data.updateRecipe);
   },
@@ -4163,32 +4519,48 @@ export const api = {
   // ---------- recipe categories ----------
 
   getRecipeCategoryGroups: async (): Promise<RecipeCategoryGroup[]> => {
-    const data = await request<{ recipeCategoryGroups: GqlRecipeCategoryGroup[] }>(
-      `query { recipeCategoryGroups { id name exclusive displayOrder categories { ${RECIPE_CATEGORY_FIELDS} } } }`
+    const data = await request<{
+      recipeCategoryGroups: GqlRecipeCategoryGroup[];
+    }>(
+      `query { recipeCategoryGroups { id name exclusive displayOrder categories { ${RECIPE_CATEGORY_FIELDS} } } }`,
     );
     return data.recipeCategoryGroups.map(toRecipeCategoryGroup);
   },
 
-  setRecipeCategories: async (recipeId: number, categoryIds: number[]): Promise<Recipe> => {
+  setRecipeCategories: async (
+    recipeId: number,
+    categoryIds: number[],
+  ): Promise<Recipe> => {
     const data = await request<{ setRecipeCategories: GqlRecipe }>(
       `mutation ($recipeId: ID!, $categoryIds: [ID!]!) { setRecipeCategories(recipeId: $recipeId, categoryIds: $categoryIds) { ${RECIPE_FIELDS} } }`,
-      { recipeId: String(recipeId), categoryIds: categoryIds.map(String) }
+      { recipeId: String(recipeId), categoryIds: categoryIds.map(String) },
     );
     return toRecipe(data.setRecipeCategories);
   },
 
-  createRecipeCategoryGroup: async (group: { name: string; exclusive?: boolean; displayOrder?: number }): Promise<RecipeCategoryGroup> => {
-    const data = await request<{ createRecipeCategoryGroup: GqlRecipeCategoryGroup }>(
+  createRecipeCategoryGroup: async (group: {
+    name: string;
+    exclusive?: boolean;
+    displayOrder?: number;
+  }): Promise<RecipeCategoryGroup> => {
+    const data = await request<{
+      createRecipeCategoryGroup: GqlRecipeCategoryGroup;
+    }>(
       `mutation ($input: CreateRecipeCategoryGroupInput!) { createRecipeCategoryGroup(input: $input) { id name exclusive displayOrder } }`,
-      { input: group }
+      { input: group },
     );
     return toRecipeCategoryGroup(data.createRecipeCategoryGroup);
   },
 
-  updateRecipeCategoryGroup: async (id: number, group: { name?: string; exclusive?: boolean; displayOrder?: number }): Promise<RecipeCategoryGroup> => {
-    const data = await request<{ updateRecipeCategoryGroup: GqlRecipeCategoryGroup }>(
+  updateRecipeCategoryGroup: async (
+    id: number,
+    group: { name?: string; exclusive?: boolean; displayOrder?: number },
+  ): Promise<RecipeCategoryGroup> => {
+    const data = await request<{
+      updateRecipeCategoryGroup: GqlRecipeCategoryGroup;
+    }>(
       `mutation ($id: ID!, $input: UpdateRecipeCategoryGroupInput!) { updateRecipeCategoryGroup(id: $id, input: $input) { id name exclusive displayOrder } }`,
-      { id: String(id), input: group }
+      { id: String(id), input: group },
     );
     return toRecipeCategoryGroup(data.updateRecipeCategoryGroup);
   },
@@ -4196,22 +4568,28 @@ export const api = {
   deleteRecipeCategoryGroup: async (id: number): Promise<void> => {
     await request<{ deleteRecipeCategoryGroup: boolean }>(
       `mutation ($id: ID!) { deleteRecipeCategoryGroup(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
   },
 
-  createRecipeCategory: async (groupId: number, name: string): Promise<RecipeCategory> => {
+  createRecipeCategory: async (
+    groupId: number,
+    name: string,
+  ): Promise<RecipeCategory> => {
     const data = await request<{ createRecipeCategory: GqlRecipeCategory }>(
       `mutation ($input: CreateRecipeCategoryInput!) { createRecipeCategory(input: $input) { ${RECIPE_CATEGORY_FIELDS} } }`,
-      { input: { groupId: String(groupId), name } }
+      { input: { groupId: String(groupId), name } },
     );
     return toRecipeCategory(data.createRecipeCategory);
   },
 
-  updateRecipeCategory: async (id: number, name: string): Promise<RecipeCategory> => {
+  updateRecipeCategory: async (
+    id: number,
+    name: string,
+  ): Promise<RecipeCategory> => {
     const data = await request<{ updateRecipeCategory: GqlRecipeCategory }>(
       `mutation ($id: ID!, $input: UpdateRecipeCategoryInput!) { updateRecipeCategory(id: $id, input: $input) { ${RECIPE_CATEGORY_FIELDS} } }`,
-      { id: String(id), input: { name } }
+      { id: String(id), input: { name } },
     );
     return toRecipeCategory(data.updateRecipeCategory);
   },
@@ -4219,14 +4597,14 @@ export const api = {
   deleteRecipeCategory: async (id: number): Promise<void> => {
     await request<{ deleteRecipeCategory: boolean }>(
       `mutation ($id: ID!) { deleteRecipeCategory(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
   },
 
   deleteRecipe: async (id: number): Promise<Recipe | null> => {
     await request<{ deleteRecipe: boolean }>(
       `mutation ($id: ID!) { deleteRecipe(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
@@ -4234,7 +4612,7 @@ export const api = {
   setRecipeFavorite: async (id: number, isFavorite: boolean): Promise<void> => {
     await request<{ setRecipeFavorite: boolean }>(
       `mutation ($recipeId: ID!, $isFavorite: Boolean!) { setRecipeFavorite(recipeId: $recipeId, isFavorite: $isFavorite) }`,
-      { recipeId: String(id), isFavorite }
+      { recipeId: String(id), isFavorite },
     );
   },
 
@@ -4243,32 +4621,42 @@ export const api = {
   submitRecipeScan: async (fileBase64: string): Promise<RecipeImport> => {
     const data = await request<{ submitRecipeScan: GqlRecipeImport }>(
       `mutation ($fileBase64: String!) { submitRecipeScan(fileBase64: $fileBase64) { ${RECIPE_IMPORT_FIELDS} } }`,
-      { fileBase64 }
+      { fileBase64 },
     );
     return toRecipeImport(data.submitRecipeScan);
   },
 
-  getPendingRecipeImports: async (pageNumber = 1, pageSize = 25): Promise<PagedResult<RecipeImport>> => {
+  getPendingRecipeImports: async (
+    pageNumber = 1,
+    pageSize = 25,
+  ): Promise<PagedResult<RecipeImport>> => {
     const data = await request<{ pendingRecipeImports: GqlRecipeImportPage }>(
       `query ($page: Int, $pageSize: Int) { pendingRecipeImports(page: $page, pageSize: $pageSize) { items { ${RECIPE_IMPORT_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page: pageNumber, pageSize }
+      { page: pageNumber, pageSize },
     );
-    return toPaged(data.pendingRecipeImports.items.map(toRecipeImport), data.pendingRecipeImports.pageInfo);
+    return toPaged(
+      data.pendingRecipeImports.items.map(toRecipeImport),
+      data.pendingRecipeImports.pageInfo,
+    );
   },
 
   getRecipeImport: async (id: number): Promise<RecipeImport> => {
     const data = await request<{ recipeImport: GqlRecipeImport | null }>(
       `query ($id: ID!) { recipeImport(id: $id) { ${RECIPE_IMPORT_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
-    if (!data.recipeImport) throw new ApiError(404, `Recipe import ${id} not found`);
+    if (!data.recipeImport)
+      throw new ApiError(404, `Recipe import ${id} not found`);
     return toRecipeImport(data.recipeImport);
   },
 
-  updateRecipeImport: async (id: number, review: RecipeImportReview): Promise<RecipeImport> => {
+  updateRecipeImport: async (
+    id: number,
+    review: RecipeImportReview,
+  ): Promise<RecipeImport> => {
     const data = await request<{ updateRecipeImport: GqlRecipeImport }>(
       `mutation ($id: ID!, $input: RecipeImportReviewInput!) { updateRecipeImport(id: $id, input: $input) { ${RECIPE_IMPORT_FIELDS} } }`,
-      { id: String(id), input: toRecipeImportReviewInput(review) }
+      { id: String(id), input: toRecipeImportReviewInput(review) },
     );
     return toRecipeImport(data.updateRecipeImport);
   },
@@ -4276,16 +4664,17 @@ export const api = {
   approveRecipeImport: async (id: number): Promise<Recipe> => {
     const data = await request<{ approveRecipeImport: GqlRecipe | null }>(
       `mutation ($id: ID!) { approveRecipeImport(id: $id) { ${RECIPE_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
-    if (!data.approveRecipeImport) throw new ApiError(404, `Recipe import ${id} not found`);
+    if (!data.approveRecipeImport)
+      throw new ApiError(404, `Recipe import ${id} not found`);
     return toRecipe(data.approveRecipeImport);
   },
 
   rejectRecipeImport: async (id: number): Promise<RecipeImport> => {
     const data = await request<{ rejectRecipeImport: GqlRecipeImport }>(
       `mutation ($id: ID!) { rejectRecipeImport(id: $id) { ${RECIPE_IMPORT_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return toRecipeImport(data.rejectRecipeImport);
   },
@@ -4293,15 +4682,19 @@ export const api = {
   retryRecipeImport: async (id: number): Promise<RecipeImport> => {
     const data = await request<{ retryRecipeImport: GqlRecipeImport }>(
       `mutation ($id: ID!) { retryRecipeImport(id: $id) { ${RECIPE_IMPORT_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return toRecipeImport(data.retryRecipeImport);
   },
 
-  getRecommendedRecipes: async (limit = 10): Promise<RecipeRecommendation[]> => {
-    const data = await request<{ recommendedRecipes: GqlRecipeRecommendation[] }>(
+  getRecommendedRecipes: async (
+    limit = 10,
+  ): Promise<RecipeRecommendation[]> => {
+    const data = await request<{
+      recommendedRecipes: GqlRecipeRecommendation[];
+    }>(
       `query ($limit: Int) { recommendedRecipes(limit: $limit) { recipe { ${RECIPE_FIELDS} } reason score } }`,
-      { limit }
+      { limit },
     );
     return (data.recommendedRecipes ?? []).map((r) => ({
       recipe: toRecipe(r.recipe),
@@ -4313,7 +4706,7 @@ export const api = {
   getSuggestedRestockItems: async (limit = 10): Promise<Item[]> => {
     const data = await request<{ suggestedRestockItems: GqlItem[] }>(
       `query ($limit: Int) { suggestedRestockItems(limit: $limit) { ${ITEM_FIELDS} } }`,
-      { limit }
+      { limit },
     );
     return (data.suggestedRestockItems ?? []).map((i) => toItem(i));
   },
@@ -4321,7 +4714,7 @@ export const api = {
   rateRecipe: async (id: number, rating: number): Promise<Recipe> => {
     const data = await request<{ rateRecipe: GqlRecipe }>(
       `mutation ($recipeId: ID!, $rating: Int!) { rateRecipe(recipeId: $recipeId, rating: $rating) { ${RECIPE_FIELDS} } }`,
-      { recipeId: String(id), rating }
+      { recipeId: String(id), rating },
     );
     return toRecipe(data.rateRecipe);
   },
@@ -4330,15 +4723,27 @@ export const api = {
   clearRecipeRating: async (id: number): Promise<boolean> => {
     const data = await request<{ clearRecipeRating: boolean }>(
       `mutation ($recipeId: ID!) { clearRecipeRating(recipeId: $recipeId) }`,
-      { recipeId: String(id) }
+      { recipeId: String(id) },
     );
     return data.clearRecipeRating;
   },
 
-  getRecipeItems: async (recipeId: number, view: RecipeView = "effective"): Promise<RecipeItem[]> =>
+  getRecipeItems: async (
+    recipeId: number,
+    view: RecipeView = "effective",
+  ): Promise<RecipeItem[]> =>
     (await api.getRecipe(recipeId, view)).recipeItems ?? [],
 
-  addRecipeItem: async (recipeId: number, item: { itemId?: number | null; ingredientId?: number | null; portion: number; unit: string | null; isOptional: boolean }): Promise<RecipeItem> => {
+  addRecipeItem: async (
+    recipeId: number,
+    item: {
+      itemId?: number | null;
+      ingredientId?: number | null;
+      portion: number;
+      unit: string | null;
+      isOptional: boolean;
+    },
+  ): Promise<RecipeItem> => {
     const recipe = await api.getRecipe(recipeId, "canonical");
     const items = (recipe.recipeItems ?? []).map((i) => ({
       itemId: i.itemID != null ? String(i.itemID) : null,
@@ -4350,16 +4755,23 @@ export const api = {
     }));
     items.push({
       itemId: item.itemId != null ? String(item.itemId) : null,
-      ingredientId: item.ingredientId != null ? String(item.ingredientId) : null,
+      ingredientId:
+        item.ingredientId != null ? String(item.ingredientId) : null,
       quantity: item.portion,
       unit: item.unit ?? "",
       notes: null,
       isOptional: item.isOptional,
     });
-    const updated = await api.updateRecipe(recipeId, recipeInputOverride(recipe, { items }), { replaceContents: true });
+    const updated = await api.updateRecipe(
+      recipeId,
+      recipeInputOverride(recipe, { items }),
+      { replaceContents: true },
+    );
     return (
       (updated.recipeItems ?? []).find((i) =>
-        item.itemId != null ? i.itemID === item.itemId : i.ingredientID === item.ingredientId
+        item.itemId != null
+          ? i.itemID === item.itemId
+          : i.ingredientID === item.ingredientId,
       ) ?? {
         recipeID: recipeId,
         itemID: item.itemId ?? null,
@@ -4376,14 +4788,19 @@ export const api = {
   // ingredient-only lines, the ingredient.
   removeRecipeItem: async (
     recipeId: number,
-    item: { itemID?: number | null; ingredientID?: number | null }
+    item: { itemID?: number | null; ingredientID?: number | null },
   ): Promise<void> => {
     const recipe = await api.getRecipe(recipeId, "canonical");
     const items = (recipe.recipeItems ?? [])
-      .filter((i) => !(
-        (item.itemID != null && i.itemID === item.itemID) ||
-        (item.itemID == null && i.itemID == null && i.ingredientID === item.ingredientID)
-      ))
+      .filter(
+        (i) =>
+          !(
+            (item.itemID != null && i.itemID === item.itemID) ||
+            (item.itemID == null &&
+              i.itemID == null &&
+              i.ingredientID === item.ingredientID)
+          ),
+      )
       .map((i) => ({
         itemId: i.itemID != null ? String(i.itemID) : null,
         ingredientId: i.ingredientID != null ? String(i.ingredientID) : null,
@@ -4392,17 +4809,27 @@ export const api = {
         notes: i.notes,
         isOptional: i.isOptional,
       }));
-    await api.updateRecipe(recipeId, recipeInputOverride(recipe, { items }), { replaceContents: true });
+    await api.updateRecipe(recipeId, recipeInputOverride(recipe, { items }), {
+      replaceContents: true,
+    });
   },
 
-  getRecipeSteps: async (recipeId: number, view: RecipeView = "effective"): Promise<RecipeStep[]> =>
+  getRecipeSteps: async (
+    recipeId: number,
+    view: RecipeView = "effective",
+  ): Promise<RecipeStep[]> =>
     (await api.getRecipe(recipeId, view)).recipeSteps ?? [],
 
-  addRecipeStep: async (recipeId: number, step: Partial<RecipeStep> & { stepNumber: number; instruction: string }): Promise<RecipeStep> => {
+  addRecipeStep: async (
+    recipeId: number,
+    step: Partial<RecipeStep> & { stepNumber: number; instruction: string },
+  ): Promise<RecipeStep> => {
     const recipe = await api.getRecipe(recipeId, "canonical");
     const steps = (recipe.recipeSteps ?? []).map(toStepInput);
     steps.push(toStepInput(step));
-    await api.updateRecipe(recipeId, recipeInputOverride(recipe, { steps }), { replaceContents: true });
+    await api.updateRecipe(recipeId, recipeInputOverride(recipe, { steps }), {
+      replaceContents: true,
+    });
     return {
       ...audit(),
       recipeStepID: step.stepNumber,
@@ -4418,14 +4845,20 @@ export const api = {
     };
   },
 
-  updateRecipeStep: async (recipeId: number, stepId: number, step: Partial<RecipeStep> & { stepNumber: number; instruction: string }): Promise<RecipeStep> => {
+  updateRecipeStep: async (
+    recipeId: number,
+    stepId: number,
+    step: Partial<RecipeStep> & { stepNumber: number; instruction: string },
+  ): Promise<RecipeStep> => {
     const recipe = await api.getRecipe(recipeId, "canonical");
     const steps = (recipe.recipeSteps ?? []).map((s) =>
       s.recipeStepID === stepId || s.stepNumber === stepId
         ? toStepInput(step)
-        : toStepInput(s)
+        : toStepInput(s),
     );
-    await api.updateRecipe(recipeId, recipeInputOverride(recipe, { steps }), { replaceContents: true });
+    await api.updateRecipe(recipeId, recipeInputOverride(recipe, { steps }), {
+      replaceContents: true,
+    });
     return {
       ...audit(),
       recipeStepID: step.stepNumber,
@@ -4446,7 +4879,9 @@ export const api = {
     const steps = (recipe.recipeSteps ?? [])
       .filter((s) => s.recipeStepID !== stepId && s.stepNumber !== stepId)
       .map(toStepInput);
-    await api.updateRecipe(recipeId, recipeInputOverride(recipe, { steps }), { replaceContents: true });
+    await api.updateRecipe(recipeId, recipeInputOverride(recipe, { steps }), {
+      replaceContents: true,
+    });
   },
 
   // ---------- household recipe deltas ----------
@@ -4456,13 +4891,13 @@ export const api = {
   setRecipeDelta: async (
     recipeId: number,
     items: RecipeDeltaItemInput[],
-    steps: RecipeDeltaStepInput[]
+    steps: RecipeDeltaStepInput[],
   ): Promise<RecipeDelta> => {
     const data = await request<{ setRecipeDelta: GqlRecipeDelta }>(
       `mutation ($recipeId: ID!, $items: [RecipeDeltaItemInput!]!, $steps: [RecipeDeltaStepInput!]!) {
         setRecipeDelta(recipeId: $recipeId, items: $items, steps: $steps) { ${RECIPE_DELTA_FIELDS} }
       }`,
-      { recipeId: String(recipeId), items, steps }
+      { recipeId: String(recipeId), items, steps },
     );
     return toRecipeDelta(data.setRecipeDelta);
   },
@@ -4470,7 +4905,7 @@ export const api = {
   clearRecipeDelta: async (recipeId: number): Promise<void> => {
     await request<{ clearRecipeDelta: boolean }>(
       `mutation ($recipeId: ID!) { clearRecipeDelta(recipeId: $recipeId) }`,
-      { recipeId: String(recipeId) }
+      { recipeId: String(recipeId) },
     );
   },
 
@@ -4479,36 +4914,48 @@ export const api = {
   acknowledgeRecipeDelta: async (recipeId: number): Promise<RecipeDelta> => {
     const data = await request<{ acknowledgeRecipeDelta: GqlRecipeDelta }>(
       `mutation ($recipeId: ID!) { acknowledgeRecipeDelta(recipeId: $recipeId) { ${RECIPE_DELTA_FIELDS} } }`,
-      { recipeId: String(recipeId) }
+      { recipeId: String(recipeId) },
     );
     return toRecipeDelta(data.acknowledgeRecipeDelta);
   },
 
   recipeDeltaEvents: async (
     recipeId: number,
-    limit = 20
+    limit = 20,
   ): Promise<RecipeDeltaEvent[]> => {
     const data = await request<{ recipeDeltaEvents: GqlRecipeDeltaEvent[] }>(
       `query ($recipeId: ID!, $limit: Int) { recipeDeltaEvents(recipeId: $recipeId, limit: $limit) { id event actor itemCount stepCount detail createdAt } }`,
-      { recipeId: String(recipeId), limit }
+      { recipeId: String(recipeId), limit },
     );
     return (data.recipeDeltaEvents ?? []).map(toRecipeDeltaEvent);
   },
 
   // Meal Plans
-  getMealPlansPaged: async (pageNumber: number, pageSize: number, sort?: { key: string; desc: boolean }): Promise<PagedResult<MealPlan>> => {
+  getMealPlansPaged: async (
+    pageNumber: number,
+    pageSize: number,
+    sort?: { key: string; desc: boolean },
+  ): Promise<PagedResult<MealPlan>> => {
     const data = await request<{ mealPlans: GqlMealPlanPage }>(
       `query ($page: Int, $pageSize: Int, $sort: String, $sortDesc: Boolean) { mealPlans(page: $page, pageSize: $pageSize, sort: $sort, sortDesc: $sortDesc) { items { ${MEAL_PLAN_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page: pageNumber, pageSize, sort: sort?.key ?? null, sortDesc: sort?.desc ?? null }
+      {
+        page: pageNumber,
+        pageSize,
+        sort: sort?.key ?? null,
+        sortDesc: sort?.desc ?? null,
+      },
     );
-    return toPaged(data.mealPlans.items.map(toMealPlan), data.mealPlans.pageInfo);
+    return toPaged(
+      data.mealPlans.items.map(toMealPlan),
+      data.mealPlans.pageInfo,
+    );
   },
 
   // The plan whose 7-day week contains today — one bounded row, replaces
   // the dashboard's old fetch-all-then-filter scan. Null when none covers it.
   getCurrentMealPlan: async (): Promise<MealPlan | null> => {
     const data = await request<{ currentMealPlan: GqlMealPlan | null }>(
-      `query { currentMealPlan { ${MEAL_PLAN_FIELDS} } }`
+      `query { currentMealPlan { ${MEAL_PLAN_FIELDS} } }`,
     );
     return data.currentMealPlan ? toMealPlan(data.currentMealPlan) : null;
   },
@@ -4516,13 +4963,15 @@ export const api = {
   getMealPlan: async (id: number): Promise<MealPlan> => {
     const data = await request<{ mealPlan: GqlMealPlan | null }>(
       `query ($id: ID!) { mealPlan(id: $id) { ${MEAL_PLAN_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     if (!data.mealPlan) throw new ApiError(404, `MealPlan ${id} not found`);
     return toMealPlan(data.mealPlan);
   },
 
-  createMealPlan: async (plan: Omit<MealPlan, keyof AuditableEntity | "mealPlanID" | "mealSlots">): Promise<MealPlan> => {
+  createMealPlan: async (
+    plan: Omit<MealPlan, keyof AuditableEntity | "mealPlanID" | "mealSlots">,
+  ): Promise<MealPlan> => {
     const data = await request<{ createMealPlan: GqlMealPlan }>(
       `mutation ($input: CreateMealPlanInput!) { createMealPlan(input: $input) { ${MEAL_PLAN_FIELDS} } }`,
       {
@@ -4532,12 +4981,15 @@ export const api = {
           weekStartDayOfWeek: plan.weekStartDayOfWeek,
           isActive: plan.isActive,
         },
-      }
+      },
     );
     return toMealPlan(data.createMealPlan);
   },
 
-  updateMealPlan: async (id: number, plan: Partial<MealPlan>): Promise<MealPlan> => {
+  updateMealPlan: async (
+    id: number,
+    plan: Partial<MealPlan>,
+  ): Promise<MealPlan> => {
     const existing = await api.getMealPlan(id);
     const data = await request<{ updateMealPlan: GqlMealPlan }>(
       `mutation ($id: ID!, $input: CreateMealPlanInput!) { updateMealPlan(id: $id, input: $input) { ${MEAL_PLAN_FIELDS} } }`,
@@ -4550,7 +5002,7 @@ export const api = {
             plan.weekStartDayOfWeek ?? existing.weekStartDayOfWeek,
           isActive: plan.isActive ?? existing.isActive,
         },
-      }
+      },
     );
     return toMealPlan(data.updateMealPlan);
   },
@@ -4558,7 +5010,7 @@ export const api = {
   deleteMealPlan: async (id: number): Promise<MealPlan | null> => {
     await request<{ deleteMealPlan: boolean }>(
       `mutation ($id: ID!) { deleteMealPlan(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     return null;
   },
@@ -4568,7 +5020,7 @@ export const api = {
       nutrition: { entries: GqlNutritionSummary[]; warnings: string[] };
     }>(
       `query ($mealPlanId: ID!) { nutrition(mealPlanId: $mealPlanId) { entries { name unit amount } warnings } }`,
-      { mealPlanId: String(id) }
+      { mealPlanId: String(id) },
     );
     return {
       mealPlanId: id,
@@ -4597,16 +5049,24 @@ export const api = {
           warnings
         }
       }`,
-      { slotId: String(slotId) }
+      { slotId: String(slotId) },
     );
     return toNutritionTotals(data.mealSlotNutrition);
   },
 
   // Per-item display panel: direct rows with ingredient-panel precedence
   // resolved server-side. Not an aggregation — no completeness metadata.
-  getItemNutrition: async (itemId: number): Promise<{ entries: NutritionEntry[]; sourceIngredient: string | null }> => {
+  getItemNutrition: async (
+    itemId: number,
+  ): Promise<{
+    entries: NutritionEntry[];
+    sourceIngredient: string | null;
+  }> => {
     const data = await request<{
-      itemNutrition: { entries: { name: string; unit: string; amount: number }[]; sourceIngredient: string | null };
+      itemNutrition: {
+        entries: { name: string; unit: string; amount: number }[];
+        sourceIngredient: string | null;
+      };
     }>(
       `query ($itemId: ID!) {
         itemNutrition(itemId: $itemId) {
@@ -4614,12 +5074,15 @@ export const api = {
           sourceIngredient
         }
       }`,
-      { itemId: String(itemId) }
+      { itemId: String(itemId) },
     );
     return data.itemNutrition;
   },
 
-  getMealPlanDayNutrition: async (planId: number, dayOfWeek: number): Promise<NutritionTotals> => {
+  getMealPlanDayNutrition: async (
+    planId: number,
+    dayOfWeek: number,
+  ): Promise<NutritionTotals> => {
     const data = await request<{ mealPlanDayNutrition: GqlNutritionTotals }>(
       `query ($mealPlanId: ID!, $dayOfWeek: Int!) {
         mealPlanDayNutrition(mealPlanId: $mealPlanId, dayOfWeek: $dayOfWeek) {
@@ -4628,7 +5091,7 @@ export const api = {
           warnings
         }
       }`,
-      { mealPlanId: String(planId), dayOfWeek }
+      { mealPlanId: String(planId), dayOfWeek },
     );
     return toNutritionTotals(data.mealPlanDayNutrition);
   },
@@ -4636,7 +5099,13 @@ export const api = {
   getMealSlots: async (planId: number): Promise<MealSlot[]> =>
     (await api.getMealPlan(planId)).mealSlots ?? [],
 
-  addMealSlot: async (planId: number, slot: Omit<MealSlot, "mealSlotID" | "mealPlanID" | "mealPlan" | "recipe" | "mealSlotItems">): Promise<MealSlot> => {
+  addMealSlot: async (
+    planId: number,
+    slot: Omit<
+      MealSlot,
+      "mealSlotID" | "mealPlanID" | "mealPlan" | "recipe" | "mealSlotItems"
+    >,
+  ): Promise<MealSlot> => {
     const data = await request<{ addMealSlot: GqlMealSlot }>(
       `mutation ($input: AddMealSlotInput!) {
         addMealSlot(input: $input) {
@@ -4654,7 +5123,7 @@ export const api = {
           servings: slot.servings,
           replacementNote: slot.replacementNote,
         },
-      }
+      },
     );
     return toMealSlot(planId, data.addMealSlot);
   },
@@ -4668,14 +5137,17 @@ export const api = {
     planId: number,
     slotId: number,
     slot: Partial<MealSlot>,
-    items?: MealSlotItemInput[]
+    items?: MealSlotItemInput[],
   ): Promise<MealSlot> => {
     const input: Record<string, unknown> = {};
     if (slot.dayOfWeek !== undefined) input.dayOfWeek = slot.dayOfWeek;
-    if (slot.mealType !== undefined) input.mealType = mealTypeToString(slot.mealType);
-    if (slot.recipeID !== undefined) input.recipeId = slot.recipeID != null ? String(slot.recipeID) : null;
+    if (slot.mealType !== undefined)
+      input.mealType = mealTypeToString(slot.mealType);
+    if (slot.recipeID !== undefined)
+      input.recipeId = slot.recipeID != null ? String(slot.recipeID) : null;
     if (slot.servings !== undefined) input.servings = slot.servings;
-    if (slot.replacementNote !== undefined) input.replacementNote = slot.replacementNote;
+    if (slot.replacementNote !== undefined)
+      input.replacementNote = slot.replacementNote;
     if (items !== undefined) {
       input.items = items.map((i) => ({
         itemId: i.itemID != null ? String(i.itemID) : null,
@@ -4693,7 +5165,7 @@ export const api = {
           items { id quantity unit isFromRecipe ingredient { id name } item { ${ITEM_FIELDS} } }
         }
       }`,
-      { slotId: String(slotId), input }
+      { slotId: String(slotId), input },
     );
     return toMealSlot(planId, data.updateMealSlot);
   },
@@ -4701,11 +5173,14 @@ export const api = {
   deleteMealSlot: async (_planId: number, slotId: number): Promise<void> => {
     await request<{ removeMealSlot: boolean }>(
       `mutation ($slotId: ID!) { removeMealSlot(slotId: $slotId) }`,
-      { slotId: String(slotId) }
+      { slotId: String(slotId) },
     );
   },
 
-  addMealSlotItem: async (slotId: number, item: MealSlotItemInput): Promise<MealSlotItem> => {
+  addMealSlotItem: async (
+    slotId: number,
+    item: MealSlotItemInput,
+  ): Promise<MealSlotItem> => {
     const data = await request<{ addMealSlotItem: GqlMealSlotItem }>(
       `mutation ($input: AddMealSlotItemInput!) {
         addMealSlotItem(input: $input) { id quantity unit isFromRecipe ingredient { id name } item { ${ITEM_FIELDS} } }
@@ -4714,42 +5189,62 @@ export const api = {
         input: {
           slotId: String(slotId),
           itemId: item.itemID != null ? String(item.itemID) : null,
-          ingredientId: item.ingredientID != null ? String(item.ingredientID) : null,
+          ingredientId:
+            item.ingredientID != null ? String(item.ingredientID) : null,
           quantity: item.quantity,
           unit: item.unitOfMeasure ?? "",
           isFromRecipe: item.isFromRecipe,
         },
-      }
+      },
     );
     return toMealSlotItem(slotId, data.addMealSlotItem);
   },
 
-  deleteMealSlotItem: async (_slotId: number, itemId: number): Promise<void> => {
+  deleteMealSlotItem: async (
+    _slotId: number,
+    itemId: number,
+  ): Promise<void> => {
     await request<{ removeMealSlotItem: boolean }>(
       `mutation ($slotItemId: ID!) { removeMealSlotItem(slotItemId: $slotItemId) }`,
-      { slotItemId: String(itemId) }
+      { slotItemId: String(itemId) },
     );
   },
 
   // Food Events (household-scoped gatherings grouping recipes by serve time)
-  getFoodEventsPaged: async (pageNumber: number, pageSize: number, sort?: { key: string; desc: boolean }): Promise<PagedResult<FoodEvent>> => {
+  getFoodEventsPaged: async (
+    pageNumber: number,
+    pageSize: number,
+    sort?: { key: string; desc: boolean },
+  ): Promise<PagedResult<FoodEvent>> => {
     const data = await request<{ foodEvents: GqlFoodEventPage }>(
       `query ($page: Int, $pageSize: Int, $sort: String, $sortDesc: Boolean) { foodEvents(page: $page, pageSize: $pageSize, sort: $sort, sortDesc: $sortDesc) { items { ${FOOD_EVENT_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
-      { page: pageNumber, pageSize, sort: sort?.key ?? null, sortDesc: sort?.desc ?? null }
+      {
+        page: pageNumber,
+        pageSize,
+        sort: sort?.key ?? null,
+        sortDesc: sort?.desc ?? null,
+      },
     );
-    return toPaged(data.foodEvents.items.map(toFoodEvent), data.foodEvents.pageInfo);
+    return toPaged(
+      data.foodEvents.items.map(toFoodEvent),
+      data.foodEvents.pageInfo,
+    );
   },
 
   getFoodEvent: async (id: number): Promise<FoodEvent> => {
     const data = await request<{ foodEvent: GqlFoodEvent | null }>(
       `query ($id: ID!) { foodEvent(id: $id) { ${FOOD_EVENT_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
     if (!data.foodEvent) throw new ApiError(404, `FoodEvent ${id} not found`);
     return toFoodEvent(data.foodEvent);
   },
 
-  createFoodEvent: async (ev: { name: string; eventDate: string; slotGranularityMinutes?: number | null }): Promise<FoodEvent> => {
+  createFoodEvent: async (ev: {
+    name: string;
+    eventDate: string;
+    slotGranularityMinutes?: number | null;
+  }): Promise<FoodEvent> => {
     const data = await request<{ createFoodEvent: GqlFoodEvent }>(
       `mutation ($input: CreateFoodEventInput!) { createFoodEvent(input: $input) { ${FOOD_EVENT_FIELDS} } }`,
       {
@@ -4758,12 +5253,20 @@ export const api = {
           eventDate: ev.eventDate,
           slotGranularityMinutes: ev.slotGranularityMinutes ?? null,
         },
-      }
+      },
     );
     return toFoodEvent(data.createFoodEvent);
   },
 
-  updateFoodEvent: async (id: number, ev: { name?: string; eventDate?: string; slotGranularityMinutes?: number; isActive?: boolean }): Promise<FoodEvent> => {
+  updateFoodEvent: async (
+    id: number,
+    ev: {
+      name?: string;
+      eventDate?: string;
+      slotGranularityMinutes?: number;
+      isActive?: boolean;
+    },
+  ): Promise<FoodEvent> => {
     const data = await request<{ updateFoodEvent: GqlFoodEvent }>(
       `mutation ($id: ID!, $input: UpdateFoodEventInput!) { updateFoodEvent(id: $id, input: $input) { ${FOOD_EVENT_FIELDS} } }`,
       {
@@ -4774,7 +5277,7 @@ export const api = {
           slotGranularityMinutes: ev.slotGranularityMinutes ?? null,
           isActive: ev.isActive ?? null,
         },
-      }
+      },
     );
     return toFoodEvent(data.updateFoodEvent);
   },
@@ -4782,11 +5285,20 @@ export const api = {
   deleteFoodEvent: async (id: number): Promise<void> => {
     await request<{ deleteFoodEvent: boolean }>(
       `mutation ($id: ID!) { deleteFoodEvent(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
   },
 
-  addEventRecipe: async (foodEventId: number, slot: { recipeID?: number | null; mealType: string; targetTime: string; servings?: number | null; notes?: string | null }): Promise<EventRecipe> => {
+  addEventRecipe: async (
+    foodEventId: number,
+    slot: {
+      recipeID?: number | null;
+      mealType: string;
+      targetTime: string;
+      servings?: number | null;
+      notes?: string | null;
+    },
+  ): Promise<EventRecipe> => {
     const data = await request<{ addEventRecipe: GqlEventRecipe }>(
       `mutation ($input: AddEventRecipeInput!) {
         addEventRecipe(input: $input) { ${EVENT_RECIPE_FIELDS} }
@@ -4800,12 +5312,21 @@ export const api = {
           servings: slot.servings ?? null,
           notes: slot.notes ?? null,
         },
-      }
+      },
     );
     return toEventRecipe(foodEventId, data.addEventRecipe);
   },
 
-  updateEventRecipe: async (id: number, slot: { recipeID?: number | null; mealType?: string; targetTime?: string; servings?: number | null; notes?: string | null }): Promise<EventRecipe> => {
+  updateEventRecipe: async (
+    id: number,
+    slot: {
+      recipeID?: number | null;
+      mealType?: string;
+      targetTime?: string;
+      servings?: number | null;
+      notes?: string | null;
+    },
+  ): Promise<EventRecipe> => {
     const data = await request<{ updateEventRecipe: GqlEventRecipe }>(
       `mutation ($id: ID!, $input: UpdateEventRecipeInput!) {
         updateEventRecipe(id: $id, input: $input) { ${EVENT_RECIPE_FIELDS} }
@@ -4819,7 +5340,7 @@ export const api = {
           servings: slot.servings ?? null,
           notes: slot.notes ?? null,
         },
-      }
+      },
     );
     return toEventRecipe(0, data.updateEventRecipe);
   },
@@ -4827,26 +5348,32 @@ export const api = {
   removeEventRecipe: async (id: number): Promise<void> => {
     await request<{ removeEventRecipe: boolean }>(
       `mutation ($id: ID!) { removeEventRecipe(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
   },
 
-  addEventRecipeStep: async (eventRecipeId: number, step: EventRecipeStepInput): Promise<EventRecipeStep> => {
+  addEventRecipeStep: async (
+    eventRecipeId: number,
+    step: EventRecipeStepInput,
+  ): Promise<EventRecipeStep> => {
     const data = await request<{ addEventRecipeStep: GqlEventRecipeStep }>(
       `mutation ($id: ID!, $input: EventRecipeStepInput!) {
         addEventRecipeStep(eventRecipeId: $id, input: $input) { ${EVENT_RECIPE_STEP_FIELDS} }
       }`,
-      { id: String(eventRecipeId), input: toEventStepVariables(step) }
+      { id: String(eventRecipeId), input: toEventStepVariables(step) },
     );
     return toEventRecipeStep(data.addEventRecipeStep);
   },
 
-  updateEventRecipeStep: async (id: number, step: EventRecipeStepInput): Promise<EventRecipeStep> => {
+  updateEventRecipeStep: async (
+    id: number,
+    step: EventRecipeStepInput,
+  ): Promise<EventRecipeStep> => {
     const data = await request<{ updateEventRecipeStep: GqlEventRecipeStep }>(
       `mutation ($id: ID!, $input: EventRecipeStepInput!) {
         updateEventRecipeStep(id: $id, input: $input) { ${EVENT_RECIPE_STEP_FIELDS} }
       }`,
-      { id: String(id), input: toEventStepVariables(step) }
+      { id: String(id), input: toEventStepVariables(step) },
     );
     return toEventRecipeStep(data.updateEventRecipeStep);
   },
@@ -4854,26 +5381,32 @@ export const api = {
   removeEventRecipeStep: async (id: number): Promise<void> => {
     await request<{ removeEventRecipeStep: boolean }>(
       `mutation ($id: ID!) { removeEventRecipeStep(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
   },
 
-  addEventRecipeItem: async (eventRecipeId: number, item: EventRecipeItemInput): Promise<EventRecipeItem> => {
+  addEventRecipeItem: async (
+    eventRecipeId: number,
+    item: EventRecipeItemInput,
+  ): Promise<EventRecipeItem> => {
     const data = await request<{ addEventRecipeItem: GqlEventRecipeItem }>(
       `mutation ($id: ID!, $input: EventRecipeItemInput!) {
         addEventRecipeItem(eventRecipeId: $id, input: $input) { ${EVENT_RECIPE_ITEM_FIELDS} }
       }`,
-      { id: String(eventRecipeId), input: toEventItemVariables(item) }
+      { id: String(eventRecipeId), input: toEventItemVariables(item) },
     );
     return toEventRecipeItem(data.addEventRecipeItem);
   },
 
-  updateEventRecipeItem: async (id: number, item: EventRecipeItemInput): Promise<EventRecipeItem> => {
+  updateEventRecipeItem: async (
+    id: number,
+    item: EventRecipeItemInput,
+  ): Promise<EventRecipeItem> => {
     const data = await request<{ updateEventRecipeItem: GqlEventRecipeItem }>(
       `mutation ($id: ID!, $input: EventRecipeItemInput!) {
         updateEventRecipeItem(id: $id, input: $input) { ${EVENT_RECIPE_ITEM_FIELDS} }
       }`,
-      { id: String(id), input: toEventItemVariables(item) }
+      { id: String(id), input: toEventItemVariables(item) },
     );
     return toEventRecipeItem(data.updateEventRecipeItem);
   },
@@ -4881,7 +5414,7 @@ export const api = {
   removeEventRecipeItem: async (id: number): Promise<void> => {
     await request<{ removeEventRecipeItem: boolean }>(
       `mutation ($id: ID!) { removeEventRecipeItem(id: $id) }`,
-      { id: String(id) }
+      { id: String(id) },
     );
   },
 
@@ -4890,7 +5423,7 @@ export const api = {
       `mutation ($id: ID!) {
         syncEventRecipe(eventRecipeId: $id) { ${EVENT_RECIPE_FIELDS} }
       }`,
-      { id: String(eventRecipeId) }
+      { id: String(eventRecipeId) },
     );
     return toEventRecipe(0, data.syncEventRecipe);
   },
@@ -4912,17 +5445,21 @@ export const api = {
           }
         }
       }`,
-      { id: String(foodEventId) }
+      { id: String(foodEventId) },
     );
-    if (!data.eventTimeline) throw new ApiError(404, `Timeline for event ${foodEventId} not found`);
+    if (!data.eventTimeline)
+      throw new ApiError(404, `Timeline for event ${foodEventId} not found`);
     return toEventTimeline(data.eventTimeline);
   },
 
   // Grocery Lists
-  getGroceryLists: async (sort?: { key: string; desc: boolean }): Promise<GroceryList[]> => {
+  getGroceryLists: async (sort?: {
+    key: string;
+    desc: boolean;
+  }): Promise<GroceryList[]> => {
     const data = await request<{ groceryLists: GqlGroceryListPage }>(
       `query ($sort: String, $sortDesc: Boolean) { groceryLists(page: 1, pageSize: 200, sort: $sort, sortDesc: $sortDesc) { items { ${GROCERY_LIST_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
-      { sort: sort?.key ?? null, sortDesc: sort?.desc ?? null }
+      { sort: sort?.key ?? null, sortDesc: sort?.desc ?? null },
     );
     return data.groceryLists.items.map(toGroceryList);
   },
@@ -4930,21 +5467,30 @@ export const api = {
   getGroceryList: async (id: number): Promise<GroceryList> => {
     const data = await request<{ groceryList: GqlGroceryList | null }>(
       `query ($id: ID!) { groceryList(id: $id) { ${GROCERY_LIST_FIELDS} } }`,
-      { id: String(id) }
+      { id: String(id) },
     );
-    if (!data.groceryList) throw new ApiError(404, `GroceryList ${id} not found`);
+    if (!data.groceryList)
+      throw new ApiError(404, `GroceryList ${id} not found`);
     return toGroceryList(data.groceryList);
   },
 
-  generateGroceryList: async (mealPlanId?: number | null): Promise<GroceryList> => {
+  generateGroceryList: async (
+    mealPlanId?: number | null,
+  ): Promise<GroceryList> => {
     const data = await request<{ generateGroceryList: GqlGroceryList }>(
       `mutation ($mealPlanId: ID) { generateGroceryList(mealPlanId: $mealPlanId) { ${GROCERY_LIST_FIELDS} } }`,
-      { mealPlanId: mealPlanId == null ? null : String(mealPlanId) }
+      { mealPlanId: mealPlanId == null ? null : String(mealPlanId) },
     );
     return toGroceryList(data.generateGroceryList);
   },
 
-  addGroceryListItem: async (listId: number, item: Omit<GroceryListItem, "groceryListItemID" | "groceryListID" | "groceryList">): Promise<GroceryListItem> => {
+  addGroceryListItem: async (
+    listId: number,
+    item: Omit<
+      GroceryListItem,
+      "groceryListItemID" | "groceryListID" | "groceryList"
+    >,
+  ): Promise<GroceryListItem> => {
     const data = await request<{ addGroceryItem: GqlGroceryListItem }>(
       `mutation ($input: AddGroceryItemInput!) {
         addGroceryItem(input: $input) {
@@ -4958,19 +5504,24 @@ export const api = {
         input: {
           groceryListId: String(listId),
           itemId: item.itemID != null ? String(item.itemID) : null,
-          ingredientId: item.ingredientID != null ? String(item.ingredientID) : null,
+          ingredientId:
+            item.ingredientID != null ? String(item.ingredientID) : null,
           manualItemName: item.manualItemName,
           quantity: item.quantityNeeded,
           unit: item.unitOfMeasure ?? "",
           source: item.source || null,
         },
-      }
+      },
     );
     return toGroceryListItem(listId, data.addGroceryItem);
   },
 
-  toggleGroceryListItemChecked: async (id: number): Promise<GroceryListItem> => {
-    const data = await request<{ toggleGroceryItemChecked: GqlGroceryListItem }>(
+  toggleGroceryListItemChecked: async (
+    id: number,
+  ): Promise<GroceryListItem> => {
+    const data = await request<{
+      toggleGroceryItemChecked: GqlGroceryListItem;
+    }>(
       `mutation ($groceryListItemId: ID!) {
         toggleGroceryItemChecked(groceryListItemId: $groceryListItemId) {
           id manualItemName quantityNeeded unitOfMeasure source isChecked
@@ -4979,13 +5530,18 @@ export const api = {
           item { ${ITEM_FIELDS} }
         }
       }`,
-      { groceryListItemId: String(id) }
+      { groceryListItemId: String(id) },
     );
     return toGroceryListItem(0, data.toggleGroceryItemChecked);
   },
 
-  checkGroceryItemWithBrand: async (id: number, itemId: number): Promise<GroceryListItem> => {
-    const data = await request<{ checkGroceryItemWithBrand: GqlGroceryListItem }>(
+  checkGroceryItemWithBrand: async (
+    id: number,
+    itemId: number,
+  ): Promise<GroceryListItem> => {
+    const data = await request<{
+      checkGroceryItemWithBrand: GqlGroceryListItem;
+    }>(
       `mutation ($groceryListItemId: ID!, $itemId: ID!) {
         checkGroceryItemWithBrand(groceryListItemId: $groceryListItemId, itemId: $itemId) {
           id manualItemName quantityNeeded unitOfMeasure source isChecked
@@ -4994,7 +5550,7 @@ export const api = {
           item { ${ITEM_FIELDS} }
         }
       }`,
-      { groceryListItemId: String(id), itemId: String(itemId) }
+      { groceryListItemId: String(id), itemId: String(itemId) },
     );
     return toGroceryListItem(0, data.checkGroceryItemWithBrand);
   },
@@ -5003,7 +5559,7 @@ export const api = {
   // provider key is installed and shopping actions should stay hidden.
   getShopperProviders: async (): Promise<ShopperProvider[]> => {
     const data = await request<{ shopperProviders: ShopperProvider[] }>(
-      `query { shopperProviders }`
+      `query { shopperProviders }`,
     );
     return data.shopperProviders ?? [];
   },
@@ -5013,7 +5569,7 @@ export const api = {
   createShoppingLink: async (
     groceryListId: number,
     provider: ShopperProvider = "INSTACART",
-    includeChecked = false
+    includeChecked = false,
   ): Promise<ShoppingLink> => {
     const data = await request<{ createShoppingLink: ShoppingLink }>(
       `mutation ($groceryListId: ID!, $provider: ShopperProvider, $includeChecked: Boolean) {
@@ -5021,7 +5577,7 @@ export const api = {
           provider url
         }
       }`,
-      { groceryListId: String(groceryListId), provider, includeChecked }
+      { groceryListId: String(groceryListId), provider, includeChecked },
     );
     return data.createShoppingLink;
   },
@@ -5029,7 +5585,7 @@ export const api = {
   deleteGroceryListItem: async (id: number): Promise<void> => {
     await request<{ deleteGroceryItem: boolean }>(
       `mutation ($groceryListItemId: ID!) { deleteGroceryItem(groceryListItemId: $groceryListItemId) }`,
-      { groceryListItemId: String(id) }
+      { groceryListItemId: String(id) },
     );
   },
 
@@ -5038,12 +5594,14 @@ export const api = {
 
   getGroceryStores: async (): Promise<Store[]> => {
     const data = await request<{ groceryStores: GqlStore[] }>(
-      `query { groceryStores { ${STORE_FIELDS} } }`
+      `query { groceryStores { ${STORE_FIELDS} } }`,
     );
     return data.groceryStores.map(toStore);
   },
 
-  getGroceryRouteGroups: async (listId: number): Promise<GroceryRouteGroup[]> => {
+  getGroceryRouteGroups: async (
+    listId: number,
+  ): Promise<GroceryRouteGroup[]> => {
     const data = await request<{ groceryRouteGroups: GqlGroceryRouteGroup[] }>(
       `query ($groceryListId: ID!) {
         groceryRouteGroups(groceryListId: $groceryListId) {
@@ -5056,18 +5614,21 @@ export const api = {
           }
         }
       }`,
-      { groceryListId: String(listId) }
+      { groceryListId: String(listId) },
     );
     return data.groceryRouteGroups.map((g) => ({
       aisle: g.aisle ? toStoreAisle(g.aisle) : null,
-      items: g.items.map((i) => ({ suggested: i.suggested, item: toGroceryListItem(listId, i.item) })),
+      items: g.items.map((i) => ({
+        suggested: i.suggested,
+        item: toGroceryListItem(listId, i.item),
+      })),
     }));
   },
 
   createStore: async (name: string): Promise<Store> => {
     const data = await request<{ createStore: GqlStore }>(
       `mutation ($name: String!) { createStore(name: $name) { ${STORE_FIELDS} } }`,
-      { name }
+      { name },
     );
     return toStore(data.createStore);
   },
@@ -5075,7 +5636,7 @@ export const api = {
   renameStore: async (storeId: number, name: string): Promise<Store> => {
     const data = await request<{ renameStore: GqlStore }>(
       `mutation ($storeId: ID!, $name: String!) { renameStore(storeId: $storeId, name: $name) { ${STORE_FIELDS} } }`,
-      { storeId: String(storeId), name }
+      { storeId: String(storeId), name },
     );
     return toStore(data.renameStore);
   },
@@ -5083,24 +5644,31 @@ export const api = {
   deleteStore: async (storeId: number): Promise<void> => {
     await request<{ deleteStore: boolean }>(
       `mutation ($storeId: ID!) { deleteStore(storeId: $storeId) }`,
-      { storeId: String(storeId) }
+      { storeId: String(storeId) },
     );
   },
 
-  createStoreAisle: async (storeId: number, name: string, position: number): Promise<StoreAisle> => {
+  createStoreAisle: async (
+    storeId: number,
+    name: string,
+    position: number,
+  ): Promise<StoreAisle> => {
     const data = await request<{ createStoreAisle: GqlStoreAisle }>(
       `mutation ($storeId: ID!, $name: String!, $position: Int!) {
         createStoreAisle(storeId: $storeId, name: $name, position: $position) { id name position }
       }`,
-      { storeId: String(storeId), name, position }
+      { storeId: String(storeId), name, position },
     );
     return toStoreAisle(data.createStoreAisle);
   },
 
-  renameStoreAisle: async (aisleId: number, name: string): Promise<StoreAisle> => {
+  renameStoreAisle: async (
+    aisleId: number,
+    name: string,
+  ): Promise<StoreAisle> => {
     const data = await request<{ renameStoreAisle: GqlStoreAisle }>(
       `mutation ($aisleId: ID!, $name: String!) { renameStoreAisle(aisleId: $aisleId, name: $name) { id name position } }`,
-      { aisleId: String(aisleId), name }
+      { aisleId: String(aisleId), name },
     );
     return toStoreAisle(data.renameStoreAisle);
   },
@@ -5108,16 +5676,19 @@ export const api = {
   deleteStoreAisle: async (aisleId: number): Promise<void> => {
     await request<{ deleteStoreAisle: boolean }>(
       `mutation ($aisleId: ID!) { deleteStoreAisle(aisleId: $aisleId) }`,
-      { aisleId: String(aisleId) }
+      { aisleId: String(aisleId) },
     );
   },
 
-  reorderStoreAisles: async (storeId: number, aisleIds: number[]): Promise<StoreAisle[]> => {
+  reorderStoreAisles: async (
+    storeId: number,
+    aisleIds: number[],
+  ): Promise<StoreAisle[]> => {
     const data = await request<{ reorderStoreAisles: GqlStoreAisle[] }>(
       `mutation ($storeId: ID!, $aisleIds: [ID!]!) {
         reorderStoreAisles(storeId: $storeId, aisleIds: $aisleIds) { id name position }
       }`,
-      { storeId: String(storeId), aisleIds: aisleIds.map(String) }
+      { storeId: String(storeId), aisleIds: aisleIds.map(String) },
     );
     return data.reorderStoreAisles.map(toStoreAisle);
   },
@@ -5125,7 +5696,11 @@ export const api = {
   assignItemToAisle: async (
     storeId: number,
     aisleId: number | null,
-    identity: { itemID?: number | null; ingredientID?: number | null; manualItemName?: string | null }
+    identity: {
+      itemID?: number | null;
+      ingredientID?: number | null;
+      manualItemName?: string | null;
+    },
   ): Promise<void> => {
     await request<{ assignItemToAisle: boolean }>(
       `mutation ($storeId: ID!, $aisleId: ID, $itemId: ID, $ingredientId: ID, $manualItemName: String) {
@@ -5135,28 +5710,38 @@ export const api = {
         storeId: String(storeId),
         aisleId: aisleId != null ? String(aisleId) : null,
         itemId: identity.itemID != null ? String(identity.itemID) : null,
-        ingredientId: identity.ingredientID != null ? String(identity.ingredientID) : null,
+        ingredientId:
+          identity.ingredientID != null ? String(identity.ingredientID) : null,
         manualItemName: identity.manualItemName ?? null,
-      }
+      },
     );
   },
 
-  setGroceryListStore: async (listId: number, storeId: number | null): Promise<GroceryList> => {
+  setGroceryListStore: async (
+    listId: number,
+    storeId: number | null,
+  ): Promise<GroceryList> => {
     const data = await request<{ setGroceryListStore: GqlGroceryList }>(
       `mutation ($groceryListId: ID!, $storeId: ID) {
         setGroceryListStore(groceryListId: $groceryListId, storeId: $storeId) { ${GROCERY_LIST_FIELDS} }
       }`,
-      { groceryListId: String(listId), storeId: storeId != null ? String(storeId) : null }
+      {
+        groceryListId: String(listId),
+        storeId: storeId != null ? String(storeId) : null,
+      },
     );
     return toGroceryList(data.setGroceryListStore);
   },
 
-  renameGroceryList: async (listId: number, name: string): Promise<GroceryList> => {
+  renameGroceryList: async (
+    listId: number,
+    name: string,
+  ): Promise<GroceryList> => {
     const data = await request<{ renameGroceryList: GqlGroceryList }>(
       `mutation ($groceryListId: ID!, $name: String!) {
         renameGroceryList(groceryListId: $groceryListId, name: $name) { ${GROCERY_LIST_FIELDS} }
       }`,
-      { groceryListId: String(listId), name }
+      { groceryListId: String(listId), name },
     );
     return toGroceryList(data.renameGroceryList);
   },
@@ -5164,14 +5749,14 @@ export const api = {
   deleteGroceryList: async (listId: number): Promise<boolean> => {
     const data = await request<{ deleteGroceryList: boolean }>(
       `mutation ($groceryListId: ID!) { deleteGroceryList(groceryListId: $groceryListId) }`,
-      { groceryListId: String(listId) }
+      { groceryListId: String(listId) },
     );
     return data.deleteGroceryList;
   },
 
   reorderGroceryListItems: async (
     listId: number,
-    entries: { groceryListItemID: number; aisleID?: number | null }[]
+    entries: { groceryListItemID: number; aisleID?: number | null }[],
   ): Promise<void> => {
     await request<{ reorderGroceryListItems: boolean }>(
       `mutation ($groceryListId: ID!, $entries: [GroceryReorderEntryInput!]!) {
@@ -5183,39 +5768,44 @@ export const api = {
           groceryListItemId: String(e.groceryListItemID),
           aisleId: e.aisleID != null ? String(e.aisleID) : null,
         })),
-      }
+      },
     );
   },
 
   /* ---------------------------- AI assistant ---------------------------- */
 
   getAIAvailable: async (): Promise<boolean> => {
-    const data = await request<{ aiAvailable: boolean }>(`query { aiAvailable }`);
+    const data = await request<{ aiAvailable: boolean }>(
+      `query { aiAvailable }`,
+    );
     return data.aiAvailable ?? false;
   },
 
   getSemanticSearchAvailable: async (): Promise<boolean> => {
     const data = await request<{ semanticSearchAvailable: boolean }>(
-      `query { semanticSearchAvailable }`
+      `query { semanticSearchAvailable }`,
     );
     return data.semanticSearchAvailable ?? false;
   },
 
   getRecipeScanImportAvailable: async (): Promise<boolean> => {
     const data = await request<{ recipeScanImportAvailable: boolean }>(
-      `query { recipeScanImportAvailable }`
+      `query { recipeScanImportAvailable }`,
     );
     return data.recipeScanImportAvailable ?? false;
   },
 
   getNutritionOCRAvailable: async (): Promise<boolean> => {
     const data = await request<{ nutritionOCRAvailable: boolean }>(
-      `query { nutritionOCRAvailable }`
+      `query { nutritionOCRAvailable }`,
     );
     return data.nutritionOCRAvailable ?? false;
   },
 
-  suggestMeals: async (mealPlanId: number, maxSuggestions = 6): Promise<MealPlanSuggestion[]> => {
+  suggestMeals: async (
+    mealPlanId: number,
+    maxSuggestions = 6,
+  ): Promise<MealPlanSuggestion[]> => {
     const data = await request<{ suggestMeals: GqlMealPlanSuggestion[] }>(
       `query ($mealPlanId: ID!, $maxSuggestions: Int) {
         suggestMeals(mealPlanId: $mealPlanId, maxSuggestions: $maxSuggestions) {
@@ -5223,7 +5813,7 @@ export const api = {
           dayOfWeek mealType reason usesExpiringItems
         }
       }`,
-      { mealPlanId: String(mealPlanId), maxSuggestions }
+      { mealPlanId: String(mealPlanId), maxSuggestions },
     );
     return data.suggestMeals.map((s) => ({
       recipe: toRecipe(s.recipe),
@@ -5234,7 +5824,10 @@ export const api = {
     }));
   },
 
-  suggestEventFixes: async (foodEventId: number, maxSuggestions = 6): Promise<EventFixSuggestion[]> => {
+  suggestEventFixes: async (
+    foodEventId: number,
+    maxSuggestions = 6,
+  ): Promise<EventFixSuggestion[]> => {
     const data = await request<{ suggestEventFixes: GqlEventFixSuggestion[] }>(
       `query ($foodEventId: ID!, $maxSuggestions: Int) {
         suggestEventFixes(foodEventId: $foodEventId, maxSuggestions: $maxSuggestions) {
@@ -5242,7 +5835,7 @@ export const api = {
           durationMinutes dependsOnStepNumber reason
         }
       }`,
-      { foodEventId: String(foodEventId), maxSuggestions }
+      { foodEventId: String(foodEventId), maxSuggestions },
     );
     return data.suggestEventFixes.map((f) => ({
       eventRecipeId: Number(f.eventRecipeId),
@@ -5257,14 +5850,17 @@ export const api = {
     }));
   },
 
-  suggestPairings: async (recipeId: number, maxSuggestions = 4): Promise<PairingSuggestion[]> => {
+  suggestPairings: async (
+    recipeId: number,
+    maxSuggestions = 4,
+  ): Promise<PairingSuggestion[]> => {
     const data = await request<{ suggestPairings: GqlPairingSuggestion[] }>(
       `query ($recipeId: ID!, $maxSuggestions: Int) {
         suggestPairings(recipeId: $recipeId, maxSuggestions: $maxSuggestions) {
           bottleId name reason inCellar
         }
       }`,
-      { recipeId: String(recipeId), maxSuggestions }
+      { recipeId: String(recipeId), maxSuggestions },
     );
     return data.suggestPairings.map((p) => ({
       bottleId: p.bottleId == null ? null : Number(p.bottleId),
@@ -5274,7 +5870,10 @@ export const api = {
     }));
   },
 
-  suggestCocktails: async (inStockOnly = false, maxSuggestions = 6): Promise<CocktailSuggestion[]> => {
+  suggestCocktails: async (
+    inStockOnly = false,
+    maxSuggestions = 6,
+  ): Promise<CocktailSuggestion[]> => {
     const data = await request<{ suggestCocktails: GqlCocktailSuggestion[] }>(
       `query ($maxSuggestions: Int, $inStockOnly: Boolean) {
         suggestCocktails(maxSuggestions: $maxSuggestions, inStockOnly: $inStockOnly) {
@@ -5282,7 +5881,7 @@ export const api = {
           reason missingIngredients
         }
       }`,
-      { maxSuggestions, inStockOnly }
+      { maxSuggestions, inStockOnly },
     );
     return data.suggestCocktails.map((c) => ({
       recipe: toRecipe(c.recipe),
@@ -5296,7 +5895,7 @@ export const api = {
       `query ($question: String!) {
         askAssistant(question: $question) { answer toolCalls { name } }
       }`,
-      { question }
+      { question },
     );
     return {
       answer: data.askAssistant.answer,
@@ -5308,17 +5907,20 @@ export const api = {
 
   getAssistantTools: async (): Promise<AssistantToolSpec[]> => {
     const data = await request<{ assistantTools: AssistantToolSpec[] }>(
-      `query { assistantTools { name description parametersJson } }`
+      `query { assistantTools { name description parametersJson } }`,
     );
     return data.assistantTools ?? [];
   },
 
-  callAssistantTool: async (name: string, argumentsJson: string): Promise<string> => {
+  callAssistantTool: async (
+    name: string,
+    argumentsJson: string,
+  ): Promise<string> => {
     const data = await request<{ callAssistantTool: string }>(
       `query ($name: String!, $arguments: String!) {
         callAssistantTool(name: $name, arguments: $arguments)
       }`,
-      { name, arguments: argumentsJson }
+      { name, arguments: argumentsJson },
     );
     return data.callAssistantTool;
   },
@@ -5326,25 +5928,33 @@ export const api = {
   getAssistantPrompt: async (name: string): Promise<string> => {
     const data = await request<{ assistantPrompt: string }>(
       `query ($name: String!) { assistantPrompt(name: $name) }`,
-      { name }
+      { name },
     );
     return data.assistantPrompt;
   },
 
   prepareAssistantRequest: async (
     name: string,
-    paramsJson: string
+    paramsJson: string,
   ): Promise<PreparedAIRequest | null> => {
-    const data = await request<{ prepareAssistantRequest: GqlPreparedRequest | null }>(
+    const data = await request<{
+      prepareAssistantRequest: GqlPreparedRequest | null;
+    }>(
       `query ($name: String!, $paramsJson: String!) {
         prepareAssistantRequest(name: $name, paramsJson: $paramsJson) {
           prompt contextJson outputSchemaJson
         }
       }`,
-      { name, paramsJson }
+      { name, paramsJson },
     );
     const p = data.prepareAssistantRequest;
-    return p ? { prompt: p.prompt, contextJson: p.contextJson, outputSchemaJson: p.outputSchemaJson } : null;
+    return p
+      ? {
+          prompt: p.prompt,
+          contextJson: p.contextJson,
+          outputSchemaJson: p.outputSchemaJson,
+        }
+      : null;
   },
 };
 
@@ -5381,7 +5991,9 @@ interface RecipeInputShape {
 // toStepInput preserves the step-timing fields through the
 // fetch-modify-updateRecipe round trip — dropping them would silently
 // erase duration/appliance data on every web-side step save.
-function toStepInput(s: Partial<RecipeStep> & { stepNumber: number; instruction: string }) {
+function toStepInput(
+  s: Partial<RecipeStep> & { stepNumber: number; instruction: string },
+) {
   return {
     stepNumber: s.stepNumber,
     instruction: s.instruction,
@@ -5417,7 +6029,7 @@ function toRecipeInput(recipe: Partial<Recipe>): RecipeInputShape {
 
 function recipeInputOverride(
   recipe: Recipe,
-  overrides: Partial<Pick<RecipeInputShape, "items" | "steps">>
+  overrides: Partial<Pick<RecipeInputShape, "items" | "steps">>,
 ): Partial<Recipe> {
   const input = toRecipeInput(recipe);
   if (overrides.items) input.items = overrides.items;

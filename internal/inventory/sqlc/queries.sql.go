@@ -1978,6 +1978,74 @@ func (q *Queries) GetUnitsByIDs(ctx context.Context, unitIds []int64) ([]Invento
 	return items, nil
 }
 
+const itemsByIngredient = `-- name: ItemsByIngredient :many
+SELECT item_id, name, brand_id, upc12, upc14, category_id, created_by, created_at, updated_by, updated_at, unit_id, status, submitted_by_user_id, approved_by_user_id, approved_at, net_weight, is_metric, ingredient_id, classification, classified_at, deprecated_at, deprecated_by_batch, serving_size, serving_unit_id, household_serving_text, ingredients_statement, ingredient_link_source
+FROM inventory.item
+WHERE (status = 'approved' OR submitted_by_user_id = $1)
+  AND deprecated_at IS NULL
+  AND ingredient_id = $2::bigint
+ORDER BY name, item_id
+LIMIT $3::int
+`
+
+type ItemsByIngredientParams struct {
+	SubmittedByUserID pgtype.Int8 `json:"submitted_by_user_id"`
+	IngredientID      int64       `json:"ingredient_id"`
+	Limit             int32       `json:"limit"`
+}
+
+// Reverse lookup for the ingredient-aware pickers (LEN-240): items linked
+// to one ingredient via the catalog link, visibility-scoped like search.
+// Small by construction (one ingredient links dozens of items at most),
+// so a plain name-ordered scan needs no pagination machinery.
+func (q *Queries) ItemsByIngredient(ctx context.Context, arg ItemsByIngredientParams) ([]InventoryItem, error) {
+	rows, err := q.db.Query(ctx, itemsByIngredient, arg.SubmittedByUserID, arg.IngredientID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InventoryItem{}
+	for rows.Next() {
+		var i InventoryItem
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Name,
+			&i.BrandID,
+			&i.Upc12,
+			&i.Upc14,
+			&i.CategoryID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+			&i.UnitID,
+			&i.Status,
+			&i.SubmittedByUserID,
+			&i.ApprovedByUserID,
+			&i.ApprovedAt,
+			&i.NetWeight,
+			&i.IsMetric,
+			&i.IngredientID,
+			&i.Classification,
+			&i.ClassifiedAt,
+			&i.DeprecatedAt,
+			&i.DeprecatedByBatch,
+			&i.ServingSize,
+			&i.ServingUnitID,
+			&i.HouseholdServingText,
+			&i.IngredientsStatement,
+			&i.IngredientLinkSource,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAllergenSuggestions = `-- name: ListAllergenSuggestions :many
 SELECT s.allergen_suggestion_id, s.recipe_id, s.target_kind, s.ingredient_id, s.item_id, s.allergen_id, s.kind, s.rationale, s.status, s.source, s.suggested_by_user_id, s.reviewed_by_user_id, s.reviewed_at, s.created_by, s.created_at, s.updated_by, s.updated_at,
        a.name  AS allergen_name,

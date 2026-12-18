@@ -104,6 +104,10 @@ type Query {
   # includeLegacy expands the search space to deprecated rows (policy D6b —
   # the "include legacy items" toggle); default search hides them.
   items(page: Int = 1, pageSize: Int = 25, search: String, brandId: ID, sort: String, sortDesc: Boolean, includeLegacy: Boolean): ItemPage!
+  # Reverse lookup for ingredient-aware item pickers (LEN-240): catalog
+  # items linked to one ingredient, visibility-scoped like search. Not
+  # paged — one ingredient links dozens of items at most.
+  itemsByIngredient(ingredientId: ID!): [Item!]!
   # Barcode lookup: matches upc12 for 12-digit codes and upc14 for
   # 13/14-digit codes (13-digit EAN is left-padded to GTIN-14). Returns
   # null when nothing visible to the caller matches.

@@ -420,6 +420,34 @@ func (r *Resolver) Item(ctx context.Context, args struct{ ID graphql.ID }) (*ite
 	return &itemResolver{inv: r.InventoryService, it: it, ch: ch, as: firstSource(asOfItemChildren(ch), r.allergySrc(u))}, nil
 }
 
+// ItemsByIngredient resolves the reverse lookup behind ingredient-aware
+// item pickers (LEN-240): catalog rows linked to one ingredient.
+func (r *Resolver) ItemsByIngredient(ctx context.Context, args struct {
+	IngredientID graphql.ID
+}) ([]*itemResolver, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ingredientID, err := parseID(string(args.IngredientID))
+	if err != nil {
+		return nil, err
+	}
+	items, err := r.InventoryService.ItemsByIngredient(ctx, u.UserID, ingredientID, 100)
+	if err != nil {
+		return nil, err
+	}
+	ch, err := loadItemChildren(ctx, r.InventoryService, r.IdentityService, r.UserPrefsService, items, u.HouseholdID, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*itemResolver, len(items))
+	for i := range items {
+		out[i] = &itemResolver{inv: r.InventoryService, it: items[i], ch: ch, as: asOfItemChildren(ch)}
+	}
+	return out, nil
+}
+
 // Items resolves a paginated list of catalog items.
 func (r *Resolver) Items(ctx context.Context, args struct {
 	Page          int32

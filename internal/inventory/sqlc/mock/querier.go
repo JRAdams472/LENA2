@@ -1123,6 +1123,21 @@ func (mr *MockQuerierMockRecorder) GetUnitsByIDs(ctx, unitIds any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUnitsByIDs", reflect.TypeOf((*MockQuerier)(nil).GetUnitsByIDs), ctx, unitIds)
 }
 
+// ItemsByIngredient mocks base method.
+func (m *MockQuerier) ItemsByIngredient(ctx context.Context, arg sqlc.ItemsByIngredientParams) ([]sqlc.InventoryItem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ItemsByIngredient", ctx, arg)
+	ret0, _ := ret[0].([]sqlc.InventoryItem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ItemsByIngredient indicates an expected call of ItemsByIngredient.
+func (mr *MockQuerierMockRecorder) ItemsByIngredient(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ItemsByIngredient", reflect.TypeOf((*MockQuerier)(nil).ItemsByIngredient), ctx, arg)
+}
+
 // ListAllergenSuggestions mocks base method.
 func (m *MockQuerier) ListAllergenSuggestions(ctx context.Context, status pgtype.Text) ([]sqlc.ListAllergenSuggestionsRow, error) {
 	m.ctrl.T.Helper()

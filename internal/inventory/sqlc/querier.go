@@ -122,6 +122,11 @@ type Querier interface {
 	GetUnitByID(ctx context.Context, unitID int64) (InventoryUnit, error)
 	GetUnitByName(ctx context.Context, lower string) (InventoryUnit, error)
 	GetUnitsByIDs(ctx context.Context, unitIds []int64) ([]InventoryUnit, error)
+	// Reverse lookup for the ingredient-aware pickers (LEN-240): items linked
+	// to one ingredient via the catalog link, visibility-scoped like search.
+	// Small by construction (one ingredient links dozens of items at most),
+	// so a plain name-ordered scan needs no pagination machinery.
+	ItemsByIngredient(ctx context.Context, arg ItemsByIngredientParams) ([]InventoryItem, error)
 	ListAllergenSuggestions(ctx context.Context, status pgtype.Text) ([]ListAllergenSuggestionsRow, error)
 	// ---------- allergen registry + entity flags ----------
 	ListAllergens(ctx context.Context) ([]InventoryAllergen, error)
