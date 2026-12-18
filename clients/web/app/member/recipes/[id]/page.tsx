@@ -35,13 +35,29 @@ import CloseIcon from "@mui/icons-material/Close";
 import LocalFireDepartmentIcon from "@mui/icons-material/LocalFireDepartment";
 import * as aiSuggest from "@/lib/ai/suggest";
 import { useLocalEngineReady } from "@/lib/ai/engineStore";
-import { AllergyWarningsAlert, AllergenFlagsLine } from "@/app/components/AllergyWarning";
+import {
+  AllergyWarningsAlert,
+  AllergenFlagsLine,
+} from "@/app/components/AllergyWarning";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
 import { api } from "@/lib/api";
-import { Ingredient, Item, PairingSuggestion, Recipe, RecipeItem, RecipeStep, RecipeView } from "@/lib/types";
+import {
+  Ingredient,
+  Item,
+  PairingSuggestion,
+  Recipe,
+  RecipeItem,
+  RecipeStep,
+  RecipeView,
+} from "@/lib/types";
 import IngredientAutocomplete from "@/app/components/IngredientAutocomplete";
 import NutritionTotalsDialog from "@/app/components/NutritionTotalsDialog";
-import { brandedName, brandSuffix, fmtQty, recipeItemLabel } from "@/lib/format";
+import {
+  brandedName,
+  brandSuffix,
+  fmtQty,
+  recipeItemLabel,
+} from "@/lib/format";
 import {
   DeltaDraft,
   deltaBadgeLabel,
@@ -73,15 +89,16 @@ function brandItemLabel(item: { name: string; brand?: string | null }): string {
   return brandedName(item.brand, item.name);
 }
 
-
-
 export default function RecipeDetailPage() {
   const params = useParams<{ id: string }>();
   const recipeId = Number(params.id);
   const queryClient = useQueryClient();
 
-  const [selectedIngredient, setSelectedIngredient] = useState<Ingredient | null>(null);
-  const [deleteStepTarget, setDeleteStepTarget] = useState<RecipeStep | null>(null);
+  const [selectedIngredient, setSelectedIngredient] =
+    useState<Ingredient | null>(null);
+  const [deleteStepTarget, setDeleteStepTarget] = useState<RecipeStep | null>(
+    null,
+  );
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [portion, setPortion] = useState("");
   const [unit, setUnit] = useState("");
@@ -188,6 +205,32 @@ export default function RecipeDetailPage() {
     enabled: debouncedItemSearch.length >= 2,
   });
 
+  // Ingredient-aware surfacing (LEN-240): when an ingredient is selected,
+  // its catalog-linked items ride the top of the brand dropdown — no text
+  // needed — while typed search keeps reaching the whole catalog below
+  // them. The linked set is small (dozens at most), so narrowing it by the
+  // typed text happens client-side.
+  const linkedItemsQuery = useQuery({
+    queryKey: ["items-by-ingredient", selectedIngredient?.ingredientID],
+    queryFn: () => api.getItemsByIngredient(selectedIngredient!.ingredientID),
+    enabled: selectedIngredient != null,
+  });
+
+  const typedNeedle = debouncedItemSearch.trim().toLowerCase();
+  const linkedMatches = (linkedItemsQuery.data ?? []).filter(
+    (it) =>
+      typedNeedle === "" ||
+      it.name.toLowerCase().includes(typedNeedle) ||
+      (it.brand ?? "").toLowerCase().includes(typedNeedle),
+  );
+  const linkedIDs = new Set(linkedMatches.map((it) => it.itemID));
+  const mergedItemOptions = selectedIngredient
+    ? [
+        ...linkedMatches,
+        ...(searchQuery.data ?? []).filter((it) => !linkedIDs.has(it.itemID)),
+      ]
+    : (searchQuery.data ?? []);
+
   const recipeItemsQuery = useQuery({
     queryKey: ["recipe-items", recipeId, view],
     queryFn: () => api.getRecipeItems(recipeId, view),
@@ -206,7 +249,9 @@ export default function RecipeDetailPage() {
   // change set actually moves, so unrelated refetches (rating, categories)
   // don't wipe unsaved tweaks.
   useEffect(() => {
-    const version = delta ? `${delta.recipeDeltaID}:${delta.updatedAt}` : "none";
+    const version = delta
+      ? `${delta.recipeDeltaID}:${delta.updatedAt}`
+      : "none";
     if (draftVersionRef.current !== version) {
       draftVersionRef.current = version;
       setDraft(draftFromDelta(delta));
@@ -277,7 +322,11 @@ export default function RecipeDetailPage() {
   // mid-list just means computing the new ordering + numbers here.
   const saveStepsMutation = useMutation({
     mutationFn: (steps: RecipeStep[]) =>
-      api.updateRecipe(recipeId, { recipeSteps: steps }, { replaceContents: true }),
+      api.updateRecipe(
+        recipeId,
+        { recipeSteps: steps },
+        { replaceContents: true },
+      ),
     onSuccess: () => {
       resetStepForm();
       return invalidateSteps();
@@ -295,15 +344,17 @@ export default function RecipeDetailPage() {
   const rateMutation = useMutation({
     mutationFn: (rating: number) => api.rateRecipe(recipeId, rating),
     onSuccess: (updated) => {
-      queryClient.setQueryData(["recipe", recipeId, view], (old: Recipe | undefined) =>
-        old
-          ? {
-              ...old,
-              myRating: updated.myRating,
-              averageRating: updated.averageRating,
-              ratingCount: updated.ratingCount,
-            }
-          : old
+      queryClient.setQueryData(
+        ["recipe", recipeId, view],
+        (old: Recipe | undefined) =>
+          old
+            ? {
+                ...old,
+                myRating: updated.myRating,
+                averageRating: updated.averageRating,
+                ratingCount: updated.ratingCount,
+              }
+            : old,
       );
       queryClient.invalidateQueries({ queryKey: ["recipe", recipeId] });
     },
@@ -313,8 +364,9 @@ export default function RecipeDetailPage() {
   const clearRatingMutation = useMutation({
     mutationFn: () => api.clearRecipeRating(recipeId),
     onSuccess: () => {
-      queryClient.setQueryData(["recipe", recipeId, view], (old: Recipe | undefined) =>
-        old ? { ...old, myRating: null } : old
+      queryClient.setQueryData(
+        ["recipe", recipeId, view],
+        (old: Recipe | undefined) => (old ? { ...old, myRating: null } : old),
       );
       queryClient.invalidateQueries({ queryKey: ["recipe", recipeId] });
     },
@@ -324,8 +376,10 @@ export default function RecipeDetailPage() {
     mutationFn: (categoryIds: number[]) =>
       api.setRecipeCategories(recipeId, categoryIds),
     onSuccess: (updated) => {
-      queryClient.setQueryData(["recipe", recipeId, view], (old: Recipe | undefined) =>
-        old ? { ...old, categories: updated.categories } : old
+      queryClient.setQueryData(
+        ["recipe", recipeId, view],
+        (old: Recipe | undefined) =>
+          old ? { ...old, categories: updated.categories } : old,
       );
       queryClient.invalidateQueries({ queryKey: ["recipe", recipeId] });
       queryClient.invalidateQueries({ queryKey: ["recipes"] });
@@ -366,7 +420,7 @@ export default function RecipeDetailPage() {
   // the delta-applied effective view, and writing those rows back would
   // bake household tweaks into the shared recipe.
   const canonicalSteps = [...(canonicalQuery.data?.recipeSteps ?? [])].sort(
-    (a, b) => a.stepNumber - b.stepNumber
+    (a, b) => a.stepNumber - b.stepNumber,
   );
 
   const handleSaveStep = () => {
@@ -374,11 +428,12 @@ export default function RecipeDetailPage() {
     const editingStep =
       editingStepId === null
         ? null
-        : canonicalSteps.find((s) => s.recipeStepID === editingStepId) ?? null;
+        : (canonicalSteps.find((s) => s.recipeStepID === editingStepId) ??
+          null);
     // Insert position is counted among the OTHER steps (the edited step
     // is lifted out and re-inserted at the chosen spot).
     const others = canonicalSteps.filter(
-      (s) => s.recipeStepID !== editingStepId
+      (s) => s.recipeStepID !== editingStepId,
     );
     let pos =
       stepPosition === "beginning"
@@ -386,8 +441,8 @@ export default function RecipeDetailPage() {
         : stepPosition === "end"
           ? others.length
           : others.findIndex(
-                (s) => `after-${s.recipeStepID}` === stepPosition
-              ) + 1;
+              (s) => `after-${s.recipeStepID}` === stepPosition,
+            ) + 1;
     if (pos < 0 || pos > others.length) pos = others.length; // stale pick → append
 
     // Step numbers must stay UNIQUE (recipe_id, step_number). Prefer a
@@ -412,8 +467,7 @@ export default function RecipeDetailPage() {
       dependsOnStepNumber: bump(s.dependsOnStepNumber),
     }));
 
-    const dep =
-      stepDependsOn === "" ? null : bump(Number(stepDependsOn));
+    const dep = stepDependsOn === "" ? null : bump(Number(stepDependsOn));
     const step: RecipeStep = editingStep
       ? {
           ...editingStep,
@@ -442,18 +496,20 @@ export default function RecipeDetailPage() {
     setEditingStepId(step.recipeStepID);
     // Reflect the step's current spot in the position select.
     const idx = canonicalSteps.findIndex(
-      (s) => s.recipeStepID === step.recipeStepID
+      (s) => s.recipeStepID === step.recipeStepID,
     );
     setStepPosition(
-      idx <= 0
-        ? "beginning"
-        : `after-${canonicalSteps[idx - 1].recipeStepID}`
+      idx <= 0 ? "beginning" : `after-${canonicalSteps[idx - 1].recipeStepID}`,
     );
     setInstruction(step.instruction);
-    setStepDuration(step.durationMinutes != null ? String(step.durationMinutes) : "");
+    setStepDuration(
+      step.durationMinutes != null ? String(step.durationMinutes) : "",
+    );
     setStepType(step.stepType ?? "");
     setStepPassive(step.isPassive ?? false);
-    setStepDependsOn(step.dependsOnStepNumber != null ? String(step.dependsOnStepNumber) : "");
+    setStepDependsOn(
+      step.dependsOnStepNumber != null ? String(step.dependsOnStepNumber) : "",
+    );
     setStepAppliance(step.appliance ?? "");
   };
 
@@ -462,12 +518,13 @@ export default function RecipeDetailPage() {
   };
 
   const handleConfirmDeleteStep = () => {
-    if (deleteStepTarget) deleteStepMutation.mutate(deleteStepTarget.recipeStepID);
+    if (deleteStepTarget)
+      deleteStepMutation.mutate(deleteStepTarget.recipeStepID);
     setDeleteStepTarget(null);
   };
 
   const sortedSteps = [...(recipeStepsQuery.data ?? [])].sort(
-    (a, b) => a.stepNumber - b.stepNumber
+    (a, b) => a.stepNumber - b.stepNumber,
   );
 
   if (Number.isNaN(recipeId)) {
@@ -479,13 +536,18 @@ export default function RecipeDetailPage() {
       <Paper sx={{ p: 3 }}>
         {recipeQuery.isLoading && <CircularProgress />}
         {recipeQuery.error && (
-          <Alert severity="error">
-            {(recipeQuery.error as Error).message}
-          </Alert>
+          <Alert severity="error">{(recipeQuery.error as Error).message}</Alert>
         )}
         {recipeQuery.data && (
           <>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                flexWrap: "wrap",
+              }}
+            >
               <Typography variant="h4" gutterBottom>
                 {recipeQuery.data.recipeName}
               </Typography>
@@ -585,7 +647,7 @@ export default function RecipeDetailPage() {
               <Typography variant="body2" color="text.secondary">
                 {ratingSummary(
                   recipeQuery.data.averageRating,
-                  recipeQuery.data.ratingCount
+                  recipeQuery.data.ratingCount,
                 )}
               </Typography>
               {recipeQuery.data.myRating != null && (
@@ -614,7 +676,15 @@ export default function RecipeDetailPage() {
               warnings={recipeQuery.data.allergyWarnings}
               sx={{ mt: 1 }}
             />
-            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 1, flexWrap: "wrap" }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 0.5,
+                mt: 1,
+                flexWrap: "wrap",
+              }}
+            >
               <Typography variant="caption" color="text.secondary">
                 Allergens:
               </Typography>
@@ -641,7 +711,9 @@ export default function RecipeDetailPage() {
                   onClick={() => pairingMutation.mutate()}
                   disabled={pairingMutation.isPending}
                 >
-                  {pairingMutation.isPending ? "Thinking…" : "Suggest wine pairing"}
+                  {pairingMutation.isPending
+                    ? "Thinking…"
+                    : "Suggest wine pairing"}
                 </Button>
                 {pairingMutation.error && (
                   <Alert severity="error" sx={{ mt: 1 }}>
@@ -649,20 +721,33 @@ export default function RecipeDetailPage() {
                   </Alert>
                 )}
                 {pairings !== null && pairings.length === 0 && (
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mt: 1 }}
+                  >
                     No pairing suggestions for this dish.
                   </Typography>
                 )}
                 {pairings?.map((p) => (
                   <Box
                     key={`${p.bottleId ?? "style"}-${p.name}`}
-                    sx={{ display: "flex", alignItems: "center", gap: 1, mt: 1 }}
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                      mt: 1,
+                    }}
                   >
                     <Typography variant="body2">
                       {p.name} — {p.reason}
                     </Typography>
                     {p.inCellar && (
-                      <Chip size="small" color="success" label="In your cellar" />
+                      <Chip
+                        size="small"
+                        color="success"
+                        label="In your cellar"
+                      />
                     )}
                   </Box>
                 ))}
@@ -673,84 +758,91 @@ export default function RecipeDetailPage() {
       </Paper>
 
       {isAdmin && (
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h5" gutterBottom>
-          Categories
-        </Typography>
-        {groupsQuery.isLoading && <CircularProgress size={20} />}
-        {setCategoriesMutation.error && (
-          <Alert severity="error" sx={{ mb: 1 }}>
-            {(setCategoriesMutation.error as Error).message}
-          </Alert>
-        )}
-        {recipeQuery.data && (groupsQuery.data ?? []).length > 0 && (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            {(groupsQuery.data ?? []).map((g) => {
-              const selected = new Set(
-                (recipeQuery.data.categories ?? [])
-                  .filter((c) => c.group.categoryGroupID === g.categoryGroupID)
-                  .map((c) => c.categoryID)
-              );
-              const current = () =>
-                (recipeQuery.data.categories ?? []).map((c) => c.categoryID);
-              const pick = (id: number) => {
-                if (g.exclusive) {
-                  const kept = current().filter(
-                    (cid) => !g.categories.some((c) => c.categoryID === cid)
-                  );
-                  setCategoriesMutation.mutate(selected.has(id) ? kept : [...kept, id]);
-                } else {
-                  setCategoriesMutation.mutate(
-                    selected.has(id)
-                      ? current().filter((cid) => cid !== id)
-                      : [...current(), id]
-                  );
-                }
-              };
-              return (
-                <Box key={g.categoryGroupID}>
-                  <Typography variant="subtitle2" color="text.secondary">
-                    {g.groupName}
-                    {g.exclusive ? " (pick one)" : ""}
-                  </Typography>
-                  {g.exclusive ? (
-                    <RadioGroup
-                      row
-                      value={g.categories.find((c) => selected.has(c.categoryID))?.categoryID ?? ""}
-                      onChange={(e) => pick(Number(e.target.value))}
-                    >
-                      {g.categories.map((c) => (
-                        <FormControlLabel
-                          key={c.categoryID}
-                          value={c.categoryID}
-                          control={<Radio size="small" />}
-                          label={c.categoryName}
-                        />
-                      ))}
-                    </RadioGroup>
-                  ) : (
-                    <Box sx={{ display: "flex", flexWrap: "wrap" }}>
-                      {g.categories.map((c) => (
-                        <FormControlLabel
-                          key={c.categoryID}
-                          control={
-                            <Checkbox
-                              size="small"
-                              checked={selected.has(c.categoryID)}
-                              onChange={() => pick(c.categoryID)}
-                            />
-                          }
-                          label={c.categoryName}
-                        />
-                      ))}
-                    </Box>
-                  )}
-                </Box>
-              );
-            })}
-          </Box>
-        )}
-      </Paper>
+        <Paper sx={{ p: 3 }}>
+          <Typography variant="h5" gutterBottom>
+            Categories
+          </Typography>
+          {groupsQuery.isLoading && <CircularProgress size={20} />}
+          {setCategoriesMutation.error && (
+            <Alert severity="error" sx={{ mb: 1 }}>
+              {(setCategoriesMutation.error as Error).message}
+            </Alert>
+          )}
+          {recipeQuery.data && (groupsQuery.data ?? []).length > 0 && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+              {(groupsQuery.data ?? []).map((g) => {
+                const selected = new Set(
+                  (recipeQuery.data.categories ?? [])
+                    .filter(
+                      (c) => c.group.categoryGroupID === g.categoryGroupID,
+                    )
+                    .map((c) => c.categoryID),
+                );
+                const current = () =>
+                  (recipeQuery.data.categories ?? []).map((c) => c.categoryID);
+                const pick = (id: number) => {
+                  if (g.exclusive) {
+                    const kept = current().filter(
+                      (cid) => !g.categories.some((c) => c.categoryID === cid),
+                    );
+                    setCategoriesMutation.mutate(
+                      selected.has(id) ? kept : [...kept, id],
+                    );
+                  } else {
+                    setCategoriesMutation.mutate(
+                      selected.has(id)
+                        ? current().filter((cid) => cid !== id)
+                        : [...current(), id],
+                    );
+                  }
+                };
+                return (
+                  <Box key={g.categoryGroupID}>
+                    <Typography variant="subtitle2" color="text.secondary">
+                      {g.groupName}
+                      {g.exclusive ? " (pick one)" : ""}
+                    </Typography>
+                    {g.exclusive ? (
+                      <RadioGroup
+                        row
+                        value={
+                          g.categories.find((c) => selected.has(c.categoryID))
+                            ?.categoryID ?? ""
+                        }
+                        onChange={(e) => pick(Number(e.target.value))}
+                      >
+                        {g.categories.map((c) => (
+                          <FormControlLabel
+                            key={c.categoryID}
+                            value={c.categoryID}
+                            control={<Radio size="small" />}
+                            label={c.categoryName}
+                          />
+                        ))}
+                      </RadioGroup>
+                    ) : (
+                      <Box sx={{ display: "flex", flexWrap: "wrap" }}>
+                        {g.categories.map((c) => (
+                          <FormControlLabel
+                            key={c.categoryID}
+                            control={
+                              <Checkbox
+                                size="small"
+                                checked={selected.has(c.categoryID)}
+                                onChange={() => pick(c.categoryID)}
+                              />
+                            }
+                            label={c.categoryName}
+                          />
+                        ))}
+                      </Box>
+                    )}
+                  </Box>
+                );
+              })}
+            </Box>
+          )}
+        </Paper>
       )}
 
       <Paper sx={{ p: 3 }}>
@@ -759,107 +851,115 @@ export default function RecipeDetailPage() {
         </Typography>
 
         {isAdmin && (
-        <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mb: 2 }}>
-          <IngredientAutocomplete
-            value={selectedIngredient}
-            onChange={setSelectedIngredient}
-            onSelect={(ing) => void api.recordSelection("ingredient", ing.ingredientID)}
-            onInputTextChange={setDebouncedIngredientInput}
-            helperText={'Type to search — pick Create "…" to mint a missing ingredient'}
-            sx={{ minWidth: 320, flex: "1 1 320px" }}
-          />
-          <Autocomplete
-            size="small"
-            options={searchQuery.data ?? []}
-            getOptionLabel={(item) => item?.name ?? ""}
-            isOptionEqualToValue={(option, value) =>
-              option?.itemID === value?.itemID
-            }
-            inputValue={itemSearch}
-            onInputChange={(_, value) => setItemSearch(value)}
-            value={selectedItem}
-            onChange={(_, value) => {
-              setSelectedItem(value);
-              // A picked brand auto-fills the ingredient when the item is
-              // linked — the line binds both keys.
-              if (value && !selectedIngredient) {
-                const linked = value.householdIngredient ?? value.ingredient;
-                if (linked) setSelectedIngredient(linked);
+          <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mb: 2 }}>
+            <IngredientAutocomplete
+              value={selectedIngredient}
+              onChange={setSelectedIngredient}
+              onSelect={(ing) =>
+                void api.recordSelection("ingredient", ing.ingredientID)
               }
-              if (value) void api.recordSelection("item", value.itemID);
-            }}
-            filterOptions={(options) => options}
-            loading={searchQuery.isLoading}
-            noOptionsText={
-              debouncedItemSearch.length < 2
-                ? "Type at least 2 characters"
-                : "No items found"
-            }
-            renderOption={(props, item) => {
-              const { key, ...liProps } = props;
-              return (
-                <li key={item.itemID} {...liProps}>
-                  {item.name}
-                  {brandSuffix(item.brand, item.name)}
-                </li>
-              );
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Preferred brand (optional)"
+              onInputTextChange={setDebouncedIngredientInput}
+              helperText={
+                'Type to search — pick Create "…" to mint a missing ingredient'
+              }
+              sx={{ minWidth: 320, flex: "1 1 320px" }}
+            />
+            <Autocomplete
+              size="small"
+              options={mergedItemOptions}
+              getOptionLabel={(item) => item?.name ?? ""}
+              isOptionEqualToValue={(option, value) =>
+                option?.itemID === value?.itemID
+              }
+              inputValue={itemSearch}
+              onInputChange={(_, value) => setItemSearch(value)}
+              value={selectedItem}
+              onChange={(_, value) => {
+                setSelectedItem(value);
+                // A picked brand auto-fills the ingredient when the item is
+                // linked — the line binds both keys.
+                if (value && !selectedIngredient) {
+                  const linked = value.householdIngredient ?? value.ingredient;
+                  if (linked) setSelectedIngredient(linked);
+                }
+                if (value) void api.recordSelection("item", value.itemID);
+              }}
+              filterOptions={(options) => options}
+              loading={searchQuery.isLoading}
+              noOptionsText={
+                mergedItemOptions.length > 0
+                  ? ""
+                  : selectedIngredient && debouncedItemSearch.length < 2
+                    ? "No linked items yet — type at least 2 characters to search the whole catalog"
+                    : debouncedItemSearch.length < 2
+                      ? "Type at least 2 characters"
+                      : "No items found"
+              }
+              renderOption={(props, item) => {
+                const { key, ...liProps } = props;
+                return (
+                  <li key={item.itemID} {...liProps}>
+                    {item.name}
+                    {brandSuffix(item.brand, item.name)}
+                  </li>
+                );
+              }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Preferred brand (optional)"
+                  size="small"
+                />
+              )}
+              sx={{ minWidth: 300, flex: "1 1 300px" }}
+            />
+            {selectedItem && (
+              <Chip
                 size="small"
+                color="primary"
+                variant="outlined"
+                label={`Brand: ${brandItemLabel(selectedItem)}`}
+                onDelete={() => {
+                  setSelectedItem(null);
+                  setItemSearch("");
+                }}
               />
             )}
-            sx={{ minWidth: 300, flex: "1 1 300px" }}
-          />
-          {selectedItem && (
-            <Chip
+            <TextField
               size="small"
-              color="primary"
-              variant="outlined"
-              label={`Brand: ${brandItemLabel(selectedItem)}`}
-              onDelete={() => {
-                setSelectedItem(null);
-                setItemSearch("");
-              }}
+              label="Portion"
+              type="number"
+              value={portion}
+              slotProps={{ htmlInput: { min: 0, step: "any" } }}
+              onChange={(e) => setPortion(e.target.value)}
             />
-          )}
-          <TextField
-            size="small"
-            label="Portion"
-            type="number"
-            value={portion}
-            slotProps={{ htmlInput: { min: 0, step: "any" } }}
-            onChange={(e) => setPortion(e.target.value)}
-          />
-          <TextField
-            size="small"
-            label="Unit"
-            value={unit}
-            onChange={(e) => setUnit(e.target.value)}
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={isOptional}
-                onChange={(e) => setIsOptional(e.target.checked)}
-              />
-            }
-            label="Optional"
-          />
-          <Button
-            variant="contained"
-            onClick={handleAddItem}
-            disabled={
-              (!selectedIngredient && !selectedItem) ||
-              portion === "" ||
-              Number(portion) <= 0
-            }
-          >
-            Add Ingredient
-          </Button>
-        </Box>
+            <TextField
+              size="small"
+              label="Unit"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+            />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={isOptional}
+                  onChange={(e) => setIsOptional(e.target.checked)}
+                />
+              }
+              label="Optional"
+            />
+            <Button
+              variant="contained"
+              onClick={handleAddItem}
+              disabled={
+                (!selectedIngredient && !selectedItem) ||
+                portion === "" ||
+                Number(portion) <= 0
+              }
+            >
+              Add Ingredient
+            </Button>
+          </Box>
         )}
 
         {addItemMutation.error && (
@@ -897,70 +997,80 @@ export default function RecipeDetailPage() {
               </TableHead>
               <TableBody>
                 {(recipeItemsQuery.data ?? []).map((recipeItem) => (
-                  <Fragment key={recipeItem.recipeItemID ?? `add-${recipeItemLabel(recipeItem)}`}>
-                  <TableRow>
-                    <TableCell>
-                      {fmtQty(recipeItem.quantity)}{" "}
-                      {recipeItem.unitOfMeasure ?? ""}
-                    </TableCell>
-                    <TableCell>
-                      {recipeItemLabel(recipeItem)}
-                      {recipeItem.deltaKind && (
-                        <DeltaBadge label={deltaBadgeLabel(recipeItem.deltaKind)} />
-                      )}
-                    </TableCell>
-                    <TableCell>{recipeItem.isOptional ? "Yes" : "No"}</TableCell>
-                    <TableCell>
-                      {(recipeItem.recipeItemID ?? 0) > 0 && !!me?.household && (
-                        <Button
-                          size="small"
-                          onClick={() =>
-                            setTweakItemId(
-                              tweakItemId === recipeItem.recipeItemID
-                                ? null
-                                : (recipeItem.recipeItemID ?? null)
-                            )
-                          }
-                        >
-                          Tweak
-                        </Button>
-                      )}
-                      {isAdmin && (view === "canonical" || !delta) && (
-                        <Button
-                          size="small"
-                          color="error"
-                          onClick={() =>
-                            removeItemMutation.mutate(recipeItem)
-                          }
-                        >
-                          Remove
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  {tweakItemId === recipeItem.recipeItemID &&
-                    (recipeItem.recipeItemID ?? 0) > 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4} sx={{ py: 0.5 }}>
-                          <ItemTweakEditor
-                            item={recipeItem}
-                            existing={draftForLine(
-                              draft.items,
-                              recipeItem.recipeItemID ?? 0
-                            )}
-                            units={unitsQuery.data ?? []}
-                            onApply={(row) => {
-                              setDraft((d) => ({
-                                ...d,
-                                items: upsertItemDraft(d.items, row),
-                              }));
-                              setTweakItemId(null);
-                            }}
-                            onCancel={() => setTweakItemId(null)}
+                  <Fragment
+                    key={
+                      recipeItem.recipeItemID ??
+                      `add-${recipeItemLabel(recipeItem)}`
+                    }
+                  >
+                    <TableRow>
+                      <TableCell>
+                        {fmtQty(recipeItem.quantity)}{" "}
+                        {recipeItem.unitOfMeasure ?? ""}
+                      </TableCell>
+                      <TableCell>
+                        {recipeItemLabel(recipeItem)}
+                        {recipeItem.deltaKind && (
+                          <DeltaBadge
+                            label={deltaBadgeLabel(recipeItem.deltaKind)}
                           />
-                        </TableCell>
-                      </TableRow>
-                    )}
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {recipeItem.isOptional ? "Yes" : "No"}
+                      </TableCell>
+                      <TableCell>
+                        {(recipeItem.recipeItemID ?? 0) > 0 &&
+                          !!me?.household && (
+                            <Button
+                              size="small"
+                              onClick={() =>
+                                setTweakItemId(
+                                  tweakItemId === recipeItem.recipeItemID
+                                    ? null
+                                    : (recipeItem.recipeItemID ?? null),
+                                )
+                              }
+                            >
+                              Tweak
+                            </Button>
+                          )}
+                        {isAdmin && (view === "canonical" || !delta) && (
+                          <Button
+                            size="small"
+                            color="error"
+                            onClick={() =>
+                              removeItemMutation.mutate(recipeItem)
+                            }
+                          >
+                            Remove
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                    {tweakItemId === recipeItem.recipeItemID &&
+                      (recipeItem.recipeItemID ?? 0) > 0 && (
+                        <TableRow>
+                          <TableCell colSpan={4} sx={{ py: 0.5 }}>
+                            <ItemTweakEditor
+                              item={recipeItem}
+                              existing={draftForLine(
+                                draft.items,
+                                recipeItem.recipeItemID ?? 0,
+                              )}
+                              units={unitsQuery.data ?? []}
+                              onApply={(row) => {
+                                setDraft((d) => ({
+                                  ...d,
+                                  items: upsertItemDraft(d.items, row),
+                                }));
+                                setTweakItemId(null);
+                              }}
+                              onCancel={() => setTweakItemId(null)}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      )}
                   </Fragment>
                 ))}
               </TableBody>
@@ -986,98 +1096,113 @@ export default function RecipeDetailPage() {
         </Typography>
 
         {isAdmin && (
-        <>
-        <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mb: 2 }}>
-          <FormControl size="small" sx={{ minWidth: 160 }}>
-            <InputLabel id="step-position-label">Position</InputLabel>
-            <Select
-              labelId="step-position-label"
-              label="Position"
-              value={stepPosition}
-              onChange={(e) => setStepPosition(e.target.value)}
-            >
-              <MenuItem value="beginning">At the beginning</MenuItem>
-              {canonicalSteps
-                .filter((s) => s.recipeStepID !== editingStepId)
-                .map((s) => (
-                  <MenuItem key={s.recipeStepID} value={`after-${s.recipeStepID}`}>
-                    After step {s.stepNumber}
-                  </MenuItem>
-                ))}
-              <MenuItem value="end">At the end</MenuItem>
-            </Select>
-          </FormControl>
-          <TextField
-            size="small"
-            label="Instruction"
-            sx={{ flexGrow: 1, minWidth: 260 }}
-            value={instruction}
-            onChange={(e) => setInstruction(e.target.value)}
-          />
-          <Button
-            variant="contained"
-            onClick={handleSaveStep}
-            disabled={instruction.trim() === "" || saveStepsMutation.isPending}
-          >
-            {editingStepId === null ? "Add Step" : "Save Step"}
-          </Button>
-          {editingStepId !== null && (
-            <Button onClick={resetStepForm}>Cancel</Button>
-          )}
-        </Box>
-        <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mb: 2, alignItems: "center" }}>
-          <TextField
-            size="small"
-            label="Duration (min)"
-            type="number"
-            value={stepDuration}
-            onChange={(e) => setStepDuration(e.target.value)}
-            helperText="Feeds the event timeline"
-          />
-          <FormControl size="small" sx={{ minWidth: 140 }}>
-            <InputLabel id="step-type-label">Step Type</InputLabel>
-            <Select
-              labelId="step-type-label"
-              label="Step Type"
-              value={stepType}
-              onChange={(e) => setStepType(e.target.value)}
-            >
-              <MenuItem value="">
-                <em>None</em>
-              </MenuItem>
-              {["prep", "cook", "rest", "wait", "serve", "other"].map((t) => (
-                <MenuItem key={t} value={t}>
-                  {t}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={stepPassive}
-                onChange={(e) => setStepPassive(e.target.checked)}
+          <>
+            <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mb: 2 }}>
+              <FormControl size="small" sx={{ minWidth: 160 }}>
+                <InputLabel id="step-position-label">Position</InputLabel>
+                <Select
+                  labelId="step-position-label"
+                  label="Position"
+                  value={stepPosition}
+                  onChange={(e) => setStepPosition(e.target.value)}
+                >
+                  <MenuItem value="beginning">At the beginning</MenuItem>
+                  {canonicalSteps
+                    .filter((s) => s.recipeStepID !== editingStepId)
+                    .map((s) => (
+                      <MenuItem
+                        key={s.recipeStepID}
+                        value={`after-${s.recipeStepID}`}
+                      >
+                        After step {s.stepNumber}
+                      </MenuItem>
+                    ))}
+                  <MenuItem value="end">At the end</MenuItem>
+                </Select>
+              </FormControl>
+              <TextField
+                size="small"
+                label="Instruction"
+                sx={{ flexGrow: 1, minWidth: 260 }}
+                value={instruction}
+                onChange={(e) => setInstruction(e.target.value)}
               />
-            }
-            label="Passive (hands-free)"
-          />
-          <TextField
-            size="small"
-            label="Depends On Step"
-            type="number"
-            value={stepDependsOn}
-            onChange={(e) => setStepDependsOn(e.target.value)}
-            helperText="Defaults to previous step"
-          />
-          <TextField
-            size="small"
-            label="Appliance"
-            value={stepAppliance}
-            onChange={(e) => setStepAppliance(e.target.value)}
-            helperText='e.g. "oven", "stovetop"'
-          />
-        </Box>
-        </>
+              <Button
+                variant="contained"
+                onClick={handleSaveStep}
+                disabled={
+                  instruction.trim() === "" || saveStepsMutation.isPending
+                }
+              >
+                {editingStepId === null ? "Add Step" : "Save Step"}
+              </Button>
+              {editingStepId !== null && (
+                <Button onClick={resetStepForm}>Cancel</Button>
+              )}
+            </Box>
+            <Box
+              sx={{
+                display: "flex",
+                gap: 2,
+                flexWrap: "wrap",
+                mb: 2,
+                alignItems: "center",
+              }}
+            >
+              <TextField
+                size="small"
+                label="Duration (min)"
+                type="number"
+                value={stepDuration}
+                onChange={(e) => setStepDuration(e.target.value)}
+                helperText="Feeds the event timeline"
+              />
+              <FormControl size="small" sx={{ minWidth: 140 }}>
+                <InputLabel id="step-type-label">Step Type</InputLabel>
+                <Select
+                  labelId="step-type-label"
+                  label="Step Type"
+                  value={stepType}
+                  onChange={(e) => setStepType(e.target.value)}
+                >
+                  <MenuItem value="">
+                    <em>None</em>
+                  </MenuItem>
+                  {["prep", "cook", "rest", "wait", "serve", "other"].map(
+                    (t) => (
+                      <MenuItem key={t} value={t}>
+                        {t}
+                      </MenuItem>
+                    ),
+                  )}
+                </Select>
+              </FormControl>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={stepPassive}
+                    onChange={(e) => setStepPassive(e.target.checked)}
+                  />
+                }
+                label="Passive (hands-free)"
+              />
+              <TextField
+                size="small"
+                label="Depends On Step"
+                type="number"
+                value={stepDependsOn}
+                onChange={(e) => setStepDependsOn(e.target.value)}
+                helperText="Defaults to previous step"
+              />
+              <TextField
+                size="small"
+                label="Appliance"
+                value={stepAppliance}
+                onChange={(e) => setStepAppliance(e.target.value)}
+                helperText='e.g. "oven", "stovetop"'
+              />
+            </Box>
+          </>
         )}
 
         {saveStepsMutation.error && (
@@ -1126,7 +1251,9 @@ export default function RecipeDetailPage() {
                 sx={{ minWidth: { xs: 0, sm: 180 } }}
               >
                 {[
-                  step.durationMinutes != null ? `${step.durationMinutes}m` : null,
+                  step.durationMinutes != null
+                    ? `${step.durationMinutes}m`
+                    : null,
                   step.stepType,
                   step.isPassive ? "passive" : null,
                   step.appliance,
@@ -1139,7 +1266,9 @@ export default function RecipeDetailPage() {
                   size="small"
                   onClick={() =>
                     setTweakStepId(
-                      tweakStepId === step.recipeStepID ? null : step.recipeStepID
+                      tweakStepId === step.recipeStepID
+                        ? null
+                        : step.recipeStepID,
                     )
                   }
                 >

@@ -1049,3 +1049,16 @@ VALUES (
     (SELECT unit_id FROM inventory.unit WHERE name = 'gram' LIMIT 1),
     sqlc.arg(created_by)
 );
+
+-- name: ItemsByIngredient :many
+-- Reverse lookup for the ingredient-aware pickers (LEN-240): items linked
+-- to one ingredient via the catalog link, visibility-scoped like search.
+-- Small by construction (one ingredient links dozens of items at most),
+-- so a plain name-ordered scan needs no pagination machinery.
+SELECT *
+FROM inventory.item
+WHERE (status = 'approved' OR submitted_by_user_id = $1)
+  AND deprecated_at IS NULL
+  AND ingredient_id = sqlc.arg(ingredient_id)::bigint
+ORDER BY name, item_id
+LIMIT sqlc.arg('limit')::int;

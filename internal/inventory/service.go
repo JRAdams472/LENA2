@@ -1109,6 +1109,26 @@ func (s *Service) SelectItemCandidates(ctx context.Context, word, phrase string,
 	return out, nil
 }
 
+// ItemsByIngredient is the reverse lookup behind the ingredient-aware item
+// pickers (LEN-240): catalog rows linked to one ingredient, visibility-scoped
+// like search. Small by construction — one ingredient links dozens of items
+// at most — so a single bounded name-ordered scan needs no paging.
+func (s *Service) ItemsByIngredient(ctx context.Context, userID, ingredientID int64, limit int32) ([]Item, error) {
+	rows, err := s.q.ItemsByIngredient(ctx, sqlc.ItemsByIngredientParams{
+		SubmittedByUserID: pgtype.Int8{Int64: userID, Valid: true},
+		IngredientID:      ingredientID,
+		Limit:             limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("items by ingredient: %w", domainerr.FromStorage(err))
+	}
+	items := make([]Item, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, toItem(row))
+	}
+	return items, nil
+}
+
 // CountSearchItems returns the un-paged match count for the same visibility,
 // term, and brand filters as SearchItems.
 func (s *Service) CountSearchItems(ctx context.Context, userID int64, term string, brandID *int64, includeDeprecated bool) (int64, error) {

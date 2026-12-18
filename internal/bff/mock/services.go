@@ -1481,6 +1481,21 @@ func (mr *MockItemReaderMockRecorder) IngredientPortionsBatch(ctx, ingredientIDs
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IngredientPortionsBatch", reflect.TypeOf((*MockItemReader)(nil).IngredientPortionsBatch), ctx, ingredientIDs)
 }
 
+// ItemsByIngredient mocks base method.
+func (m *MockItemReader) ItemsByIngredient(ctx context.Context, userID, ingredientID int64, limit int32) ([]inventory.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ItemsByIngredient", ctx, userID, ingredientID, limit)
+	ret0, _ := ret[0].([]inventory.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ItemsByIngredient indicates an expected call of ItemsByIngredient.
+func (mr *MockItemReaderMockRecorder) ItemsByIngredient(ctx, userID, ingredientID, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ItemsByIngredient", reflect.TypeOf((*MockItemReader)(nil).ItemsByIngredient), ctx, userID, ingredientID, limit)
+}
+
 // ListAllergens mocks base method.
 func (m *MockItemReader) ListAllergens(ctx context.Context) ([]inventory.Allergen, error) {
 	m.ctrl.T.Helper()
@@ -3416,6 +3431,21 @@ func (m *MockInventoryService) IngredientPortionsBatch(ctx context.Context, ingr
 func (mr *MockInventoryServiceMockRecorder) IngredientPortionsBatch(ctx, ingredientIDs any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IngredientPortionsBatch", reflect.TypeOf((*MockInventoryService)(nil).IngredientPortionsBatch), ctx, ingredientIDs)
+}
+
+// ItemsByIngredient mocks base method.
+func (m *MockInventoryService) ItemsByIngredient(ctx context.Context, userID, ingredientID int64, limit int32) ([]inventory.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ItemsByIngredient", ctx, userID, ingredientID, limit)
+	ret0, _ := ret[0].([]inventory.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ItemsByIngredient indicates an expected call of ItemsByIngredient.
+func (mr *MockInventoryServiceMockRecorder) ItemsByIngredient(ctx, userID, ingredientID, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ItemsByIngredient", reflect.TypeOf((*MockInventoryService)(nil).ItemsByIngredient), ctx, userID, ingredientID, limit)
 }
 
 // ListAllergenSuggestions mocks base method.

@@ -115,6 +115,7 @@ type ItemReader interface {
 	SearchImportableItems(ctx context.Context, term string, limit int32) ([]inventory.ImportableItem, error)
 	MaterializeImportableItem(ctx context.Context, batchID, fdcID int64, by string) (int64, error)
 	SearchItems(ctx context.Context, userID int64, term string, brandID *int64, rank inventory.RankParams, sort string, desc bool, includeDeprecated bool, limit, offset int32) ([]inventory.Item, error)
+	ItemsByIngredient(ctx context.Context, userID, ingredientID int64, limit int32) ([]inventory.Item, error)
 	CountSearchItems(ctx context.Context, userID int64, term string, brandID *int64, includeDeprecated bool) (int64, error)
 	MatchItemIDs(ctx context.Context, term string, userID int64) ([]int64, error)
 	MatchItemIDsByBrand(ctx context.Context, brandID int64, userID int64) ([]int64, error)
