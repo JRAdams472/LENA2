@@ -68,6 +68,32 @@ type NutritionCoverage struct {
 	CoveredMassGrams     float64
 	TotalMassGrams       float64
 	UnknownMassLineCount int
+	// Unmeasurable identifies each line whose mass could not be determined,
+	// by index into the input slice, with a machine-readable reason category.
+	// UnknownMassLineCount is len(Unmeasurable); the count field predates the
+	// detail and stays for schema compatibility.
+	Unmeasurable []UnmeasurableLine
+}
+
+// Unmeasurable reason categories — stable strings clients use to pick the
+// corrective action they present.
+const (
+	// UnmeasurableCountNoWeight marks count-unit lines whose item carries
+	// neither a portion gram weight nor a net weight to bridge through.
+	UnmeasurableCountNoWeight = "count_unit_without_weight"
+	// UnmeasurableVolumeNoConversion marks volume lines with no portion
+	// bridge into mass.
+	UnmeasurableVolumeNoConversion = "volume_unit_without_conversion"
+	// UnmeasurableIncompatible covers everything else — incompatible unit
+	// kinds or missing metadata.
+	UnmeasurableIncompatible = "incompatible_units"
+)
+
+// UnmeasurableLine identifies one input line whose mass could not be
+// determined, by position in the caller's line slice.
+type UnmeasurableLine struct {
+	LineIndex int
+	Reason    string
 }
 
 // Fraction returns the covered share of measurable mass. Empty inputs and
@@ -91,10 +117,14 @@ func MassCoverage(
 	units map[int64]NutritionUnit,
 ) NutritionCoverage {
 	var out NutritionCoverage
-	for _, line := range lines {
+	for i, line := range lines {
 		grams, ok := lineMassGrams(line, items, units)
 		if !ok {
 			out.UnknownMassLineCount++
+			out.Unmeasurable = append(out.Unmeasurable, UnmeasurableLine{
+				LineIndex: i,
+				Reason:    unmeasurableReason(line, items, units),
+			})
 			continue
 		}
 		out.TotalMassGrams += grams
@@ -109,6 +139,36 @@ func MassCoverage(
 		}
 	}
 	return out
+}
+
+// unmeasurableReason classifies why a line resisted gram conversion. The
+// classification mirrors convertToBasis's terminal branches without
+// duplicating its math: count and volume lines fail for want of a weight
+// bridge (portion row or net weight), everything else is a genuinely
+// incompatible or unknown unit pairing.
+func unmeasurableReason(line NutritionLine, items map[int64]NutritionItem, units map[int64]NutritionUnit) string {
+	src, ok := units[line.UnitID]
+	if !ok {
+		return UnmeasurableIncompatible
+	}
+	item, itemOK := items[line.ItemID]
+	portionForUnit := itemOK && item.PortionGrams[strings.ToLower(src.Name)] > 0
+	switch src.Kind {
+	case "count":
+		// Count lines bridge through a unit-matched portion, the default
+		// portion, or net weight — none present means no weight at all.
+		if !portionForUnit &&
+			!(itemOK && item.DefaultPortionGrams != nil && *item.DefaultPortionGrams > 0) &&
+			!(itemOK && item.NetWeight != nil && *item.NetWeight > 0) {
+			return UnmeasurableCountNoWeight
+		}
+	case "volume":
+		// Volume lines only bridge through a unit-matched portion row.
+		if !portionForUnit {
+			return UnmeasurableVolumeNoConversion
+		}
+	}
+	return UnmeasurableIncompatible
 }
 
 // lineMassGrams expresses a consumed line in grams by reusing the nutrient

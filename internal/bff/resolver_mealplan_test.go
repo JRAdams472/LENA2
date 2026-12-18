@@ -231,6 +231,55 @@ func TestResolver_MealPlan_Nutrition_Happy(t *testing.T) {
 	assert.InDelta(t, 5.0, entries[1].Amount(), 0.0001)
 }
 
+// TestResolver_RecipeNutrition_UnmeasurableLines drives a count-unit
+// ingredient line with no weight bridge through the recipe nutrition path
+// and asserts the unmeasurable detail resolves the ingredient's display
+// name, quantity, unit and reason category.
+func TestResolver_RecipeNutrition_UnmeasurableLines(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	rec := mock.NewMockRecipeService(ctrl)
+	inv := mock.NewMockInventoryService(ctrl)
+	mp := mock.NewMockMealPlanService(ctrl)
+	r := &Resolver{MealPlanService: mp, InventoryService: inv, RecipeService: rec}
+
+	rec.EXPECT().GetRecipeByID(gomock.Any(), int64(20)).Return(recipe.Recipe{
+		RecipeID: 20, Name: "Peppercorn Chicken", Servings: mealPlanPtrInt32(2),
+	}, nil)
+	rec.EXPECT().ListRecipeItemsByRecipes(gomock.Any(), []int64{20}).Return([]recipe.RecipeItem{
+		{RecipeID: 20, IngredientID: mealPlanPtrInt64(90), Quantity: 4, UnitID: 12},
+	}, nil)
+	rec.EXPECT().ListRecipeDeltas(gomock.Any(), gomock.Any(), []int64{20}).Return(nil, nil)
+
+	inv.EXPECT().GetIngredientsByIDs(gomock.Any(), gomock.Any()).Return([]inventory.Ingredient{
+		{IngredientID: 90, Name: "chicken breast"},
+	}, nil)
+	inv.EXPECT().IngredientNutrientsBatch(gomock.Any(), gomock.Any()).Return(map[int64][]inventory.IngredientNutrient{
+		90: {{NutrientID: 1, Name: "Protein", Unit: "g", Amount: 23, BasisQuantity: 100, BasisUnitID: 3}},
+	}, nil)
+	inv.EXPECT().IngredientPortionsBatch(gomock.Any(), gomock.Any()).Return(map[int64][]inventory.IngredientPortion{}, nil)
+	inv.EXPECT().ListFoodNutrientsByItems(gomock.Any(), gomock.Any()).Return(nil, nil)
+	inv.EXPECT().GetItemsByIDs(gomock.Any(), gomock.Any()).Return(nil, nil)
+	one := 1.0
+	inv.EXPECT().ListUnits(gomock.Any()).Return([]inventory.Unit{
+		{UnitID: 3, Name: "gram", Kind: "weight", ToBaseFactor: &one},
+		{UnitID: 12, Name: "each", Kind: "count"},
+	}, nil)
+
+	res, err := r.RecipeNutrition(mealPlanCtx(), struct{ RecipeID graphql.ID }{RecipeID: "20"})
+	require.NoError(t, err)
+	require.NotNil(t, res)
+
+	comp := res.Completeness()
+	require.NotNil(t, comp)
+	assert.Equal(t, int32(1), comp.UnknownMassLineCount())
+	lines := comp.UnmeasurableLines()
+	require.Len(t, lines, 1)
+	assert.Equal(t, "chicken breast", lines[0].Name())
+	assert.Equal(t, "each", lines[0].Unit())
+	assert.InDelta(t, 2.0, lines[0].Quantity(), 0.0001) // per-serving: 4 count / 2 servings
+	assert.Equal(t, mealplan.UnmeasurableCountNoWeight, lines[0].Reason())
+}
+
 func TestResolver_MealPlan_CreateMealPlan_Happy(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	mp := mock.NewMockMealPlanService(ctrl)

@@ -101,6 +101,7 @@ const completeNutrition = {
     totalMassGrams: 640,
     fraction: 1,
     unknownMassLineCount: 0,
+    unmeasurableLines: [],
   },
   warnings: [],
 };
@@ -173,6 +174,10 @@ describe("RecipeCardDialog", () => {
           totalMassGrams: 640,
           fraction: 0.625,
           unknownMassLineCount: 2,
+          unmeasurableLines: [
+            { name: "chicken breast", quantity: 2, unit: "each", reason: "count_unit_without_weight" },
+            { name: "heavy cream", quantity: 0.5, unit: "cup", reason: "volume_unit_without_conversion" },
+          ],
         },
         warnings: ["cannot convert \"teaspoon\" (volume) to \"gram\" (weight) for item 12; nutrient contribution skipped"],
       },
@@ -183,6 +188,13 @@ describe("RecipeCardDialog", () => {
     expect(indicator).toHaveTextContent("Partial nutrition");
     expect(indicator).toHaveTextContent("63% of measurable ingredient weight is covered");
     expect(indicator).toHaveTextContent("2 ingredient lines couldn't be measured");
+    // The unmeasurable lines are named, with quantities and corrective actions —
+    // the user never guesses which lines need portion data.
+    const list = screen.getByTestId("recipe-card-nutrition-unmeasurable");
+    expect(list).toHaveTextContent("2 each — chicken breast");
+    expect(list).toHaveTextContent("add a portion weight or net weight");
+    expect(list).toHaveTextContent("0.5 cup — heavy cream");
+    expect(list).toHaveTextContent("add a portion weight");
     expect(
       screen.getByText("Some count or volume lines need portion weights before they can be counted")
     ).toBeInTheDocument();
@@ -199,6 +211,7 @@ describe("RecipeCardDialog", () => {
           totalMassGrams: 0,
           fraction: 0,
           unknownMassLineCount: 0,
+          unmeasurableLines: [],
         },
         warnings: [],
       },

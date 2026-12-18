@@ -82,6 +82,7 @@ const recipeNutrition = {
     totalMassGrams: 500,
     fraction: 1,
     unknownMassLineCount: 0,
+    unmeasurableLines: [],
   },
   warnings: [],
 };
