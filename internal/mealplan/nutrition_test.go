@@ -191,3 +191,60 @@ func TestMassCoverage(t *testing.T) {
 		assert.Zero(t, coverage.UnknownMassLineCount)
 	})
 }
+
+func TestMassCoverage_UnmeasurableLines(t *testing.T) {
+	units := map[int64]NutritionUnit{
+		1: {Name: "gram", Kind: "weight", ToBaseFactor: f64(1)},
+		3: {Name: "cup", Kind: "volume", ToBaseFactor: f64(236.588)},
+		4: {Name: "each", Kind: "count"},
+	}
+
+	t.Run("count line without any weight bridge names the index and reason", func(t *testing.T) {
+		coverage := MassCoverage(
+			[]NutritionLine{
+				{ItemID: 1, Quantity: 100, UnitID: 1}, // measurable
+				{ItemID: 2, Quantity: 3, UnitID: 4},   // count, no net weight, no portions
+			},
+			nil,
+			map[int64]NutritionItem{2: {UnitID: 1}},
+			units,
+		)
+		assert.Equal(t, 1, coverage.UnknownMassLineCount)
+		require.Len(t, coverage.Unmeasurable, 1)
+		assert.Equal(t, 1, coverage.Unmeasurable[0].LineIndex)
+		assert.Equal(t, UnmeasurableCountNoWeight, coverage.Unmeasurable[0].Reason)
+	})
+
+	t.Run("volume line without a portion bridge reports volume reason", func(t *testing.T) {
+		coverage := MassCoverage(
+			[]NutritionLine{{ItemID: 2, Quantity: 1, UnitID: 3}},
+			nil,
+			map[int64]NutritionItem{2: {UnitID: 1}},
+			units,
+		)
+		require.Len(t, coverage.Unmeasurable, 1)
+		assert.Equal(t, UnmeasurableVolumeNoConversion, coverage.Unmeasurable[0].Reason)
+	})
+
+	t.Run("count line with a mismatched portion row is still unmeasurable", func(t *testing.T) {
+		coverage := MassCoverage(
+			[]NutritionLine{{ItemID: 2, Quantity: 2, UnitID: 4}},
+			nil,
+			map[int64]NutritionItem{2: {UnitID: 1, PortionGrams: map[string]float64{"slice": 30}}},
+			units,
+		)
+		require.Len(t, coverage.Unmeasurable, 1)
+		// A portion row exists but not for this unit — no weight bridge applies.
+		assert.Equal(t, UnmeasurableCountNoWeight, coverage.Unmeasurable[0].Reason)
+	})
+
+	t.Run("measurable count line reports nothing", func(t *testing.T) {
+		coverage := MassCoverage(
+			[]NutritionLine{{ItemID: 2, Quantity: 2, UnitID: 4}},
+			nil,
+			map[int64]NutritionItem{2: {UnitID: 1, NetWeight: f64(120)}},
+			units,
+		)
+		assert.Empty(t, coverage.Unmeasurable)
+	})
+}

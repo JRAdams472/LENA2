@@ -283,6 +283,7 @@ describe("api client: recipes", () => {
             totalMassGrams: 240,
             fraction: 0.75,
             unknownMassLineCount: 1,
+            unmeasurableLines: [],
           },
           warnings: ["1 line skipped"],
         },
@@ -299,6 +300,7 @@ describe("api client: recipes", () => {
       totalMassGrams: 240,
       fraction: 0.75,
       unknownMassLineCount: 1,
+      unmeasurableLines: [],
     });
     expect(nutrition.warnings).toEqual(["1 line skipped"]);
   });

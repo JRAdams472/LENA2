@@ -1889,6 +1889,22 @@ type NutritionCompleteness {
   totalMassGrams: Float!
   fraction: Float!
   unknownMassLineCount: Int!
+  # The specific lines whose mass could not be determined — the identity
+  # behind unknownMassLineCount, so clients can name names instead of
+  # making the user guess which ingredients need portion data.
+  unmeasurableLines: [UnmeasurableNutritionLine!]!
+}
+
+# UnmeasurableNutritionLine identifies one ingredient line that resisted
+# gram conversion, with a machine-readable reason category:
+# count_unit_without_weight (count line, no portion/net weight bridge),
+# volume_unit_without_conversion (volume line, no portion bridge), or
+# incompatible_units (anything else).
+type UnmeasurableNutritionLine {
+  name: String!
+  quantity: Float!
+  unit: String!
+  reason: String!
 }
 
 type NutritionSummary {

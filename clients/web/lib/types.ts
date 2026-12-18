@@ -285,6 +285,17 @@ export interface NutritionCompleteness {
   totalMassGrams: number;
   fraction: number;
   unknownMassLineCount: number;
+  unmeasurableLines: UnmeasurableNutritionLine[];
+}
+
+// One ingredient line whose mass could not be determined. Reason is a
+// backend category: count_unit_without_weight, volume_unit_without_conversion,
+// or incompatible_units.
+export interface UnmeasurableNutritionLine {
+  name: string;
+  quantity: number;
+  unit: string;
+  reason: string;
 }
 
 export interface NutritionTotals {

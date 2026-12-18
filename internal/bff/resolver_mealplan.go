@@ -198,7 +198,7 @@ func (r *Resolver) RecipeNutrition(ctx context.Context, args struct{ RecipeID gr
 	items = recipe.ApplyDelta(items, nil, deltas[recipeID]).Items
 
 	if rec.Servings == nil || *rec.Servings <= 0 {
-		return newNutritionTotalsResolver(nil, []string{"recipe has no serving count; per-serving nutrition unavailable"}, mealplan.NutritionCoverage{}), nil
+		return newNutritionTotalsResolver(nil, []string{"recipe has no serving count; per-serving nutrition unavailable"}, mealplan.NutritionCoverage{}, nil), nil
 	}
 	scale := float64(*rec.Servings)
 	lines := make([]planLine, 0, len(items))
@@ -354,7 +354,7 @@ func (r *Resolver) nutritionForLines(ctx context.Context, u currentuser.User, li
 		itemLines = append(itemLines, planLine{itemID: &itemID, unitID: l.unitID, qty: l.qty})
 	}
 
-	nutrientsByItem, itemMeta, unitMeta, err := r.nutritionInputs(ctx, itemLines)
+	nutrientsByItem, itemMeta, unitMeta, itemNames, err := r.nutritionInputs(ctx, itemLines)
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +407,44 @@ func (r *Resolver) nutritionForLines(ctx context.Context, u currentuser.User, li
 	totals, warnings := mealplan.AggregateNutrition(nutritionLines, nutrientsByItem, itemMeta, unitMeta)
 	warnings = append(resolveWarnings, warnings...)
 	coverage := mealplan.MassCoverage(nutritionLines, nutrientsByItem, itemMeta, unitMeta)
-	return newNutritionTotalsResolver(totals, warnings, coverage), nil
+
+	// Resolve each unmeasurable line back to its display identity: the
+	// ingredient name when the line is ingredient-keyed (virtual negative
+	// IDs map back through virtualIngredients), else the catalog item name.
+	unmeasurable := make([]*unmeasurableLineResolver, 0, len(coverage.Unmeasurable))
+	for _, um := range coverage.Unmeasurable {
+		if um.LineIndex < 0 || um.LineIndex >= len(itemLines) {
+			continue
+		}
+		l := itemLines[um.LineIndex]
+		name := ""
+		if l.ingredientID != nil {
+			if in, ok := ingredients[*l.ingredientID]; ok {
+				name = in.Name
+			}
+		}
+		if name == "" && l.itemID != nil {
+			if *l.itemID < 0 {
+				if ingredientID, ok := virtualIngredients[*l.itemID]; ok {
+					if in, ok := ingredients[ingredientID]; ok {
+						name = in.Name
+					}
+				}
+			} else {
+				name = itemNames[*l.itemID]
+			}
+		}
+		if name == "" {
+			name = "ingredient line"
+		}
+		unmeasurable = append(unmeasurable, &unmeasurableLineResolver{
+			name:     name,
+			quantity: l.qty,
+			unit:     unitMeta[l.unitID].Name,
+			reason:   um.Reason,
+		})
+	}
+	return newNutritionTotalsResolver(totals, warnings, coverage, unmeasurable), nil
 }
 
 // planRecipes batch-loads the recipes and recipe items referenced by a
@@ -474,7 +511,7 @@ func (r *Resolver) representativeItemForIngredient(ctx context.Context, househol
 
 // nutritionInputs batch-loads the nutrient rows, item metadata, and unit
 // factors the aggregation needs for the given expansion lines.
-func (r *Resolver) nutritionInputs(ctx context.Context, lines []planLine) (map[int64][]mealplan.NutrientBasis, map[int64]mealplan.NutritionItem, map[int64]mealplan.NutritionUnit, error) {
+func (r *Resolver) nutritionInputs(ctx context.Context, lines []planLine) (map[int64][]mealplan.NutrientBasis, map[int64]mealplan.NutritionItem, map[int64]mealplan.NutritionUnit, map[int64]string, error) {
 	itemIDSet := make(map[int64]bool)
 	for _, l := range lines {
 		if l.itemID != nil {
@@ -489,10 +526,11 @@ func (r *Resolver) nutritionInputs(ctx context.Context, lines []planLine) (map[i
 
 	nutrientsByItem := make(map[int64][]mealplan.NutrientBasis)
 	itemMeta := make(map[int64]mealplan.NutritionItem)
+	itemNames := make(map[int64]string)
 	if len(itemIDs) > 0 {
 		nutrients, err := r.InventoryService.ListFoodNutrientsByItems(ctx, itemIDs)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		for _, n := range nutrients {
 			nutrientsByItem[n.ItemID] = append(nutrientsByItem[n.ItemID], mealplan.NutrientBasis{
@@ -506,21 +544,22 @@ func (r *Resolver) nutritionInputs(ctx context.Context, lines []planLine) (map[i
 		}
 		invItems, err := r.InventoryService.GetItemsByIDs(ctx, itemIDs)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		for _, it := range invItems {
 			itemMeta[it.ItemID] = mealplan.NutritionItem{UnitID: it.UnitID, NetWeight: it.NetWeight}
+			itemNames[it.ItemID] = it.Name
 		}
 	}
 	unitList, err := r.InventoryService.ListUnits(ctx)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	unitMeta := make(map[int64]mealplan.NutritionUnit, len(unitList))
 	for _, un := range unitList {
 		unitMeta[un.UnitID] = mealplan.NutritionUnit{Name: un.Name, Kind: un.Kind, ToBaseFactor: un.ToBaseFactor}
 	}
-	return nutrientsByItem, itemMeta, unitMeta, nil
+	return nutrientsByItem, itemMeta, unitMeta, itemNames, nil
 }
 
 // CreateMealPlan creates a new meal plan for the current household.
@@ -1277,7 +1316,14 @@ func (r *nutritionResolver) Unit() string { return r.nutrition.Unit }
 func (r *nutritionResolver) Amount() float64 { return r.nutrition.Amount }
 
 // nutritionCompletenessResolver resolves ingredient-mass coverage metadata.
-type nutritionCompletenessResolver struct{ coverage mealplan.NutritionCoverage }
+type nutritionCompletenessResolver struct {
+	coverage     mealplan.NutritionCoverage
+	unmeasurable []*unmeasurableLineResolver
+}
+
+func (r *nutritionCompletenessResolver) UnmeasurableLines() []*unmeasurableLineResolver {
+	return r.unmeasurable
+}
 
 func (r *nutritionCompletenessResolver) CoveredMassGrams() float64 {
 	return r.coverage.CoveredMassGrams
@@ -1301,13 +1347,28 @@ type nutritionTotalsResolver struct {
 	completeness *nutritionCompletenessResolver
 }
 
-func newNutritionTotalsResolver(totals []mealplan.NutrientTotal, warnings []string, coverage mealplan.NutritionCoverage) *nutritionTotalsResolver {
+func newNutritionTotalsResolver(totals []mealplan.NutrientTotal, warnings []string, coverage mealplan.NutritionCoverage, unmeasurable []*unmeasurableLineResolver) *nutritionTotalsResolver {
 	out := make([]*nutritionResolver, 0, len(totals))
 	for _, t := range totals {
 		out = append(out, &nutritionResolver{nutrition: nutrition{Name: t.Name, Unit: t.Unit, Amount: t.Amount}})
 	}
-	return &nutritionTotalsResolver{entries: out, warnings: warnings, completeness: &nutritionCompletenessResolver{coverage: coverage}}
+	return &nutritionTotalsResolver{entries: out, warnings: warnings, completeness: &nutritionCompletenessResolver{coverage: coverage, unmeasurable: unmeasurable}}
 }
+
+// unmeasurableLineResolver resolves one ingredient line whose mass could
+// not be determined — enough identity for the client to show exactly which
+// line needs portion data and why.
+type unmeasurableLineResolver struct {
+	name     string
+	quantity float64
+	unit     string
+	reason   string
+}
+
+func (r *unmeasurableLineResolver) Name() string     { return r.name }
+func (r *unmeasurableLineResolver) Quantity() float64 { return r.quantity }
+func (r *unmeasurableLineResolver) Unit() string     { return r.unit }
+func (r *unmeasurableLineResolver) Reason() string   { return r.reason }
 
 func (r *nutritionTotalsResolver) Entries() []*nutritionResolver { return r.entries }
 

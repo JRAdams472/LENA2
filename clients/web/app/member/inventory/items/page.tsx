@@ -731,6 +731,7 @@ export default function ItemsPage() {
               totalMassGrams: 0,
               fraction: 1,
               unknownMassLineCount: 0,
+              unmeasurableLines: [],
             },
             warnings: [],
           }

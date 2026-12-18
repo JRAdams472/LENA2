@@ -80,6 +80,20 @@ function nutritionCaveats(warnings: string[]): string[] {
   return [...caveats];
 }
 
+// The backend reports unmeasurable-line reasons as stable category strings;
+// the panel translates them into the action that would make the line
+// countable.
+function unmeasurableReasonText(reason: string): string {
+  switch (reason) {
+    case "count_unit_without_weight":
+      return "counted in units with no weight on record — add a portion weight or net weight";
+    case "volume_unit_without_conversion":
+      return "measured by volume with no weight conversion — add a portion weight";
+    default:
+      return "units can't be converted to a weight";
+  }
+}
+
 const KEY_NUTRIENTS = ["Protein", "Carbohydrates", "Fat", "Fiber", "Sugar", "Sodium"];
 
 function NutrientRow({ entry, strong = false }: { entry: NutritionEntry; strong?: boolean }) {
@@ -245,6 +259,19 @@ export function NutritionTotalsPanel({
       {partial && (
         <Alert severity="warning" sx={{ my: 1 }} data-testid={`${testIdPrefix}-partial`}>
           Partial nutrition: {coverageText(nutrition)}.
+          {nutrition.completeness.unmeasurableLines.length > 0 && (
+            <Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5 }} data-testid={`${testIdPrefix}-unmeasurable`}>
+              {nutrition.completeness.unmeasurableLines.map((line, i) => (
+                <Typography component="li" variant="body2" key={`${line.name}-${i}`} sx={{ mt: 0.5 }}>
+                  <Box component="span" sx={{ fontWeight: 600 }}>
+                    {formatNutrientAmount(line.quantity)} {line.unit} — {line.name}
+                  </Box>
+                  {": "}
+                  {unmeasurableReasonText(line.reason)}
+                </Typography>
+              ))}
+            </Box>
+          )}
         </Alert>
       )}
       {calories && !hideCaloriesHero && (

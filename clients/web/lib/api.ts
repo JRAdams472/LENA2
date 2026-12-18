@@ -1100,6 +1100,12 @@ interface GqlNutritionTotals {
     totalMassGrams: number;
     fraction: number;
     unknownMassLineCount: number;
+    unmeasurableLines?: {
+      name: string;
+      quantity: number;
+      unit: string;
+      reason: string;
+    }[];
   };
   warnings: string[];
 }
@@ -1116,6 +1122,12 @@ function toNutritionTotals(n: GqlNutritionTotals): NutritionTotals {
       totalMassGrams: n.completeness?.totalMassGrams ?? 0,
       fraction: n.completeness?.fraction ?? 0,
       unknownMassLineCount: n.completeness?.unknownMassLineCount ?? 0,
+      unmeasurableLines: (n.completeness?.unmeasurableLines ?? []).map((l) => ({
+        name: l.name,
+        quantity: l.quantity,
+        unit: l.unit,
+        reason: l.reason,
+      })),
     },
     warnings: n.warnings ?? [],
   };
@@ -4475,7 +4487,7 @@ export const api = {
       `query ($recipeId: ID!) {
         recipeNutrition(recipeId: $recipeId) {
           entries { name unit amount }
-          completeness { coveredMassGrams totalMassGrams fraction unknownMassLineCount }
+          completeness { coveredMassGrams totalMassGrams fraction unknownMassLineCount unmeasurableLines { name quantity unit reason } }
           warnings
         }
       }`,
@@ -5045,7 +5057,7 @@ export const api = {
       `query ($slotId: ID!) {
         mealSlotNutrition(slotId: $slotId) {
           entries { name unit amount }
-          completeness { coveredMassGrams totalMassGrams fraction unknownMassLineCount }
+          completeness { coveredMassGrams totalMassGrams fraction unknownMassLineCount unmeasurableLines { name quantity unit reason } }
           warnings
         }
       }`,
@@ -5087,7 +5099,7 @@ export const api = {
       `query ($mealPlanId: ID!, $dayOfWeek: Int!) {
         mealPlanDayNutrition(mealPlanId: $mealPlanId, dayOfWeek: $dayOfWeek) {
           entries { name unit amount }
-          completeness { coveredMassGrams totalMassGrams fraction unknownMassLineCount }
+          completeness { coveredMassGrams totalMassGrams fraction unknownMassLineCount unmeasurableLines { name quantity unit reason } }
           warnings
         }
       }`,

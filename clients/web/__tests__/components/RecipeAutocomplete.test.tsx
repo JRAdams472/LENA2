@@ -48,6 +48,7 @@ beforeEach(() => {
               totalMassGrams: 400,
               fraction: 1,
               unknownMassLineCount: 0,
+              unmeasurableLines: [],
             },
             warnings: [],
           },
