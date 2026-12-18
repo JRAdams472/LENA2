@@ -17,6 +17,7 @@ import (
 	"github.com/JRAdams472/LENA2/internal/platform/domainerr"
 	"github.com/JRAdams472/LENA2/internal/recipe"
 	"github.com/JRAdams472/LENA2/internal/testutil"
+	"github.com/JRAdams472/LENA2/internal/userprefs"
 )
 
 var errMealPlanBoom = errors.New("mealplan boom")
@@ -329,6 +330,86 @@ func TestResolver_MealPlan_AddMealSlot_Happy(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, recipeRes)
 	assert.Equal(t, graphql.ID("20"), recipeRes.ID())
+}
+
+// TestResolver_MealPlan_AddMealSlot_RecipeUserFields resolves the user-scoped
+// recipe fields through the mutation response path. Regression coverage for
+// the production panic where the mealSlotResolver mutations omitted up/user
+// and isFavorite dereferenced a nil interface.
+func TestResolver_MealPlan_AddMealSlot_RecipeUserFields(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mp := mock.NewMockMealPlanService(ctrl)
+	rec := mock.NewMockRecipeService(ctrl)
+	inv := mock.NewMockInventoryService(ctrl)
+	up := mock.NewMockUserPrefsService(ctrl)
+	r := &Resolver{MealPlanService: mp, RecipeService: rec, InventoryService: inv, UserPrefsService: up}
+
+	recipeID := graphql.ID("20")
+	mp.EXPECT().AddMealSlot(gomock.Any(), gomock.Any(), mealPlanUserID, mealPlanEmail).Return(mealplan.MealSlot{
+		SlotID: 100, MealPlanID: 10, DayOfWeek: 1, MealType: "dinner",
+		RecipeID: mealPlanPtrInt64(20), Servings: mealPlanPtrInt32(2),
+	}, nil)
+
+	res, err := r.AddMealSlot(mealPlanCtx(), struct{ Input addMealSlotInput }{
+		Input: addMealSlotInput{MealPlanID: "10", DayOfWeek: 1, MealType: "dinner", RecipeID: &recipeID},
+	})
+	require.NoError(t, err)
+
+	rec.EXPECT().GetRecipeByID(gomock.Any(), int64(20)).Return(recipe.Recipe{RecipeID: 20, Name: "Pasta"}, nil)
+	recipeRes, err := res.Recipe(mealPlanCtx())
+	require.NoError(t, err)
+	require.NotNil(t, recipeRes)
+
+	// isFavorite must resolve against the calling user — not panic on a nil
+	// service, and not silently query user 0.
+	up.EXPECT().GetRecipeFavorite(gomock.Any(), mealPlanUserID, int64(20)).Return(userprefs.RecipeFavorite{IsFavorite: true}, nil)
+	fav, err := recipeRes.IsFavorite(mealPlanCtx())
+	require.NoError(t, err)
+	assert.True(t, fav)
+
+	rec.EXPECT().GetUserRating(gomock.Any(), mealPlanUserID, int64(20)).Return(recipe.RecipeRating{Rating: 4}, nil)
+	rating, err := recipeRes.MyRating(mealPlanCtx())
+	require.NoError(t, err)
+	require.NotNil(t, rating)
+	assert.Equal(t, int32(4), *rating)
+}
+
+func TestResolver_MealPlan_UpdateMealSlot_RecipeUserFields(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mp := mock.NewMockMealPlanService(ctrl)
+	rec := mock.NewMockRecipeService(ctrl)
+	inv := mock.NewMockInventoryService(ctrl)
+	up := mock.NewMockUserPrefsService(ctrl)
+	r := &Resolver{MealPlanService: mp, RecipeService: rec, InventoryService: inv, UserPrefsService: up}
+
+	recipeID := graphql.ID("20")
+	gomock.InOrder(
+		mp.EXPECT().GetMealSlotByID(gomock.Any(), int64(100), mealPlanUserID).Return(mealplan.MealSlot{
+			SlotID: 100, MealPlanID: 10, DayOfWeek: 1, MealType: "dinner",
+		}, nil),
+		mp.EXPECT().GetMealSlotByID(gomock.Any(), int64(100), mealPlanUserID).Return(mealplan.MealSlot{
+			SlotID: 100, MealPlanID: 10, DayOfWeek: 1, MealType: "dinner", RecipeID: mealPlanPtrInt64(20),
+		}, nil),
+	)
+	mp.EXPECT().UpdateMealSlot(gomock.Any(), int64(100), mealPlanUserID, gomock.Any(), mealPlanEmail).Return(nil)
+
+	input := updateMealSlotInput{RecipeID: graphql.NullID{Set: true, Value: &recipeID}}
+	res, err := r.UpdateMealSlot(mealPlanCtx(), struct {
+		SlotID graphql.ID
+		Input  updateMealSlotInput
+	}{SlotID: "100", Input: input})
+	require.NoError(t, err)
+	require.NotNil(t, res)
+
+	rec.EXPECT().GetRecipeByID(gomock.Any(), int64(20)).Return(recipe.Recipe{RecipeID: 20, Name: "Pasta"}, nil)
+	recipeRes, err := res.Recipe(mealPlanCtx())
+	require.NoError(t, err)
+	require.NotNil(t, recipeRes)
+
+	up.EXPECT().GetRecipeFavorite(gomock.Any(), mealPlanUserID, int64(20)).Return(userprefs.RecipeFavorite{IsFavorite: true}, nil)
+	fav, err := recipeRes.IsFavorite(mealPlanCtx())
+	require.NoError(t, err)
+	assert.True(t, fav)
 }
 
 func TestResolver_MealPlan_RemoveMealSlot_Happy(t *testing.T) {
