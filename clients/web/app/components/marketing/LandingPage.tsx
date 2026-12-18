@@ -1,5 +1,6 @@
 "use client";
 
+import AuthNotice from "@/app/components/AuthNotice";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -132,6 +133,7 @@ export default function LandingPage() {
 
   return (
     <MarketingShell>
+      <AuthNotice />
       {/* Hero — split: message left, real product shot right */}
       <Box
         sx={{
@@ -173,11 +175,22 @@ export default function LandingPage() {
             </Button>
           </Box>
         </Box>
-        <Shot src="/images/dashboard.png" alt="The LENA dashboard: today's meals, pantry suggestions, and household activity" tall />
+        <Shot
+          src="/images/dashboard.png"
+          alt="The LENA dashboard: today's meals, pantry suggestions, and household activity"
+          tall
+        />
       </Box>
 
       {/* Feature sections — alternating text/shot pairs, capped at two */}
-      <Box sx={{ maxWidth: 1120, mx: "auto", px: { xs: 2, md: 4 }, mt: { xs: 8, md: 12 } }}>
+      <Box
+        sx={{
+          maxWidth: 1120,
+          mx: "auto",
+          px: { xs: 2, md: 4 },
+          mt: { xs: 8, md: 12 },
+        }}
+      >
         <Box
           sx={{
             display: "grid",
@@ -190,7 +203,11 @@ export default function LandingPage() {
             <Typography variant="h4" sx={{ fontWeight: 700 }} gutterBottom>
               Plan the week, then let the week run itself
             </Typography>
-            <Typography variant="body1" color="text.secondary" sx={{ maxWidth: "52ch" }}>
+            <Typography
+              variant="body1"
+              color="text.secondary"
+              sx={{ maxWidth: "52ch" }}
+            >
               Drag recipes onto the meal grid, get servings and allergen
               warnings inline, and turn the plan into a grocery list that
               already knows what is in the pantry.
@@ -203,7 +220,10 @@ export default function LandingPage() {
               Meal planning
             </Button>
           </Box>
-          <Shot src="/images/meal-plan-week.png" alt="Seven-day meal plan grid with breakfast, lunch, and dinner rows" />
+          <Shot
+            src="/images/meal-plan-week.png"
+            alt="Seven-day meal plan grid with breakfast, lunch, and dinner rows"
+          />
         </Box>
 
         <Box
@@ -215,15 +235,22 @@ export default function LandingPage() {
             mt: { xs: 8, md: 10 },
           }}
         >
-          <Shot src="/images/grocery-list.png" alt="A grocery list grouped by store aisles with checked items" />
+          <Shot
+            src="/images/grocery-list.png"
+            alt="A grocery list grouped by store aisles with checked items"
+          />
           <Box sx={{ order: { xs: -1, md: 0 } }}>
             <Typography variant="h4" sx={{ fontWeight: 700 }} gutterBottom>
               A grocery list that shops the way you walk
             </Typography>
-            <Typography variant="body1" color="text.secondary" sx={{ maxWidth: "52ch" }}>
+            <Typography
+              variant="body1"
+              color="text.secondary"
+              sx={{ maxWidth: "52ch" }}
+            >
               Items group by your store&apos;s aisles, check off as you go, and
-              restock the pantry on the way home. Split trips between
-              household members and the list stays in sync.
+              restock the pantry on the way home. Split trips between household
+              members and the list stays in sync.
             </Typography>
             <Button
               component={Link}
@@ -237,7 +264,14 @@ export default function LandingPage() {
       </Box>
 
       {/* More of it — compact feature cards */}
-      <Box sx={{ maxWidth: 1120, mx: "auto", px: { xs: 2, md: 4 }, mt: { xs: 8, md: 12 } }}>
+      <Box
+        sx={{
+          maxWidth: 1120,
+          mx: "auto",
+          px: { xs: 2, md: 4 },
+          mt: { xs: 8, md: 12 },
+        }}
+      >
         <Typography variant="h4" sx={{ fontWeight: 700 }} gutterBottom>
           The rest of the kitchen
         </Typography>
@@ -278,14 +312,25 @@ export default function LandingPage() {
       </Box>
 
       {/* A typical week */}
-      <Box sx={{ maxWidth: 1120, mx: "auto", px: { xs: 2, md: 4 }, mt: { xs: 8, md: 12 } }}>
+      <Box
+        sx={{
+          maxWidth: 1120,
+          mx: "auto",
+          px: { xs: 2, md: 4 },
+          mt: { xs: 8, md: 12 },
+        }}
+      >
         <Typography variant="h4" sx={{ fontWeight: 700 }} gutterBottom>
           A typical week
         </Typography>
         <Box
           sx={{
             display: "grid",
-            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "repeat(4, 1fr)" },
+            gridTemplateColumns: {
+              xs: "1fr",
+              sm: "1fr 1fr",
+              lg: "repeat(4, 1fr)",
+            },
             gap: 3,
             mt: 3,
           }}
@@ -323,7 +368,14 @@ export default function LandingPage() {
       </Box>
 
       {/* Privacy strip */}
-      <Box sx={{ maxWidth: 1120, mx: "auto", px: { xs: 2, md: 4 }, mt: { xs: 8, md: 12 } }}>
+      <Box
+        sx={{
+          maxWidth: 1120,
+          mx: "auto",
+          px: { xs: 2, md: 4 },
+          mt: { xs: 8, md: 12 },
+        }}
+      >
         <Paper
           variant="outlined"
           sx={{ p: { xs: 3, md: 4 }, bgcolor: "background.paper" }}
@@ -331,10 +383,14 @@ export default function LandingPage() {
           <Typography variant="h5" sx={{ fontWeight: 700 }} gutterBottom>
             Your kitchen&apos;s data stays yours
           </Typography>
-          <Typography variant="body1" color="text.secondary" sx={{ maxWidth: "65ch" }}>
+          <Typography
+            variant="body1"
+            color="text.secondary"
+            sx={{ maxWidth: "65ch" }}
+          >
             Dot can run against a local model on your own hardware, so pantry
-            contents and dietary notes never have to leave the house. The
-            cloud model is opt-in, and you choose per feature.
+            contents and dietary notes never have to leave the house. The cloud
+            model is opt-in, and you choose per feature.
           </Typography>
           <Button
             component={Link}
@@ -347,7 +403,14 @@ export default function LandingPage() {
       </Box>
 
       {/* CTA band */}
-      <Box sx={{ maxWidth: 1120, mx: "auto", px: { xs: 2, md: 4 }, mt: { xs: 8, md: 12 } }}>
+      <Box
+        sx={{
+          maxWidth: 1120,
+          mx: "auto",
+          px: { xs: 2, md: 4 },
+          mt: { xs: 8, md: 12 },
+        }}
+      >
         <Paper
           sx={{
             p: { xs: 4, md: 6 },
