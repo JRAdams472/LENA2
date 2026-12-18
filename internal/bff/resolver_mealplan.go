@@ -1365,10 +1365,10 @@ type unmeasurableLineResolver struct {
 	reason   string
 }
 
-func (r *unmeasurableLineResolver) Name() string     { return r.name }
+func (r *unmeasurableLineResolver) Name() string      { return r.name }
 func (r *unmeasurableLineResolver) Quantity() float64 { return r.quantity }
-func (r *unmeasurableLineResolver) Unit() string     { return r.unit }
-func (r *unmeasurableLineResolver) Reason() string   { return r.reason }
+func (r *unmeasurableLineResolver) Unit() string      { return r.unit }
+func (r *unmeasurableLineResolver) Reason() string    { return r.reason }
 
 func (r *nutritionTotalsResolver) Entries() []*nutritionResolver { return r.entries }
 
