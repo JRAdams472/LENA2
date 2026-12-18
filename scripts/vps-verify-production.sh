@@ -150,6 +150,103 @@ for svc in api web; do
   fi
 done
 
+# == Deploy correctness (LEN-243) ==
+# The health checks above pass on a half-applied deploy — containers can be
+# perfectly healthy running last release's images. These checks catch the
+# failure chain an actual production deploy hit: stale checkout -> wrong or
+# partially-updated pins -> containers never recreated -> migrations that
+# correctly report "no change" because the new files are not in the
+# checkout. Verification ordering mirrors the deploy ordering: checkout
+# first, pins second, running images third.
+echo "== deploy correctness: checkout, .env pins, image provenance =="
+
+# 1. Checkout freshness. ls-remote is read-only — no fetch mutation, no
+# reliance on possibly-stale local refs. A deploy verification runs
+# immediately after the deploy, when HEAD must equal origin/main exactly.
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  ok 'deploy root is a git work tree'
+  head_branch=$(git symbolic-ref --short -q HEAD 2>/dev/null || true)
+  if [ -z "$head_branch" ]; then
+    bad 'deploy checkout is on a detached HEAD — run: git checkout main && git branch --set-upstream-to=origin/main main'
+  else
+    upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)
+    if [ -z "$upstream" ]; then
+      bad "deploy checkout branch '$head_branch' has no upstream — plain git pull fails with 'no tracking information'; run: git branch --set-upstream-to=origin/main $head_branch"
+    else
+      ok "deploy checkout tracks $upstream"
+    fi
+  fi
+
+  remote_sha=$(git ls-remote origin main 2>/dev/null | awk 'NR==1 {print $1}')
+  head_sha=$(git rev-parse HEAD 2>/dev/null || echo unknown)
+  if [ -z "$remote_sha" ]; then
+    bad 'could not reach origin to compare the checkout — network or credentials problem'
+  else
+    if [ "$head_sha" = "$remote_sha" ]; then
+      ok 'deploy checkout matches origin/main'
+    else
+      bad "deploy checkout is stale — HEAD $head_sha != origin/main $remote_sha; the git pull never happened (or main moved since the deploy started). Run: git fetch origin && git merge --ff-only origin/main, then redeploy"
+    fi
+  fi
+
+  dirty=$(git status --porcelain --untracked-files=no 2>/dev/null || true)
+  if [ -z "$dirty" ]; then
+    ok 'deploy checkout has no modified tracked files'
+  else
+    bad "deploy checkout has local modifications that can block the next pull: $dirty"
+  fi
+else
+  bad 'deploy root is not a git work tree — deploy correctness cannot be verified'
+fi
+
+# 2. Pin coherence: the .env image pins must equal the image references the
+# running containers were actually created from. This single comparison
+# catches both halves of the classic failure — a pin edited wrong AND a
+# correct pin the containers were never recreated for.
+env_file=.env
+if [ -f "$env_file" ]; then
+  ok '.env exists in the deploy checkout'
+  for svc in api web; do
+    c=${CID[$svc]:-}
+    [ -n "$c" ] || continue
+    upper=$(printf '%s' "$svc" | tr '[:lower:]' '[:upper:]')
+    pin=$(awk -F= -v key="LENA_${upper}_IMAGE" '$1 == key {sub(/^[^=]*=/, ""); print; exit}' "$env_file" 2>/dev/null | tr -d '' | xargs 2>/dev/null || true)
+    running=$("${DOCKER[@]}" inspect "$c" --format '{{.Config.Image}}' 2>/dev/null || echo unknown)
+    if [ -z "$pin" ]; then
+      bad ".env has no LENA_${upper}_IMAGE pin — compose falls back to a mutable or wrong reference"
+      continue
+    fi
+    if [ "$pin" = "$running" ]; then
+      ok "$svc running container matches the .env pin"
+    else
+      bad "$svc pin/running mismatch — .env pins [$pin] but the container runs [$running]: either the pin is wrong or the container was never recreated after the pin was fixed. Run the compose pull + up sequence for $svc"
+    fi
+  done
+else
+  bad '.env missing from the deploy checkout — pins cannot be verified'
+fi
+
+# 3. Image provenance: published images carry the OCI revision label (the
+# commit sha they were built from, via docker/metadata-action). A coherent
+# deploy runs images built from the same commit the checkout sits on.
+for svc in api web; do
+  c=${CID[$svc]:-}
+  [ -n "$c" ] || continue
+  img=$("${DOCKER[@]}" inspect "$c" --format '{{.Image}}' 2>/dev/null || echo unknown)
+  revision=$("${DOCKER[@]}" inspect "$img" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2>/dev/null || true)
+  if [ -z "$revision" ]; then
+    info "$svc image carries no revision label — provenance cannot be compared (pre-label build?)"
+    continue
+  fi
+  if [ -n "${head_sha:-}" ] && [ "$head_sha" != 'unknown' ]; then
+    if [ "$revision" = "$head_sha" ]; then
+      ok "$svc image was built from the checkout commit"
+    else
+      bad "$svc image provenance mismatch — image built from $revision but the checkout is at $head_sha: pins and checkout belong to different releases"
+    fi
+  fi
+done
+
 optional=$( \
   "${DOCKER[@]}" ps -a \
     --filter "label=com.docker.compose.project=$PROJECT" \
