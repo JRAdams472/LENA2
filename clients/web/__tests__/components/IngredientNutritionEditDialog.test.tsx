@@ -49,6 +49,7 @@ function harness() {
         open
         onClose={onClose}
         onSaved={onSaved}
+        defaultMode="manual"
       />
     </QueryClientProvider>
   );
@@ -145,5 +146,96 @@ describe("IngredientNutritionEditDialog (LEN-234)", () => {
     expect(saveCall).toBeTruthy();
     const vars = JSON.parse((saveCall![1] as RequestInit).body as string).variables;
     expect(vars.entries).toEqual([]);
+  });
+});
+
+function copyHarness(items: object[] = []) {
+  mockFetch.mockReset();
+  mockFetch.mockImplementation((_, init) => {
+    const body = JSON.parse((init as RequestInit).body as string);
+    if (body.query.includes("attachIngredientNutrition")) {
+      return Promise.resolve(gql({ attachIngredientNutrition: 7 }));
+    }
+    if (body.query.includes("nutrientTypes")) {
+      return Promise.resolve(gql({ nutrientTypes }));
+    }
+    if (body.query.includes("items")) {
+      return Promise.resolve(gql({ items: { items, pageInfo: { hasNextPage: false } } }));
+    }
+    return Promise.resolve(gql({}));
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const onClose = jest.fn();
+  const onSaved = jest.fn();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <IngredientNutritionEditDialog
+        ingredient={ingredient}
+        open
+        onClose={onClose}
+        onSaved={onSaved}
+      />
+    </QueryClientProvider>
+  );
+  return { onClose, onSaved };
+}
+
+const catalogItems = [
+  { id: "101", name: "Manischewitz Matzo Meal", brand: "Manischewitz", upc: "072700000987" },
+  { id: "102", name: "Yehuda Matzo Meal", brand: "Yehuda Matzos", upc: "073490125027" },
+];
+
+describe("copy-from-product mode", () => {
+  it("opens in copy mode by default with a product search field", () => {
+    copyHarness(catalogItems);
+    expect(screen.getByLabelText("Search your products")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save nutrition" })).not.toBeInTheDocument();
+  });
+
+  it("lists matching products and copies nutrition on pick", async () => {
+    const { onSaved } = copyHarness(catalogItems);
+    expect(await screen.findByText("Manischewitz Matzo Meal")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Manischewitz Matzo Meal"));
+    expect(await screen.findByText(/7 nutrient values copied onto matzo meal/)).toBeInTheDocument();
+    const attachCall = mockFetch.mock.calls.find((c) =>
+      JSON.parse((c[1] as RequestInit).body as string).query.includes("attachIngredientNutrition")
+    );
+    expect(attachCall).toBeDefined();
+    const vars = JSON.parse((attachCall![1] as RequestInit).body as string).variables;
+    expect(vars).toEqual({ itemId: "101", ingredientId: "42" });
+    expect(onSaved).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+  });
+
+  it("switches to manual rows via the toggle and back", async () => {
+    copyHarness(catalogItems);
+    fireEvent.click(screen.getByRole("button", { name: "Enter manually instead" }));
+    expect(await screen.findByLabelText("Nutrient")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save nutrition" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Copy from a product instead" }));
+    expect(await screen.findByLabelText("Search your products")).toBeInTheDocument();
+  });
+
+  it("shows a copy error and stays in copy mode when the attach fails", async () => {
+    const { onSaved } = copyHarness(catalogItems);
+    mockFetch.mockImplementation((_, init) => {
+      const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("attachIngredientNutrition")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: { get: () => "application/json" },
+          json: async () => ({ errors: [{ message: "boom" }] }),
+        });
+      }
+      if (body.query.includes("items")) {
+        return Promise.resolve(gql({ items: { items: catalogItems, pageInfo: { hasNextPage: false } } }));
+      }
+      return Promise.resolve(gql({ nutrientTypes }));
+    });
+    expect(await screen.findByText("Manischewitz Matzo Meal")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Manischewitz Matzo Meal"));
+    expect(await screen.findByText(/Could not copy the nutrition data/)).toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 });
