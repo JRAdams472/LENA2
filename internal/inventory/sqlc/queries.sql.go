@@ -110,7 +110,15 @@ func (q *Queries) CountPendingItems(ctx context.Context) (int64, error) {
 const countSearchIngredients = `-- name: CountSearchIngredients :one
 SELECT COUNT(*)
 FROM inventory.ingredient
-WHERE ($1::text IS NULL OR lower(name) LIKE '%' || lower($1) || '%')
+WHERE (
+  $1::text IS NULL
+  OR lower(name) LIKE '%' || lower($1) || '%'
+  OR EXISTS (
+    SELECT 1 FROM inventory.ingredient_alias a
+    WHERE a.ingredient_id = ingredient.ingredient_id
+      AND lower(a.alias) LIKE '%' || lower($1) || '%'
+  )
+)
 `
 
 func (q *Queries) CountSearchIngredients(ctx context.Context, search pgtype.Text) (int64, error) {
@@ -3597,7 +3605,15 @@ func (q *Queries) SearchImportableItems(ctx context.Context, arg SearchImportabl
 const searchIngredients = `-- name: SearchIngredients :many
 SELECT ingredient_id, name, category_id, is_active, created_by, created_at, updated_by, updated_at, default_unit_id
 FROM inventory.ingredient
-WHERE ($1::text IS NULL OR lower(name) LIKE '%' || lower($1) || '%')
+WHERE (
+  $1::text IS NULL
+  OR lower(name) LIKE '%' || lower($1) || '%'
+  OR EXISTS (
+    SELECT 1 FROM inventory.ingredient_alias a
+    WHERE a.ingredient_id = ingredient.ingredient_id
+      AND lower(a.alias) LIKE '%' || lower($1) || '%'
+  )
+)
 ORDER BY
   CASE WHEN $2::text = 'name' AND $3::bool THEN name END DESC NULLS LAST,
   CASE WHEN $2::text = 'name' AND NOT $3::bool THEN name END ASC NULLS LAST,
@@ -3608,8 +3624,16 @@ ORDER BY
       SELECT 1 FROM unnest($6::text[]) t
       WHERE position(lower(t) in lower(name)) > 0
     ) THEN 2
-    WHEN ingredient_id = ANY($7::bigint[]) THEN 3
-    ELSE 4
+    WHEN EXISTS (
+      SELECT 1 FROM unnest($6::text[]) t
+      WHERE EXISTS (
+        SELECT 1 FROM inventory.ingredient_alias a
+        WHERE a.ingredient_id = ingredient.ingredient_id
+          AND position(lower(t) in lower(a.alias)) > 0
+      )
+    ) THEN 3
+    WHEN ingredient_id = ANY($7::bigint[]) THEN 4
+    ELSE 5
   END,
   array_position($4::bigint[], ingredient_id),
   array_position($5::bigint[], ingredient_id),
@@ -3633,6 +3657,9 @@ type SearchIngredientsParams struct {
 
 // Engagement-ranked ingredient browse/search — same tier pattern as
 // SearchItems minus favorites (ingredients have no favorite store).
+// LEN-241: the text match consults ingredient_alias too (EXISTS, so no
+// JOIN fanout and no duplicate rows); within the text tiers exact-name
+// hits outrank alias-only hits.
 func (q *Queries) SearchIngredients(ctx context.Context, arg SearchIngredientsParams) ([]InventoryIngredient, error) {
 	rows, err := q.db.Query(ctx, searchIngredients,
 		arg.Search,
