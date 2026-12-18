@@ -694,7 +694,7 @@ func (r *Resolver) AddMealSlot(ctx context.Context, args struct{ Input addMealSl
 			EntityID:   *slot.RecipeID,
 		})
 	}
-	return &mealSlotResolver{mp: r.MealPlanService, inv: r.InventoryService, rec: r.RecipeService, slot: slot, as: r.allergySrc(u)}, nil
+	return &mealSlotResolver{mp: r.MealPlanService, inv: r.InventoryService, rec: r.RecipeService, up: r.UserPrefsService, user: u, slot: slot, as: r.allergySrc(u)}, nil
 }
 
 // updateMealSlotItemInput is one slot line in an UpdateMealSlot items
@@ -889,7 +889,7 @@ func (r *Resolver) UpdateMealSlot(ctx context.Context, args struct {
 			EntityID:   *slot.RecipeID,
 		})
 	}
-	return &mealSlotResolver{mp: r.MealPlanService, inv: r.InventoryService, rec: r.RecipeService, slot: updated, as: r.allergySrc(u)}, nil
+	return &mealSlotResolver{mp: r.MealPlanService, inv: r.InventoryService, rec: r.RecipeService, up: r.UserPrefsService, user: u, slot: updated, as: r.allergySrc(u)}, nil
 }
 
 // RemoveMealSlot removes a slot from a meal plan.
