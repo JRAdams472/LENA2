@@ -5,10 +5,16 @@ import { ThemeProvider, createTheme } from "@mui/material/styles";
 // enabled in this app.
 import "@mui/material/themeCssVarsAugmentation";
 import CssBaseline from "@mui/material/CssBaseline";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  MutationCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { ApiError } from "@/lib/api";
+import { displayMessage, reportError } from "@/lib/reportError";
+import ErrorSnackbarHost from "@/app/components/ErrorSnackbarHost";
 import { googleOAuthConfigured } from "@/lib/oauth";
 import { AuthProvider } from "@/app/auth/AuthProvider";
 import SilentReAuth from "@/app/auth/SilentReAuth";
@@ -171,7 +177,7 @@ const theme = createTheme({
         root: ({ theme }) => ({
           transition: theme.transitions.create(
             ["background-color", "transform", "box-shadow", "border-color"],
-            { duration: theme.transitions.duration.shortest }
+            { duration: theme.transitions.duration.shortest },
           ),
           "&:active": { transform: "scale(0.98)" },
         }),
@@ -188,8 +194,19 @@ const theme = createTheme({
   },
 });
 
-function makeQueryClient() {
+export function makeQueryClient() {
   return new QueryClient({
+    // LEN-242: every mutation failure surfaces a snackbar unless the
+    // mutation carries its own onError — those already handle (or
+    // deliberately absorb) the failure. Before this, a rejected mutation
+    // produced zero user feedback: the click simply appeared to do
+    // nothing.
+    mutationCache: new MutationCache({
+      onError: (error, _vars, _ctx, mutation) => {
+        if (mutation.options.onError) return;
+        reportError(displayMessage(error));
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -214,6 +231,7 @@ export default function Providers({ children }: { children: ReactNode }) {
           <CssBaseline />
           {googleEnabled && <SilentReAuth />}
           {children}
+          <ErrorSnackbarHost />
         </ThemeProvider>
       </QueryClientProvider>
     </AuthProvider>
@@ -221,6 +239,8 @@ export default function Providers({ children }: { children: ReactNode }) {
 
   if (!googleEnabled) return tree;
   return (
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>{tree}</GoogleOAuthProvider>
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+      {tree}
+    </GoogleOAuthProvider>
   );
 }

@@ -53,7 +53,7 @@ interface AuthContextValue {
     provider: string,
     code: string,
     nonce?: string,
-    codeVerifier?: string
+    codeVerifier?: string,
   ) => Promise<void>;
   signOut: () => void;
 }
@@ -198,11 +198,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const token = useSyncExternalStore(
     tokenStore.subscribe,
     tokenStore.getSnapshot,
-    () => null
+    () => null,
   );
   const tokenRef = useRef<string | null>(token);
   const [isRestoring, setIsRestoring] = useState(
-    () => !token && hasSessionHint()
+    () => !token && hasSessionHint(),
   );
   // The display identity normally derives from the token or its stored
   // snapshot; a restored session may hydrate it via the me query *after*
@@ -220,7 +220,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const legacy = getLegacyRefreshToken();
     const bundle = await refreshSessionRequest(
       legacy ?? undefined,
-      DEVICE
+      DEVICE,
     ).catch(() => null);
     if (!bundle) return false;
     // The rotated credential now lives in the refresh cookie; the legacy
@@ -244,7 +244,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const announce = opts?.announce ?? true;
       const userInfo = (() => {
         const payload = decodeJwtPayload(credential);
-        return payload?.email ? { email: payload.email, sub: payload.sub } : null;
+        return payload?.email
+          ? { email: payload.email, sub: payload.sub }
+          : null;
       })();
       // Exchange the provider credential for a LENA session; on any
       // failure (sessions disabled, network, server error) the credential
@@ -266,15 +268,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (announce) setJustSignedIn(true);
         });
     },
-    []
+    [],
   );
 
   // OAuth provider sign-in: the authorization code exchanges for a
   // session server-side, then `me` hydrates the display identity (a
   // code carries no readable claims).
   const signInWithProvider = useCallback(
-    async (provider: string, code: string, nonce?: string, codeVerifier?: string) => {
-      const bundle = await createProviderSession(provider, code, nonce, DEVICE, codeVerifier);
+    async (
+      provider: string,
+      code: string,
+      nonce?: string,
+      codeVerifier?: string,
+    ) => {
+      const bundle = await createProviderSession(
+        provider,
+        code,
+        nonce,
+        DEVICE,
+        codeVerifier,
+      );
       setSessionHint(true);
       tokenStore.setToken(bundle.accessToken);
       setJustSignedIn(true);
@@ -285,10 +298,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUserOverride(u);
       }
     },
-    []
+    [],
   );
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback((reason?: "expired") => {
     setSessionHint(false);
     void revokeSession();
     persistUser(null);
@@ -296,6 +309,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setJustSignedIn(false);
     tokenRef.current = null;
     tokenStore.setToken(null);
+    // Automatic sign-outs (401 after a failed refresh) carry the expired
+    // reason — the landing page reads the flag and explains why the user
+    // is suddenly signed out, instead of the session dying in silence.
+    if (reason === "expired") {
+      window.sessionStorage.setItem("lena_auth_notice", "session_expired");
+    }
     // Leave member chrome immediately — staying mounted flashes a stale
     // member page while guards re-run. Scoped to /member so an automatic
     // sign-out (401) can never interrupt the OAuth callback or marketing
@@ -310,7 +329,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Read storage on each call so requests fired before the store
     // subscription settles still send the persisted token.
     setAuthTokenGetter(() => tokenStore.getSnapshot());
-    setOnUnauthorized(signOut);
+    setOnUnauthorized(() => signOut("expired"));
     setSessionRefresher(refreshSessionNow);
   }, [signOut, refreshSessionNow]);
 
