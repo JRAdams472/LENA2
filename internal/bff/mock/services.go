@@ -1954,6 +1954,20 @@ func (mr *MockIngredientLinkerMockRecorder) ResolveItemLinkReview(ctx, itemID, i
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResolveItemLinkReview", reflect.TypeOf((*MockIngredientLinker)(nil).ResolveItemLinkReview), ctx, itemID, ingredientID, by)
 }
 
+// SetIngredientNutrients mocks base method.
+func (m *MockIngredientLinker) SetIngredientNutrients(ctx context.Context, ingredientID int64, entries []inventory.NutrientEntry, by string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetIngredientNutrients", ctx, ingredientID, entries, by)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetIngredientNutrients indicates an expected call of SetIngredientNutrients.
+func (mr *MockIngredientLinkerMockRecorder) SetIngredientNutrients(ctx, ingredientID, entries, by any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetIngredientNutrients", reflect.TypeOf((*MockIngredientLinker)(nil).SetIngredientNutrients), ctx, ingredientID, entries, by)
+}
+
 // SetItemIngredient mocks base method.
 func (m *MockIngredientLinker) SetItemIngredient(ctx context.Context, itemID int64, ingredientID *int64, by string) error {
 	m.ctrl.T.Helper()
@@ -3893,6 +3907,20 @@ func (m *MockInventoryService) SetIngredientAllergen(ctx context.Context, ingred
 func (mr *MockInventoryServiceMockRecorder) SetIngredientAllergen(ctx, ingredientID, allergenID, kind, by any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetIngredientAllergen", reflect.TypeOf((*MockInventoryService)(nil).SetIngredientAllergen), ctx, ingredientID, allergenID, kind, by)
+}
+
+// SetIngredientNutrients mocks base method.
+func (m *MockInventoryService) SetIngredientNutrients(ctx context.Context, ingredientID int64, entries []inventory.NutrientEntry, by string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetIngredientNutrients", ctx, ingredientID, entries, by)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetIngredientNutrients indicates an expected call of SetIngredientNutrients.
+func (mr *MockInventoryServiceMockRecorder) SetIngredientNutrients(ctx, ingredientID, entries, by any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetIngredientNutrients", reflect.TypeOf((*MockInventoryService)(nil).SetIngredientNutrients), ctx, ingredientID, entries, by)
 }
 
 // SetItemAllergen mocks base method.

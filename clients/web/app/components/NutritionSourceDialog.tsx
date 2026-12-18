@@ -18,6 +18,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { api } from "@/lib/api";
 import { Ingredient, Item } from "@/lib/types";
+import IngredientNutritionEditDialog from "./IngredientNutritionEditDialog";
 
 // NutritionSourceDialog is the guided popup of LEN-230 P3: when a member
 // mints an ingredient the USDA archives can't nourish, this dialog offers
@@ -54,6 +55,9 @@ function NutritionSourceBody({
   const [attaching, setAttaching] = useState<number | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Manual entry (LEN-234): the no-matches branch's last resort opens the
+  // nutrient window; a successful save there closes this dialog too.
+  const [manualOpen, setManualOpen] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
@@ -112,11 +116,16 @@ function NutritionSourceBody({
                   <CircularProgress size={28} />
                 </Box>
               ) : (query.data ?? []).length === 0 ? (
-                <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
-                  No products match. You can add the product in Inventory first,
-                  or skip — the ingredient simply won&apos;t contribute nutrition
-                  until data is linked.
-                </Typography>
+                <Box sx={{ py: 3, textAlign: "center" }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    No products match. You can add the product in Inventory first,
+                    enter the nutrition facts yourself, or skip — the ingredient
+                    simply won&apos;t contribute nutrition until data is linked.
+                  </Typography>
+                  <Button variant="outlined" size="small" onClick={() => setManualOpen(true)}>
+                    Enter nutrition manually
+                  </Button>
+                </Box>
               ) : (
                 <List dense disablePadding>
                   {(query.data ?? []).map((item) => (
@@ -141,6 +150,12 @@ function NutritionSourceBody({
           </>
         )}
       </DialogContent>
+      <IngredientNutritionEditDialog
+        ingredient={ingredient}
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        onSaved={onClose}
+      />
       <DialogActions>
         {copied !== null ? (
           <Button onClick={onClose} variant="contained">

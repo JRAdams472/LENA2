@@ -383,6 +383,7 @@ Ingredients (generic, unbranded):
 - `mergeIngredient(fromId: ID!, intoId: ID!): Boolean!` (`@admin`) — repoints every FK to `intoId`, then deactivates `fromId` (the dedupe safety valve)
 - `setItemIngredient(itemId: ID!, ingredientId: ID): Boolean!` (`@admin`) — catalog-level item→ingredient link; null clears
 - `attachIngredientNutrition(itemId: ID!, ingredientId: ID!): Int!` — member-facing guided nutrition sourcing (LEN-233): copies the item's gram-denominated nutrient rows onto the ingredient normalized to per-100g with item provenance (never overwriting existing rows), writes the catalog link with `member_guided` provenance, returns rows copied
+- `setIngredientNutrients(ingredientId: ID!, entries: [ItemNutrientEntryInput!]!): Ingredient!` — manual nutrient entry (LEN-234): replaces the ingredient's panel atomically with hand-entered per-100g rows (empty entries clear); member-facing per the same provenance-stamped precedent
 - `setHouseholdItemIngredient(itemId: ID!, ingredientId: ID): Boolean!` — household override of the catalog link; null clears; wins over `item.ingredient_id` everywhere
 
 `Item.ingredient` is the catalog link; `Item.householdIngredient` is the override-aware resolved view. `itemId` is optional on `RecipeItemInput`, `AddMealSlotItemInput`, `EventRecipeItemInput`, and `AddGroceryItemInput` — all accept `ingredientId`, and at least one of the two is required.

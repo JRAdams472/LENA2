@@ -149,6 +149,9 @@ export default function RecipeDetailPage() {
     queryKey: ["recipe-nutrition", recipeId],
     queryFn: () => api.getRecipeNutrition(recipeId),
     enabled: nutritionOpen && !Number.isNaN(recipeId),
+    // Lines mutate server-side the moment they're added — the app-wide
+    // 30s default staleTime would serve the pre-edit numbers on reopen.
+    staleTime: 0,
   });
 
   const groupsQuery = useQuery({

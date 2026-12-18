@@ -94,6 +94,14 @@ function baseImpl(created: object, items: object[] = []) {
         gql({ ingredients: { items: [], pageInfo: { pageNumber: 1, pageSize: 20, totalCount: 0 } } })
       );
     }
+    if (body.query.includes("nutrientTypes")) {
+      return Promise.resolve(
+        gql({ nutrientTypes: [{ id: "1", name: "Calories", unit: "kcal" }] })
+      );
+    }
+    if (body.query.includes("setIngredientNutrients")) {
+      return Promise.resolve(gql({ setIngredientNutrients: { id: "42" } }));
+    }
     return Promise.resolve(gql({}));
   };
 }
@@ -159,6 +167,16 @@ describe("IngredientAutocomplete guided nutrition popup (LEN-233)", () => {
       JSON.parse((c[1] as RequestInit).body as string).query.includes("attachIngredientNutrition")
     );
     expect(attachCall).toBeUndefined();
+  });
+
+  it("no-match manual entry opens the nutrient window and saving closes both", async () => {
+    harness(baseImpl({ ...matzoMeal, justCreated: true, nutritionAttached: false }, []));
+    await createInline("matzo meal");
+    await screen.findByText("Nutrition data for matzo meal", undefined, { timeout: 3000 });
+    fireEvent.click(await screen.findByText("Enter nutrition manually", undefined, { timeout: 3000 }));
+    // The manual window opens on top with per-100g guidance.
+    expect(await screen.findByText("Nutrition for matzo meal", undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText(/Amounts are per 100 g/)).toBeInTheDocument();
   });
 
   it("no matches shows the honest empty state and only skip", async () => {

@@ -297,6 +297,21 @@ func (mr *MockQuerierMockRecorder) CreateIngredient(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateIngredient", reflect.TypeOf((*MockQuerier)(nil).CreateIngredient), ctx, arg)
 }
 
+// CreateIngredientNutrient mocks base method.
+func (m *MockQuerier) CreateIngredientNutrient(ctx context.Context, arg sqlc.CreateIngredientNutrientParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateIngredientNutrient", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateIngredientNutrient indicates an expected call of CreateIngredientNutrient.
+func (mr *MockQuerierMockRecorder) CreateIngredientNutrient(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateIngredientNutrient", reflect.TypeOf((*MockQuerier)(nil).CreateIngredientNutrient), ctx, arg)
+}
+
 // CreateItem mocks base method.
 func (m *MockQuerier) CreateItem(ctx context.Context, arg sqlc.CreateItemParams) (sqlc.InventoryItem, error) {
 	m.ctrl.T.Helper()
@@ -459,6 +474,20 @@ func (m *MockQuerier) DeleteIngredientAllergen(ctx context.Context, arg sqlc.Del
 func (mr *MockQuerierMockRecorder) DeleteIngredientAllergen(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteIngredientAllergen", reflect.TypeOf((*MockQuerier)(nil).DeleteIngredientAllergen), ctx, arg)
+}
+
+// DeleteIngredientNutrients mocks base method.
+func (m *MockQuerier) DeleteIngredientNutrients(ctx context.Context, ingredientID int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteIngredientNutrients", ctx, ingredientID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteIngredientNutrients indicates an expected call of DeleteIngredientNutrients.
+func (mr *MockQuerierMockRecorder) DeleteIngredientNutrients(ctx, ingredientID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteIngredientNutrients", reflect.TypeOf((*MockQuerier)(nil).DeleteIngredientNutrients), ctx, ingredientID)
 }
 
 // DeleteIngredientRefsAisle mocks base method.

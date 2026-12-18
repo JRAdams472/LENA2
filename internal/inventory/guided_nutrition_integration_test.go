@@ -165,3 +165,95 @@ func TestGuidedNutritionIntegration(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+// Manual nutrient entry (LEN-230 P4): the last-resort write path replaces
+// the ingredient's panel atomically with per-100g hand-curated rows.
+func TestSetIngredientNutrientsIntegration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test")
+	}
+	ctx := context.Background()
+	svc, pool := newIntegrationServiceWithPool(t, ctx)
+
+	mkIng := func(name string) int64 {
+		ing, _, err := svc.GetOrCreateIngredient(ctx, name, nil, nil, itBy)
+		require.NoError(t, err)
+		return ing.IngredientID
+	}
+	readAmounts := func(ingID int64) map[int64]float64 {
+		rows, err := pool.Query(ctx,
+			`SELECT nutrient_id, amount FROM inventory.ingredient_nutrient WHERE ingredient_id = $1`, ingID)
+		require.NoError(t, err)
+		defer rows.Close()
+		out := map[int64]float64{}
+		for rows.Next() {
+			var id int64
+			var amt float64
+			require.NoError(t, rows.Scan(&id, &amt))
+			out[id] = amt
+		}
+		return out
+	}
+	cal, err := svc.CreateNutrientType(ctx, "IT Manual Calories", "kcal")
+	require.NoError(t, err)
+	protein, err := svc.CreateNutrientType(ctx, "IT Manual Protein", "g")
+	require.NoError(t, err)
+
+	t.Run("writes a per-100g panel with hand-curated provenance", func(t *testing.T) {
+		ingID := mkIng("it manual spice blend")
+		require.NoError(t, svc.SetIngredientNutrients(ctx, ingID, []NutrientEntry{
+			{NutrientID: cal.NutrientID, Amount: 250},
+			{NutrientID: protein.NutrientID, Amount: 10},
+		}, itBy))
+
+		amounts := readAmounts(ingID)
+		require.Len(t, amounts, 2)
+		assert.InDelta(t, 250, amounts[cal.NutrientID], 0.001)
+		assert.InDelta(t, 10, amounts[protein.NutrientID], 0.001)
+
+		// Per-100g basis, no fdc/item provenance — hand-curated rows.
+		var basisQty float64
+		var srcItem, fdc *int64
+		require.NoError(t, pool.QueryRow(ctx,
+			`SELECT basis_quantity, source_item_id, fdc_id FROM inventory.ingredient_nutrient WHERE ingredient_id = $1 LIMIT 1`, ingID).
+			Scan(&basisQty, &srcItem, &fdc))
+		assert.InDelta(t, 100, basisQty, 0.001)
+		assert.Nil(t, srcItem)
+		assert.Nil(t, fdc)
+	})
+
+	t.Run("replaces the existing panel atomically", func(t *testing.T) {
+		ingID := mkIng("it manual replace food")
+		require.NoError(t, svc.SetIngredientNutrients(ctx, ingID, []NutrientEntry{
+			{NutrientID: cal.NutrientID, Amount: 100},
+			{NutrientID: protein.NutrientID, Amount: 5},
+		}, itBy))
+		// Second write drops protein, edits calories — the panel matches
+		// exactly what was submitted.
+		require.NoError(t, svc.SetIngredientNutrients(ctx, ingID, []NutrientEntry{
+			{NutrientID: cal.NutrientID, Amount: 120},
+		}, itBy))
+		amounts := readAmounts(ingID)
+		require.Len(t, amounts, 1)
+		assert.InDelta(t, 120, amounts[cal.NutrientID], 0.001)
+	})
+
+	t.Run("empty write clears the panel", func(t *testing.T) {
+		ingID := mkIng("it manual clear food")
+		require.NoError(t, svc.SetIngredientNutrients(ctx, ingID, []NutrientEntry{
+			{NutrientID: cal.NutrientID, Amount: 100},
+		}, itBy))
+		require.NoError(t, svc.SetIngredientNutrients(ctx, ingID, nil, itBy))
+		assert.Empty(t, readAmounts(ingID))
+	})
+
+	t.Run("unknown nutrient id is rejected", func(t *testing.T) {
+		ingID := mkIng("it manual bad nutrient food")
+		err := svc.SetIngredientNutrients(ctx, ingID, []NutrientEntry{
+			{NutrientID: 999999999, Amount: 1},
+		}, itBy)
+		require.Error(t, err)
+		// Rejection is atomic — nothing half-written.
+		assert.Empty(t, readAmounts(ingID))
+	})
+}

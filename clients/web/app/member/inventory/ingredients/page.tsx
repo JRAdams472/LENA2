@@ -18,6 +18,7 @@ import CrudDialog, { FieldDef } from "@/app/components/CrudDialog";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
 import IngredientAutocomplete from "@/app/components/IngredientAutocomplete";
 import AllergenFlagsEditor from "@/app/components/AllergenFlagsEditor";
+import IngredientNutritionEditDialog from "@/app/components/IngredientNutritionEditDialog";
 import { AllergenFlag, Category, Ingredient } from "@/lib/types";
 
 const ingredientFields: FieldDef<Ingredient>[] = [
@@ -45,6 +46,7 @@ function IngredientsContent() {
   // undefined = untouched; null = clear the category.
   const [dialogCategory, setDialogCategory] = useState<Category | null | undefined>(undefined);
   const [mergeSource, setMergeSource] = useState<Ingredient | null>(null);
+  const [nutritionTarget, setNutritionTarget] = useState<Ingredient | null>(null);
   const [mergeTarget, setMergeTarget] = useState<Ingredient | null>(null);
 
   useEffect(() => {
@@ -153,12 +155,17 @@ function IngredientsContent() {
   ];
 
   const extraActions = (row: Ingredient) => (
-    <Button size="small" onClick={() => {
-      setMergeSource(row);
-      setMergeTarget(null);
-    }}>
-      Merge into…
-    </Button>
+    <>
+      <Button size="small" onClick={() => {
+        setMergeSource(row);
+        setMergeTarget(null);
+      }}>
+        Merge into…
+      </Button>
+      <Button size="small" onClick={() => setNutritionTarget(row)}>
+        Nutrition
+      </Button>
+    </>
   );
 
   return (
@@ -298,6 +305,11 @@ function IngredientsContent() {
           </Button>
         </DialogActions>
       </Dialog>
+      <IngredientNutritionEditDialog
+        ingredient={nutritionTarget}
+        open={nutritionTarget !== null}
+        onClose={() => setNutritionTarget(null)}
+      />
     </Box>
   );
 }

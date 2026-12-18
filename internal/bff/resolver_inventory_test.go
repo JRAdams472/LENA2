@@ -1302,6 +1302,79 @@ func TestResolver_SetItemNutrients(t *testing.T) {
 	})
 }
 
+func TestResolver_SetIngredientNutrients(t *testing.T) {
+	type args = struct {
+		IngredientID graphql.ID
+		Entries      []itemNutrientEntryInput
+	}
+	ing := inventory.Ingredient{IngredientID: 21, Name: "matzo meal"}
+
+	t.Run("member writes a manual panel", func(t *testing.T) {
+		inv := newInvMock(t)
+		inv.EXPECT().SetIngredientNutrients(gomock.Any(), int64(21), []inventory.NutrientEntry{
+			{NutrientID: 2, Amount: 395},
+			{NutrientID: 5, Amount: 9.8},
+		}, invTestEmail).Return(nil)
+		inv.EXPECT().GetIngredientByID(gomock.Any(), int64(21)).Return(ing, nil)
+		r := &Resolver{InventoryService: inv}
+		res, err := r.SetIngredientNutrients(invUserCtx(), args{
+			IngredientID: "21",
+			Entries: []itemNutrientEntryInput{
+				{NutrientID: "2", Amount: 395},
+				{NutrientID: "5", Amount: 9.8},
+			},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, graphql.ID("21"), res.ID())
+	})
+
+	t.Run("replace semantics pass entries through verbatim", func(t *testing.T) {
+		inv := newInvMock(t)
+		inv.EXPECT().SetIngredientNutrients(gomock.Any(), int64(21), []inventory.NutrientEntry{
+			{NutrientID: 2, Amount: 120},
+		}, invTestEmail).Return(nil)
+		inv.EXPECT().GetIngredientByID(gomock.Any(), int64(21)).Return(ing, nil)
+		r := &Resolver{InventoryService: inv}
+		_, err := r.SetIngredientNutrients(invUserCtx(), args{
+			IngredientID: "21",
+			Entries:      []itemNutrientEntryInput{{NutrientID: "2", Amount: 120}},
+		})
+		require.NoError(t, err)
+	})
+
+	t.Run("empty entries clear the panel", func(t *testing.T) {
+		inv := newInvMock(t)
+		inv.EXPECT().SetIngredientNutrients(gomock.Any(), int64(21), []inventory.NutrientEntry{}, invTestEmail).Return(nil)
+		inv.EXPECT().GetIngredientByID(gomock.Any(), int64(21)).Return(ing, nil)
+		r := &Resolver{InventoryService: inv}
+		_, err := r.SetIngredientNutrients(invUserCtx(), args{IngredientID: "21"})
+		require.NoError(t, err)
+	})
+
+	t.Run("duplicate nutrient rejected", func(t *testing.T) {
+		inv := newInvMock(t)
+		r := &Resolver{InventoryService: inv}
+		_, err := r.SetIngredientNutrients(invUserCtx(), args{
+			IngredientID: "21",
+			Entries: []itemNutrientEntryInput{
+				{NutrientID: "2", Amount: 1},
+				{NutrientID: "2", Amount: 2},
+			},
+		})
+		require.ErrorContains(t, err, "duplicate")
+	})
+
+	t.Run("negative amount rejected", func(t *testing.T) {
+		inv := newInvMock(t)
+		r := &Resolver{InventoryService: inv}
+		_, err := r.SetIngredientNutrients(invUserCtx(), args{
+			IngredientID: "21",
+			Entries:      []itemNutrientEntryInput{{NutrientID: "2", Amount: -1}},
+		})
+		require.ErrorContains(t, err, "negative")
+	})
+}
+
 func TestResolver_ItemVisibility(t *testing.T) {
 	type idArgs = struct{ ID graphql.ID }
 	pendingOther := inventory.Item{
