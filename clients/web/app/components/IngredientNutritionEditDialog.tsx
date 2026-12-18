@@ -17,28 +17,42 @@ import Typography from "@mui/material/Typography";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { api } from "@/lib/api";
 import { Ingredient, NutrientType } from "@/lib/types";
+import ProductNutritionCopy from "./ProductNutritionCopy";
 
 type Row = { key: number; nutrient: NutrientType | null; amount: string };
 
-// IngredientNutritionEditDialog is the manual entry window of LEN-230 P4 —
-// the last-resort write path when neither USDA nor a branded product can
-// nourish an ingredient. Replace-all semantics mirror the item sibling:
-// saving rewrites the whole panel to exactly what the rows show.
+// IngredientNutritionEditDialog carries the two write paths for an existing
+// ingredient's panel: copy-from-product (LEN-239 — gap-fill, never
+// overwrites rows the ingredient already has) and the manual entry window
+// of LEN-230 P4 — the last-resort path when neither USDA nor a branded
+// product can nourish it. Manual replace-all semantics mirror the item
+// sibling: saving rewrites the whole panel to exactly what the rows show.
 export default function IngredientNutritionEditDialog({
   ingredient,
   open,
   onClose,
   onSaved,
+  defaultMode = "copy",
 }: {
   ingredient: Ingredient | null;
   open: boolean;
   onClose: () => void;
   onSaved?: () => void;
+  // Copy-first by default: the product panel beats hand-typing whenever a
+  // matching product exists. The creation popup passes "manual" — its
+  // manual-entry button only appears once products demonstrably don't
+  // match, so reopening a product search there would loop the user.
+  defaultMode?: "copy" | "manual";
 }) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       {ingredient && (
-        <IngredientNutritionEditBody ingredient={ingredient} onClose={onClose} onSaved={onSaved} />
+        <IngredientNutritionEditBody
+          ingredient={ingredient}
+          onClose={onClose}
+          onSaved={onSaved}
+          defaultMode={defaultMode}
+        />
       )}
     </Dialog>
   );
@@ -48,15 +62,19 @@ function IngredientNutritionEditBody({
   ingredient,
   onClose,
   onSaved,
+  defaultMode,
 }: {
   ingredient: Ingredient;
   onClose: () => void;
   onSaved?: () => void;
+  defaultMode: "copy" | "manual";
 }) {
   const [rows, setRows] = useState<Row[]>([{ key: 0, nutrient: null, amount: "" }]);
   const [nextKey, setNextKey] = useState(1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"copy" | "manual">(defaultMode);
+  const [copied, setCopied] = useState<number | null>(null);
 
   const typesQuery = useQuery({
     queryKey: ["nutrient-types"],
@@ -109,18 +127,39 @@ function IngredientNutritionEditBody({
     <>
       <DialogTitle>Nutrition for {ingredient.name}</DialogTitle>
       <DialogContent dividers>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Amounts are per 100 g, straight from the package label or a trusted
-          reference. Saving replaces the whole panel with exactly these rows.
-          Weight-based recipe lines count these values immediately; count and
-          volume lines (pieces, cups) stay honestly unmeasured until portion
-          data exists for the ingredient.
-        </Typography>
+        {mode === "copy" ? (
+          copied === null && (
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Pick the product you actually buy — its per-100 g nutrition
+              facts copy onto this ingredient. Nutrients the ingredient
+              already has are not overwritten; switch to manual entry to
+              correct those.
+            </Typography>
+          )
+        ) : (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Amounts are per 100 g, straight from the package label or a trusted
+            reference. Saving replaces the whole panel with exactly these rows.
+            Weight-based recipe lines count these values immediately; count and
+            volume lines (pieces, cups) stay honestly unmeasured until portion
+            data exists for the ingredient.
+          </Typography>
+        )}
         {error && (
           <Alert severity="error" sx={{ mb: 1 }}>
             {error}
           </Alert>
         )}
+        {mode === "copy" ? (
+          <ProductNutritionCopy
+            ingredient={ingredient}
+            onCopied={(n) => {
+              setCopied(n);
+              onSaved?.();
+            }}
+          />
+        ) : (
+          <>
         {rows.map((row) => (
           <Box key={row.key} sx={{ display: "flex", gap: 1, mb: 1, alignItems: "center" }}>
             <Autocomplete
@@ -162,14 +201,32 @@ function IngredientNutritionEditBody({
         <Button onClick={addRow} size="small">
           Add nutrient
         </Button>
+          </>
+        )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} disabled={saving}>
-          Cancel
-        </Button>
-        <Button onClick={save} variant="contained" disabled={saving}>
-          Save nutrition
-        </Button>
+        {copied === null && (
+          <Button onClick={() => setMode((m) => (m === "copy" ? "manual" : "copy"))} disabled={saving}>
+            {mode === "copy" ? "Enter manually instead" : "Copy from a product instead"}
+          </Button>
+        )}
+        <Box sx={{ flex: 1 }} />
+        {copied !== null ? (
+          <Button onClick={onClose} variant="contained">
+            Done
+          </Button>
+        ) : (
+          <>
+            <Button onClick={onClose} disabled={saving}>
+              Cancel
+            </Button>
+            {mode === "manual" && (
+              <Button onClick={save} variant="contained" disabled={saving}>
+                Save nutrition
+              </Button>
+            )}
+          </>
+        )}
       </DialogActions>
     </>
   );
