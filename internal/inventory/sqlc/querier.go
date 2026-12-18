@@ -210,6 +210,9 @@ type Querier interface {
 	SearchImportableItems(ctx context.Context, arg SearchImportableItemsParams) ([]SearchImportableItemsRow, error)
 	// Engagement-ranked ingredient browse/search — same tier pattern as
 	// SearchItems minus favorites (ingredients have no favorite store).
+	// LEN-241: the text match consults ingredient_alias too (EXISTS, so no
+	// JOIN fanout and no duplicate rows); within the text tiers exact-name
+	// hits outrank alias-only hits.
 	SearchIngredients(ctx context.Context, arg SearchIngredientsParams) ([]InventoryIngredient, error)
 	// The term-present search path (LEN-198): relevance-ranked and
 	// variant-collapsed. Exact matches outrank prefix matches outrank

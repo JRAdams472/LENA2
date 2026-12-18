@@ -581,9 +581,20 @@ ORDER BY ingredient_id, seq;
 -- name: SearchIngredients :many
 -- Engagement-ranked ingredient browse/search — same tier pattern as
 -- SearchItems minus favorites (ingredients have no favorite store).
+-- LEN-241: the text match consults ingredient_alias too (EXISTS, so no
+-- JOIN fanout and no duplicate rows); within the text tiers exact-name
+-- hits outrank alias-only hits.
 SELECT *
 FROM inventory.ingredient
-WHERE (sqlc.narg('search')::text IS NULL OR lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%')
+WHERE (
+  sqlc.narg('search')::text IS NULL
+  OR lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%'
+  OR EXISTS (
+    SELECT 1 FROM inventory.ingredient_alias a
+    WHERE a.ingredient_id = ingredient.ingredient_id
+      AND lower(a.alias) LIKE '%' || lower(sqlc.narg('search')) || '%'
+  )
+)
 ORDER BY
   CASE WHEN sqlc.narg('sort')::text = 'name' AND sqlc.narg('sort_desc')::bool THEN name END DESC NULLS LAST,
   CASE WHEN sqlc.narg('sort')::text = 'name' AND NOT sqlc.narg('sort_desc')::bool THEN name END ASC NULLS LAST,
@@ -594,8 +605,16 @@ ORDER BY
       SELECT 1 FROM unnest(sqlc.arg(search_terms)::text[]) t
       WHERE position(lower(t) in lower(name)) > 0
     ) THEN 2
-    WHEN ingredient_id = ANY(sqlc.arg(global_ids)::bigint[]) THEN 3
-    ELSE 4
+    WHEN EXISTS (
+      SELECT 1 FROM unnest(sqlc.arg(search_terms)::text[]) t
+      WHERE EXISTS (
+        SELECT 1 FROM inventory.ingredient_alias a
+        WHERE a.ingredient_id = ingredient.ingredient_id
+          AND position(lower(t) in lower(a.alias)) > 0
+      )
+    ) THEN 3
+    WHEN ingredient_id = ANY(sqlc.arg(global_ids)::bigint[]) THEN 4
+    ELSE 5
   END,
   array_position(sqlc.arg(personal_ids)::bigint[], ingredient_id),
   array_position(sqlc.arg(household_ids)::bigint[], ingredient_id),
@@ -607,7 +626,15 @@ LIMIT sqlc.arg('limit')::int OFFSET sqlc.arg('offset')::int;
 -- name: CountSearchIngredients :one
 SELECT COUNT(*)
 FROM inventory.ingredient
-WHERE (sqlc.narg('search')::text IS NULL OR lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%');
+WHERE (
+  sqlc.narg('search')::text IS NULL
+  OR lower(name) LIKE '%' || lower(sqlc.narg('search')) || '%'
+  OR EXISTS (
+    SELECT 1 FROM inventory.ingredient_alias a
+    WHERE a.ingredient_id = ingredient.ingredient_id
+      AND lower(a.alias) LIKE '%' || lower(sqlc.narg('search')) || '%'
+  )
+);
 
 -- name: MatchItemIDs :many
 -- IDs of visible items whose name matches the term — feeds include_ids on
