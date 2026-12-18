@@ -126,7 +126,10 @@ export default function IngredientAutocomplete({
           label={label}
           helperText={helperText}
           margin={size === "medium" ? "dense" : undefined}
-          fullWidth={size === "medium"}
+          // Always fill the autocomplete root: without fullWidth the input
+          // shrink-wraps its content, so typed text clips no matter how wide
+          // the picker itself is (the post-LEN-228 readability bug).
+          fullWidth
         />
       )}
       sx={sx}

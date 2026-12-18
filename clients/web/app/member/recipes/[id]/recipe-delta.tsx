@@ -168,7 +168,7 @@ function ItemPicker({
       renderInput={(params) => (
         <TextField {...params} label="Brand item (optional)" size="small" />
       )}
-      sx={{ minWidth: 240 }}
+      sx={{ minWidth: 300, flex: "1 1 300px" }}
     />
   );
 }
@@ -411,7 +411,7 @@ export function ItemTweakEditor({
             value={ingredient}
             onChange={setIngredient}
             onSelect={(ing) => void api.recordSelection("ingredient", ing.ingredientID)}
-            sx={{ minWidth: 220 }}
+            sx={{ minWidth: 320, flex: "1 1 320px" }}
           />
           <ItemPicker
             value={item_}
@@ -883,7 +883,7 @@ export function RecipeDeltaPanel({
         <IngredientAutocomplete
           value={addIngredient}
           onChange={setAddIngredient}
-          sx={{ minWidth: 220 }}
+          sx={{ minWidth: 320, flex: "1 1 320px" }}
         />
         <ItemPicker
           value={addItem}
