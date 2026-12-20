@@ -44,6 +44,36 @@ describe("parseModelReply", () => {
     expect(r).toEqual({ kind: "answer", text: "2 cups" });
   });
 
+  it("retries the mangled production blob instead of displaying it", () => {
+    // Observed in production: the local model hallucinated a structured
+    // document inside an unterminated "answer" string — invalid JSON.
+    const blob =
+      '{"answer":"{"mainMeal":{"name":"Standing Rib Roast",' +
+      '"ingredients":{"list":[{"name":"standing-rib-roast",' +
+      '"quantity":"1","unit":"pounds","minimum":"0",' +
+      '"expirationDate":"2024-12-31T00:00:00.000Z"}]}}}';
+    expect(parseModelReply(blob, TOOLS)).toEqual({ kind: "malformed" });
+  });
+
+  it("retries truncated JSON output", () => {
+    const r = parseModelReply('{"answer":"You have milk, eggs and', TOOLS);
+    expect(r).toEqual({ kind: "malformed" });
+  });
+
+  it("retries a protocol attempt embedded in prose", () => {
+    const r = parseModelReply('Sure thing! {"answer":"broken json here', TOOLS);
+    expect(r).toEqual({ kind: "malformed" });
+  });
+
+  it("retries unparseable brace junk", () => {
+    expect(parseModelReply("{not json at all", TOOLS)).toEqual({ kind: "malformed" });
+  });
+
+  it("still accepts plain prose answers", () => {
+    const r = parseModelReply("Try a stir fry tonight!", TOOLS);
+    expect(r).toEqual({ kind: "answer", text: "Try a stir fry tonight!" });
+  });
+
   it("accepts stringified arguments", () => {
     const raw = String.raw`{"toolCalls":[{"name":"get_pantry_inventory","arguments":"{\"limit\":3}"}]}`;
     const r = parseModelReply(raw, TOOLS);

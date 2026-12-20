@@ -143,11 +143,22 @@ export function parseModelReply(raw: string, tools: AgentToolSpec[]): ParsedRepl
     return { kind: "malformed" };
   }
 
-  // No JSON object at all: the model answered plainly. Accept it rather
-  // than erroring — a small model that forgets the protocol still helped.
+  // No parseable JSON object. A reply that shows signs of a protocol
+  // attempt — a leading brace or the answer/toolCalls keys — is the
+  // model mangling JSON, not answering in prose: retry beats displaying
+  // raw broken JSON to the user. Genuinely plain answers are still
+  // accepted — a small model that forgets the protocol still helped.
   const text = stripFences(raw).trim();
-  if (text) return { kind: "answer", text };
-  return { kind: "malformed" };
+  if (!text) return { kind: "malformed" };
+  if (looksLikeProtocolAttempt(text)) return { kind: "malformed" };
+  return { kind: "answer", text };
+}
+
+// looksLikeProtocolAttempt is true when unparseable output looks like a
+// mangled protocol object rather than plain prose.
+function looksLikeProtocolAttempt(text: string): boolean {
+  if (text.startsWith("{")) return true;
+  return /\{\s*"(answer|toolCalls)"/.test(text);
 }
 
 // formatToolResults serializes executed calls into the next user turn.
