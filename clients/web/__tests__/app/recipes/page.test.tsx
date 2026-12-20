@@ -1234,3 +1234,212 @@ describe("ingredient-aware preferred-item picker (LEN-240)", () => {
     );
   });
 });
+
+describe("household recipe visibility affordances (LEN-254)", () => {
+  const publicRecipe = {
+    ...recipe,
+    id: "1",
+    name: "Public Pasta",
+    householdId: null,
+    status: "approved",
+  };
+  const ownRecipe = {
+    ...recipe,
+    id: "2",
+    name: "Family Soup",
+    householdId: "42",
+    status: "private",
+  };
+  const pendingRecipe = {
+    ...recipe,
+    id: "3",
+    name: "Pending Pie",
+    householdId: "42",
+    status: "pending",
+  };
+
+  function mockMemberList(items: object[]) {
+    mockedUseMe.mockReturnValue({
+      me: { role: "member" },
+      isAdmin: false,
+      isLoading: false,
+    });
+    mockFetch.mockImplementation((_, init) => {
+      const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("recipeCategoryGroups")) {
+        return Promise.resolve(gql(categoryGroups));
+      }
+      return Promise.resolve(
+        gql({
+          recipes: {
+            items,
+            pageInfo: { pageNumber: 1, pageSize: 25, totalCount: items.length },
+          },
+        }),
+      );
+    });
+  }
+
+  it("member sees write affordances only on own household rows", async () => {
+    mockMemberList([publicRecipe, ownRecipe]);
+    renderPage(<RecipesPage />);
+    await waitFor(() =>
+      expect(screen.getByText("Family Soup")).toBeInTheDocument(),
+    );
+    // Own household row: Details + Manage present.
+    const ownRow = screen.getByText("Family Soup").closest("tr")!;
+    expect(within(ownRow as HTMLElement).getByText("Details")).toBeInTheDocument();
+    expect(within(ownRow as HTMLElement).getByText("Manage")).toBeInTheDocument();
+    expect(
+      within(ownRow as HTMLElement).getByTestId("row-delete-button"),
+    ).toBeInTheDocument();
+    // Public row: all write affordances hidden for a member.
+    const pubRow = screen.getByText("Public Pasta").closest("tr")!;
+    expect(within(pubRow as HTMLElement).queryByText("Details")).not.toBeInTheDocument();
+    expect(within(pubRow as HTMLElement).queryByText("Manage")).not.toBeInTheDocument();
+    expect(
+      within(pubRow as HTMLElement).queryByTestId("row-delete-button"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("pending household rows are write-locked but badged", async () => {
+    mockMemberList([pendingRecipe]);
+    renderPage(<RecipesPage />);
+    await waitFor(() =>
+      expect(screen.getByText("Pending Pie")).toBeInTheDocument(),
+    );
+    expect(screen.getByText("Pending")).toBeInTheDocument();
+    const row = screen.getByText("Pending Pie").closest("tr")!;
+    expect(within(row as HTMLElement).queryByText("Manage")).not.toBeInTheDocument();
+    expect(
+      within(row as HTMLElement).queryByTestId("row-delete-button"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("private rows carry the Private badge", async () => {
+    mockMemberList([ownRecipe, publicRecipe]);
+    renderPage(<RecipesPage />);
+    await waitFor(() =>
+      expect(screen.getByText("Family Soup")).toBeInTheDocument(),
+    );
+    expect(screen.getByText("Private")).toBeInTheDocument();
+    // Exactly one badge — the public row has none.
+    expect(screen.getAllByTestId("visibility-badge")).toHaveLength(1);
+  });
+
+  it("household switch passes householdOnly to the query", async () => {
+    mockMemberList([ownRecipe]);
+    renderPage(<RecipesPage />);
+    await waitFor(() =>
+      expect(screen.getByText("Family Soup")).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByLabelText("Household"));
+    await waitFor(() => {
+      const bodies = getBodies().filter((b) =>
+        (b.query as string).includes("recipes("),
+      );
+      expect(
+        bodies.some((b) => b.variables.householdOnly === true),
+      ).toBe(true);
+    });
+  });
+
+  it("admin sees write affordances on public rows", async () => {
+    mockedUseMe.mockReturnValue({
+      me: { role: "admin" },
+      isAdmin: true,
+      isLoading: false,
+    });
+    mockFetch.mockImplementation((_, init) => {
+      const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("recipeCategoryGroups")) {
+        return Promise.resolve(gql(categoryGroups));
+      }
+      return Promise.resolve(
+        gql({
+          recipes: {
+            items: [publicRecipe],
+            pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 1 },
+          },
+        }),
+      );
+    });
+    renderPage(<RecipesPage />);
+    await waitFor(() =>
+      expect(screen.getByText("Public Pasta")).toBeInTheDocument(),
+    );
+    const row = screen.getByText("Public Pasta").closest("tr")!;
+    expect(within(row as HTMLElement).getByText("Manage")).toBeInTheDocument();
+    expect(
+      within(row as HTMLElement).getByTestId("row-delete-button"),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("recipe detail page ownership editing (LEN-254)", () => {
+  function mockDetailAs(role: string, isAdmin: boolean, rec: object) {
+    mockedUseMe.mockReturnValue({
+      me: { role },
+      isAdmin,
+      isLoading: false,
+    });
+    mockFetch.mockImplementation((_, init) => {
+      const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("recipeNutrition")) {
+        return Promise.resolve(gql({ recipeNutrition }));
+      }
+      if (body.query.includes("recordView")) {
+        return Promise.resolve(gql({ recordView: true }));
+      }
+      return Promise.resolve(gql({ recipe: rec }));
+    });
+  }
+
+  it("member sees step edit controls on their household recipe", async () => {
+    mockDetailAs("member", false, {
+      ...recipe,
+      householdId: "42",
+      status: "private",
+    });
+    renderPage(<RecipeDetailPage />);
+    await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
+    expect(screen.getByText("Private")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tweak" })).not.toBeInTheDocument();
+  });
+
+  it("member sees no edit controls on a public recipe", async () => {
+    mockDetailAs("member", false, {
+      ...recipe,
+      householdId: null,
+      status: "approved",
+    });
+    renderPage(<RecipeDetailPage />);
+    await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Private")).not.toBeInTheDocument();
+  });
+
+  it("pending household recipe shows the pending badge and locks editing", async () => {
+    mockDetailAs("member", false, {
+      ...recipe,
+      householdId: "42",
+      status: "pending",
+    });
+    renderPage(<RecipeDetailPage />);
+    await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
+    expect(screen.getByText("Pending review")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  });
+
+  it("admin keeps edit controls on public recipes", async () => {
+    mockDetailAs("admin", true, {
+      ...recipe,
+      householdId: null,
+      status: "approved",
+    });
+    renderPage(<RecipeDetailPage />);
+    await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+  });
+});

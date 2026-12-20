@@ -93,6 +93,7 @@ func TestCreateRecipe(t *testing.T) {
 			IsActive:        true,
 			CreatedBy:       "alice",
 			UpdatedBy:       textOrNull("alice"),
+			Status:          RecipeStatusApproved,
 		}
 		mq.EXPECT().CreateRecipe(gomock.Any(), want).Return(recipeRow(), nil)
 
@@ -112,6 +113,7 @@ func TestCreateRecipe(t *testing.T) {
 			IsActive:        false,
 			CreatedBy:       "bob",
 			UpdatedBy:       textOrNull("bob"),
+			Status:          RecipeStatusApproved,
 		}
 		mq.EXPECT().CreateRecipe(gomock.Any(), want).
 			Return(sqlc.RecipeRecipe{RecipeID: 1, Name: "Minimal"}, nil)
@@ -124,6 +126,33 @@ func TestCreateRecipe(t *testing.T) {
 		assert.Nil(t, got.PrepTimeMinutes)
 		assert.Nil(t, got.CookTimeMinutes)
 		assert.False(t, got.IsActive)
+	})
+
+	t.Run("household-owned defaults to private", func(t *testing.T) {
+		svc, mq := newService(t)
+		hh := int64(42)
+		submitter := int64(7)
+		want := sqlc.CreateRecipeParams{
+			Name:              "Family Soup",
+			Description:       pgtype.Text{},
+			Servings:          pgtype.Int4{},
+			PrepTimeMinutes:   pgtype.Int4{},
+			CookTimeMinutes:   pgtype.Int4{},
+			IsActive:          true,
+			CreatedBy:         "carol",
+			UpdatedBy:         textOrNull("carol"),
+			HouseholdID:       pgtype.Int8{Int64: 42, Valid: true},
+			Status:            RecipeStatusPrivate,
+			SubmittedByUserID: pgtype.Int8{Int64: 7, Valid: true},
+		}
+		mq.EXPECT().CreateRecipe(gomock.Any(), want).
+			Return(sqlc.RecipeRecipe{RecipeID: 2, Name: "Family Soup", Status: RecipeStatusPrivate}, nil)
+
+		_, err := svc.CreateRecipe(context.Background(), Recipe{
+			Name: "Family Soup", IsActive: true,
+			HouseholdID: &hh, SubmittedByUserID: &submitter,
+		}, "carol")
+		require.NoError(t, err)
 	})
 
 	t.Run("error is wrapped", func(t *testing.T) {
@@ -241,11 +270,10 @@ func TestListRecipes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			svc, mq := newService(t)
 			mq.EXPECT().ListRecipes(gomock.Any(), sqlc.ListRecipesParams{
-				IsActive: tc.active, Limit: tc.limit, Offset: tc.offset,
-				HouseholdID: pgtype.Int8{Int64: 0, Valid: true},
+				IsActive: tc.active, Lim: tc.limit, Off: tc.offset,
 			}).Return(tc.rows, nil)
 
-			got, err := svc.ListRecipes(context.Background(), 0, tc.active, tc.limit, tc.offset)
+			got, err := svc.ListRecipes(context.Background(), 0, tc.active, tc.limit, tc.offset, false)
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})
@@ -255,7 +283,7 @@ func TestListRecipes(t *testing.T) {
 		svc, mq := newService(t)
 		mq.EXPECT().ListRecipes(gomock.Any(), gomock.Any()).Return(nil, errDB)
 
-		_, err := svc.ListRecipes(context.Background(), 0, true, 10, 0)
+		_, err := svc.ListRecipes(context.Background(), 0, true, 10, 0, false)
 		require.Error(t, err)
 		assert.ErrorIs(t, err, errDB)
 		assert.ErrorContains(t, err, "list recipes:")
@@ -597,18 +625,18 @@ func TestDeleteRecipeStep(t *testing.T) {
 func TestCountRecipes(t *testing.T) {
 	t.Run("success returns count", func(t *testing.T) {
 		svc, mq := newService(t)
-		mq.EXPECT().CountRecipes(gomock.Any(), sqlc.CountRecipesParams{IsActive: true, HouseholdID: pgtype.Int8{Int64: 0, Valid: true}}).Return(int64(42), nil)
+		mq.EXPECT().CountRecipes(gomock.Any(), sqlc.CountRecipesParams{IsActive: true}).Return(int64(42), nil)
 
-		n, err := svc.CountRecipes(context.Background(), 0, true)
+		n, err := svc.CountRecipes(context.Background(), 0, true, false)
 		require.NoError(t, err)
 		assert.Equal(t, int64(42), n)
 	})
 
 	t.Run("error is wrapped", func(t *testing.T) {
 		svc, mq := newService(t)
-		mq.EXPECT().CountRecipes(gomock.Any(), sqlc.CountRecipesParams{IsActive: false, HouseholdID: pgtype.Int8{Int64: 0, Valid: true}}).Return(int64(0), errDB)
+		mq.EXPECT().CountRecipes(gomock.Any(), sqlc.CountRecipesParams{IsActive: false, HouseholdID: 0}).Return(int64(0), errDB)
 
-		_, err := svc.CountRecipes(context.Background(), 0, false)
+		_, err := svc.CountRecipes(context.Background(), 0, false, false)
 		require.Error(t, err)
 		assert.ErrorIs(t, err, errDB)
 		assert.ErrorContains(t, err, "count recipes:")

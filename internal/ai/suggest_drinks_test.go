@@ -63,7 +63,7 @@ func (sugCocktailRecipes) GetRecipesByIDs(_ context.Context, ids []int64) ([]rec
 	return out, nil
 }
 
-func (sugCocktailRecipes) ListRecipes(context.Context, int64, bool, int32, int32) ([]recipe.Recipe, error) {
+func (sugCocktailRecipes) ListRecipes(context.Context, int64, bool, int32, int32, bool) ([]recipe.Recipe, error) {
 	return []recipe.Recipe{
 		{RecipeID: 1, Name: "Margarita"},
 		{RecipeID: 2, Name: "Old Fashioned"},

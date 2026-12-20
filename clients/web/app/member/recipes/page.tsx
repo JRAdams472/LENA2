@@ -41,6 +41,8 @@ import Chip from "@mui/material/Chip";
 function toRow(recipe: Recipe) {
   return {
     recipeID: recipe.recipeID,
+    householdId: recipe.householdId,
+    status: recipe.status,
     recipeName: recipe.recipeName,
     description: recipe.description,
     prepTimeMinutes: recipe.prepTimeMinutes,
@@ -120,6 +122,7 @@ export default function RecipesPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [isFavorite, setIsFavorite] = useState(false);
+  const [householdOnly, setHouseholdOnly] = useState(false);
   const [semantic, setSemantic] = useState(false);
   const [categoryIds, setCategoryIds] = useState<number[]>([]);
   // Server-side sort state — null keeps engagement-ranked order.
@@ -145,7 +148,7 @@ export default function RecipesPage() {
   useEffect(() => {
     // eslint-disable-next-line @eslint-react/set-state-in-effect
     setPageNumber(1);
-  }, [debouncedSearch, isFavorite, semantic, categoryIds]);
+  }, [debouncedSearch, isFavorite, semantic, categoryIds, householdOnly]);
 
   const groupsQuery = useQuery({
     queryKey: ["recipe-category-groups"],
@@ -184,9 +187,9 @@ export default function RecipesPage() {
     aiAvailable && isOfDrinkingAge(me?.birthdate);
 
   const listQuery = useQuery({
-    queryKey: ["recipes", pageNumber, pageSize, debouncedSearch, isFavorite, semantic, categoryIds, sort],
+    queryKey: ["recipes", pageNumber, pageSize, debouncedSearch, isFavorite, semantic, categoryIds, sort, householdOnly],
     queryFn: () =>
-      api.getRecipesPaged(pageNumber, pageSize, debouncedSearch, isFavorite, categoryIds, semantic ? "semantic" : "keyword", undefined, sort ?? undefined),
+      api.getRecipesPaged(pageNumber, pageSize, debouncedSearch, isFavorite, categoryIds, semantic ? "semantic" : "keyword", undefined, sort ?? undefined, householdOnly),
     placeholderData: (prev) => prev,
     // With semantic on and nothing typed yet there's no query to embed —
     // the hint below replaces the list instead.
@@ -321,20 +324,30 @@ export default function RecipesPage() {
     const text = row[key];
     if (!text) return "—";
     return (
-      <Button
-        variant="text"
-        size="small"
-        onClick={() => setPreviewId(row.recipeID)}
-        sx={{
-          p: 0,
-          minWidth: 0,
-          justifyContent: "flex-start",
-          textAlign: "left",
-          textTransform: "none",
-        }}
-      >
-        {text}
-      </Button>
+      <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+        <Button
+          variant="text"
+          size="small"
+          onClick={() => setPreviewId(row.recipeID)}
+          sx={{
+            p: 0,
+            minWidth: 0,
+            justifyContent: "flex-start",
+            textAlign: "left",
+            textTransform: "none",
+          }}
+        >
+          {text}
+        </Button>
+        {key === "recipeName" && row.householdId != null && (
+          <Chip
+            size="small"
+            color={row.status === "pending" ? "warning" : "default"}
+            label={row.status === "pending" ? "Pending" : "Private"}
+            data-testid="visibility-badge"
+          />
+        )}
+      </Box>
     );
   };
   const tableFields: FieldDef<RecipeRow>[] = [
@@ -359,20 +372,30 @@ export default function RecipesPage() {
     },
   ];
 
-  const extraActions = (row: Record<string, unknown>) => (
-    <>
-      <Button size="small" onClick={() => handleEdit(row as RecipeRow)}>
-        Details
-      </Button>
-      <Button
-        size="small"
-        component={Link}
-        href={`/member/recipes/${row.recipeID as number}`}
-      >
-        Manage
-      </Button>
-    </>
-  );
+  // Write affordances follow the backend permission matrix (LEN-252):
+  // admins write everything; members write only their household's own
+  // recipes, never while pending review. Visibility already guarantees a
+  // household recipe in the list belongs to the caller's household.
+  const rowWritable = (row: RecipeRow) =>
+    isAdmin || (row.householdId != null && row.status !== "pending");
+
+  const extraActions = (row: Record<string, unknown>) => {
+    if (!rowWritable(row as RecipeRow)) return null;
+    return (
+      <>
+        <Button size="small" onClick={() => handleEdit(row as RecipeRow)}>
+          Details
+        </Button>
+        <Button
+          size="small"
+          component={Link}
+          href={`/member/recipes/${row.recipeID as number}`}
+        >
+          Manage
+        </Button>
+      </>
+    );
+  };
 
   return (
     <Box>
@@ -408,6 +431,15 @@ export default function RecipesPage() {
             />
           }
           label="Favorites"
+        />
+        <FormControlLabel
+          control={
+            <Switch
+              checked={householdOnly}
+              onChange={(e) => setHouseholdOnly(e.target.checked)}
+            />
+          }
+          label="Household"
         />
         {semanticAvailable && (
           <FormControlLabel
@@ -497,6 +529,7 @@ export default function RecipesPage() {
         error={(listQuery.error ?? deleteMutation.error) as Error | null}
         onCreate={handleCreate}
         onDelete={handleDelete}
+        rowDeletable={(row) => rowWritable(row as RecipeRow)}
         extraActions={extraActions}
         fields={tableFields}
         serverSort={(key, desc) => {

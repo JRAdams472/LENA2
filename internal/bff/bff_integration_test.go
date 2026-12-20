@@ -182,7 +182,6 @@ func runAuthorizationTests(t *testing.T, srv *httptest.Server, issuer *testutil.
 		{"inventory/createNutrientType", `mutation { createNutrientType(input: { name: "x", unit: "g" }) { id } }`},
 		{"inventory/createCategory", `mutation { createCategory(input: { name: "x" }) { id } }`},
 		{"wine/createBottle", `mutation { createBottle(input: { typeId: "1", countryId: "1", regionId: "1", vintageYear: 2020, bottleSize: "750ml" }) { id } }`},
-		{"recipe/createRecipe", `mutation { createRecipe(input: { name: "x", items: [], steps: [] }) { id } }`},
 		{"recipe-import/approveRecipeImport", `mutation { approveRecipeImport(id: "1") { id } }`},
 		{"recipe-import/submitRecipeScan", `mutation { submitRecipeScan(fileBase64: "aGk=") { id } }`},
 		{"identity/setUserRole", `mutation { setUserRole(userId: "1", role: admin) { id } }`},
@@ -202,6 +201,25 @@ func runAuthorizationTests(t *testing.T, srv *httptest.Server, issuer *testutil.
 				"a valid member token must not be reported as unauthenticated")
 		})
 	}
+
+	// createRecipe is intentionally NOT in the admin-only table: members may
+	// author recipes into their own household, where they land as private.
+	t.Run("member createRecipe lands household-private", func(t *testing.T) {
+		status, gr := doGraphQL(t, srv, member,
+			`mutation { createRecipe(input: { name: "member-authz-soup", items: [], steps: [] }) { id householdId status } }`, nil)
+		require.Equal(t, http.StatusOK, status)
+		require.Empty(t, gr.Errors, "member create should succeed, got %v", gr.Errors)
+		var data struct {
+			CreateRecipe struct {
+				ID          string  `json:"id"`
+				HouseholdID *string `json:"householdId"`
+				Status      string  `json:"status"`
+			} `json:"createRecipe"`
+		}
+		require.NoError(t, json.Unmarshal(gr.Data, &data))
+		require.NotNil(t, data.CreateRecipe.HouseholdID, "member-created recipe must belong to the member's household")
+		assert.Equal(t, "private", data.CreateRecipe.Status)
+	})
 }
 
 func runAuthTests(t *testing.T, srv *httptest.Server, issuer *testutil.TestIssuer, authenticator *Authenticator) {

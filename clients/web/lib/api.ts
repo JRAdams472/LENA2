@@ -712,6 +712,8 @@ interface GqlRecipeCategoryGroup {
 interface GqlRecipe {
   id: string;
   name: string;
+  householdId: string | null;
+  status: string;
   description: string | null;
   servings: number | null;
   prepTimeMinutes: number | null;
@@ -1626,6 +1628,8 @@ function toRecipe(r: GqlRecipe): Recipe {
   return {
     ...audit(),
     recipeID,
+    householdId: r.householdId != null ? num(r.householdId) : null,
+    status: r.status,
     recipeName: r.name,
     description: r.description,
     servings: r.servings,
@@ -2279,7 +2283,7 @@ const RECIPE_CATEGORY_FIELDS = `
 `;
 
 const RECIPE_CORE_FIELDS = `
-  id name description servings prepTimeMinutes cookTimeMinutes isFavorite selectionCount personalSelectionCount myRating averageRating ratingCount
+  id name description servings prepTimeMinutes cookTimeMinutes isFavorite selectionCount personalSelectionCount myRating averageRating ratingCount householdId status
 `;
 
 const RECIPE_ITEM_FIELDS = `
@@ -4458,10 +4462,11 @@ export const api = {
     searchMode?: "keyword" | "semantic",
     mealType?: string,
     sort?: { key: string; desc: boolean },
+    householdOnly?: boolean,
   ): Promise<PagedResult<Recipe>> => {
     const data = await request<{ recipes: GqlRecipePage }>(
-      `query ($page: Int, $pageSize: Int, $search: String, $categoryIds: [ID!], $isFavorite: Boolean, $searchMode: RecipeSearchMode, $mealType: String, $sort: String, $sortDesc: Boolean) {
-        recipes(page: $page, pageSize: $pageSize, search: $search, categoryIds: $categoryIds, isFavorite: $isFavorite, searchMode: $searchMode, mealType: $mealType, sort: $sort, sortDesc: $sortDesc) {
+      `query ($page: Int, $pageSize: Int, $search: String, $categoryIds: [ID!], $isFavorite: Boolean, $searchMode: RecipeSearchMode, $mealType: String, $sort: String, $sortDesc: Boolean, $householdOnly: Boolean) {
+        recipes(page: $page, pageSize: $pageSize, search: $search, categoryIds: $categoryIds, isFavorite: $isFavorite, searchMode: $searchMode, mealType: $mealType, sort: $sort, sortDesc: $sortDesc, householdOnly: $householdOnly) {
           items { ${RECIPE_FIELDS} } pageInfo { pageNumber pageSize totalCount }
         }
       }`,
@@ -4475,6 +4480,7 @@ export const api = {
         mealType: mealType ?? null,
         sort: sort?.key ?? null,
         sortDesc: sort?.desc ?? null,
+        householdOnly: householdOnly ?? null,
       },
     );
     const items = data.recipes.items.map(toRecipe);

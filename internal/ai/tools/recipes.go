@@ -12,7 +12,7 @@ import (
 // RecipeCatalog is the recipe surface the recipe tools need.
 type RecipeCatalog interface {
 	RecipeLookup
-	ListRecipes(ctx context.Context, householdID int64, active bool, limit, offset int32) ([]recipe.Recipe, error)
+	ListRecipes(ctx context.Context, householdID int64, active bool, limit, offset int32, householdOnly bool) ([]recipe.Recipe, error)
 	ListCategoriesForRecipes(ctx context.Context, recipeIDs []int64) (map[int64][]recipe.Category, error)
 	ListRecipeItemsByRecipes(ctx context.Context, recipeIDs []int64) ([]recipe.RecipeItem, error)
 }
@@ -73,7 +73,7 @@ func RegisterRecipeTools(reg *Registry, recipes RecipeCatalog, items ItemNamer) 
 		if limit > 200 {
 			limit = 200
 		}
-		list, err := recipes.ListRecipes(ctx, scope.HouseholdID, true, int32(limit), 0)
+		list, err := recipes.ListRecipes(ctx, scope.HouseholdID, true, int32(limit), 0, false)
 		if err != nil {
 			return nil, fmt.Errorf("list recipes: %w", err)
 		}

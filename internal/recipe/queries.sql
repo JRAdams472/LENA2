@@ -1,6 +1,6 @@
 -- name: CreateRecipe :one
-INSERT INTO recipe.recipe (name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, updated_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO recipe.recipe (name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, updated_by, household_id, status, submitted_by_user_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING *;
 
 -- name: GetRecipeByID :one
@@ -14,16 +14,16 @@ WHERE recipe_id = $1;
 -- so callers without one see public only.
 SELECT *
 FROM recipe.recipe
-WHERE is_active = $1
-  AND (household_id IS NULL OR household_id = $4)
+WHERE is_active = sqlc.arg(is_active)
+  AND ((NOT sqlc.arg(household_only)::bool AND household_id IS NULL) OR household_id = sqlc.arg(household_id)::bigint)
 ORDER BY name
-LIMIT $2 OFFSET $3;
+LIMIT sqlc.arg(lim) OFFSET sqlc.arg(off);
 
 -- name: CountRecipes :one
 SELECT COUNT(*)
 FROM recipe.recipe
-WHERE is_active = $1
-  AND (household_id IS NULL OR household_id = $2);
+WHERE is_active = sqlc.arg(is_active)
+  AND ((NOT sqlc.arg(household_only)::bool AND household_id IS NULL) OR household_id = sqlc.arg(household_id)::bigint);
 
 -- name: GetRecipesByIDs :many
 SELECT *
@@ -249,7 +249,10 @@ ORDER BY g.display_order, c.name;
 SELECT r.*
 FROM recipe.recipe r
 WHERE r.is_active = $1
-  AND (r.household_id IS NULL OR r.household_id = sqlc.arg(household_id)::bigint)
+  AND (
+    (NOT sqlc.arg(household_only)::bool AND r.household_id IS NULL)
+    OR r.household_id = sqlc.arg(household_id)::bigint
+  )
   AND (sqlc.arg(search)::text IS NULL OR lower(r.name) LIKE '%' || lower(sqlc.arg(search)) || '%')
   AND (
     sqlc.arg(category_ids)::bigint[] IS NULL
@@ -298,7 +301,10 @@ LIMIT sqlc.arg('limit')::int OFFSET sqlc.arg('offset')::int;
 SELECT COUNT(*)
 FROM recipe.recipe r
 WHERE r.is_active = $1
-  AND (r.household_id IS NULL OR r.household_id = sqlc.arg(household_id)::bigint)
+  AND (
+    (NOT sqlc.arg(household_only)::bool AND r.household_id IS NULL)
+    OR r.household_id = sqlc.arg(household_id)::bigint
+  )
   AND (sqlc.arg(search)::text IS NULL OR lower(r.name) LIKE '%' || lower(sqlc.arg(search)) || '%')
   AND (
     sqlc.arg(category_ids)::bigint[] IS NULL
@@ -327,7 +333,10 @@ WHERE r.is_active = $1
 SELECT r.*, (r.embedding <=> sqlc.arg(query_vec)::text::vector)::float8 AS distance
 FROM recipe.recipe r
 WHERE r.is_active = $1
-  AND (r.household_id IS NULL OR r.household_id = sqlc.arg(household_id)::bigint)
+  AND (
+    (NOT sqlc.arg(household_only)::bool AND r.household_id IS NULL)
+    OR r.household_id = sqlc.arg(household_id)::bigint
+  )
   AND r.embedding IS NOT NULL
   AND (
     sqlc.arg(category_ids)::bigint[] IS NULL
@@ -361,7 +370,10 @@ LIMIT sqlc.arg('limit')::int OFFSET sqlc.arg('offset')::int;
 SELECT COUNT(*)
 FROM recipe.recipe r
 WHERE r.is_active = $1
-  AND (r.household_id IS NULL OR r.household_id = sqlc.arg(household_id)::bigint)
+  AND (
+    (NOT sqlc.arg(household_only)::bool AND r.household_id IS NULL)
+    OR r.household_id = sqlc.arg(household_id)::bigint
+  )
   AND r.embedding IS NOT NULL
   AND (
     sqlc.arg(category_ids)::bigint[] IS NULL

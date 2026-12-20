@@ -272,15 +272,16 @@ func TestResolver_Recipe_Recipes(t *testing.T) {
 		rec.EXPECT().ListRatingSummaries(gomock.Any(), []int64{1, 2}).Return(nil, nil)
 		r := &Resolver{RecipeService: rec, InventoryService: inv, UserPrefsService: up}
 		res, err := r.Recipes(recCtx(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: 2, PageSize: 10})
 		require.NoError(t, err)
 		require.Len(t, res.Items(), 2)
@@ -297,15 +298,16 @@ func TestResolver_Recipe_Recipes(t *testing.T) {
 		rec.EXPECT().CountSearchRecipes(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 		r := &Resolver{RecipeService: rec}
 		res, err := r.Recipes(recCtx(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: -3, PageSize: 500})
 		require.NoError(t, err)
 		pi := res.PageInfo()
@@ -339,15 +341,16 @@ func TestResolver_Recipe_Recipes(t *testing.T) {
 		mt := "dinner"
 		r := &Resolver{RecipeService: rec, InventoryService: inv, UserPrefsService: up}
 		res, err := r.Recipes(recCtx(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: 1, PageSize: 10, MealType: &mt})
 		require.NoError(t, err)
 		require.Len(t, res.Items(), 1)
@@ -369,15 +372,16 @@ func TestResolver_Recipe_Recipes(t *testing.T) {
 		mt := "brunch"
 		r := &Resolver{RecipeService: rec, UserPrefsService: up}
 		res, err := r.Recipes(recCtx(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: 1, PageSize: 10, MealType: &mt})
 		require.NoError(t, err)
 		assert.Equal(t, int32(0), res.PageInfo().TotalCount())
@@ -387,15 +391,16 @@ func TestResolver_Recipe_Recipes(t *testing.T) {
 		rec, _, _ := newRecMocks(t)
 		r := &Resolver{RecipeService: rec}
 		_, err := r.Recipes(context.Background(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: 1, PageSize: 10})
 		require.ErrorContains(t, err, "unauthorized")
 	})
@@ -405,15 +410,16 @@ func TestResolver_Recipe_Recipes(t *testing.T) {
 		rec.EXPECT().SearchRecipes(gomock.Any(), gomock.Any()).Return(nil, errRecBoom)
 		r := &Resolver{RecipeService: rec}
 		_, err := r.Recipes(recCtx(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: 1, PageSize: 10})
 		require.ErrorIs(t, err, errRecBoom)
 	})
@@ -442,15 +448,16 @@ func TestResolver_Recipe_Recipes(t *testing.T) {
 		q := "cozy stew"
 		r := &Resolver{RecipeService: rec, InventoryService: inv, UserPrefsService: up, RecipeEmbedder: emb}
 		res, err := r.Recipes(recCtx(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: 1, PageSize: 10, Search: &q, SearchMode: mode})
 		require.NoError(t, err)
 		require.Len(t, res.Items(), 1)
@@ -464,15 +471,16 @@ func TestResolver_Recipe_Recipes(t *testing.T) {
 		q := "cozy stew"
 		r := &Resolver{RecipeService: rec}
 		_, err := r.Recipes(recCtx(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: 1, PageSize: 10, Search: &q, SearchMode: mode})
 		require.ErrorContains(t, err, "semantic search isn't available")
 	})
@@ -486,15 +494,16 @@ func TestResolver_Recipe_Recipes(t *testing.T) {
 		q := "soup"
 		r := &Resolver{RecipeService: rec, RecipeEmbedder: emb}
 		_, err := r.Recipes(recCtx(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: 1, PageSize: 10, Search: &q, SearchMode: mode})
 		require.ErrorContains(t, err, "semantic search isn't available")
 	})
@@ -509,15 +518,16 @@ func TestResolver_Recipe_Recipes(t *testing.T) {
 		mode := "semantic"
 		r := &Resolver{RecipeService: rec, RecipeEmbedder: emb}
 		res, err := r.Recipes(recCtx(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: 1, PageSize: 10, SearchMode: mode})
 		require.NoError(t, err)
 		assert.Equal(t, int32(0), res.PageInfo().TotalCount())
@@ -587,13 +597,43 @@ func TestResolver_Recipe_CreateRecipe(t *testing.T) {
 		require.ErrorContains(t, err, "unauthorized")
 	})
 
-	t.Run("forbidden for non-admin", func(t *testing.T) {
+	t.Run("member create is household-owned", func(t *testing.T) {
 		rec, _, _ := newRecMocks(t)
+		// Members create only into their own household — the resolver
+		// stamps HouseholdID from the caller, never from input. The
+		// service defaults the row to private.
+		rec.EXPECT().CreateRecipeWithChildren(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), recTestEmail).
+			DoAndReturn(func(_ context.Context, arg recipe.Recipe, _ []recipe.RecipeItem, _ []recipe.RecipeStep, _ string) (recipe.Recipe, error) {
+				require.NotNil(t, arg.HouseholdID)
+				assert.Equal(t, int64(11), *arg.HouseholdID)
+				arg.RecipeID = 9
+				arg.Status = recipe.RecipeStatusPrivate
+				return arg, nil
+			})
+
 		r := &Resolver{RecipeService: rec}
-		_, err := r.CreateRecipe(recUserCtx(), struct{ Input createRecipeInput }{
+		res, err := r.CreateRecipe(recUserCtx(), struct{ Input createRecipeInput }{
 			Input: createRecipeInput{Name: "Soup"},
 		})
-		require.ErrorContains(t, err, "forbidden")
+		require.NoError(t, err)
+		assert.Equal(t, "private", res.Status())
+		require.NotNil(t, res.HouseholdID())
+	})
+
+	t.Run("admin create stays public", func(t *testing.T) {
+		rec, _, _ := newRecMocks(t)
+		rec.EXPECT().CreateRecipeWithChildren(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), recTestEmail).
+			DoAndReturn(func(_ context.Context, arg recipe.Recipe, _ []recipe.RecipeItem, _ []recipe.RecipeStep, _ string) (recipe.Recipe, error) {
+				assert.Nil(t, arg.HouseholdID)
+				arg.RecipeID = 9
+				return arg, nil
+			})
+
+		r := &Resolver{RecipeService: rec}
+		_, err := r.CreateRecipe(recCtx(), struct{ Input createRecipeInput }{
+			Input: createRecipeInput{Name: "Soup"},
+		})
+		require.NoError(t, err)
 	})
 
 	t.Run("invalid item id", func(t *testing.T) {
@@ -911,15 +951,16 @@ func TestResolver_Recipe_RatingFields(t *testing.T) {
 
 		r := &Resolver{RecipeService: rec, UserPrefsService: up}
 		res, err := r.Recipes(recCtx(), struct {
-			Page        int32
-			PageSize    int32
-			Search      *string
-			CategoryIDs *[]graphql.ID
-			IsFavorite  *bool
-			MealType    *string
-			SearchMode  string
-			Sort        *string
-			SortDesc    *bool
+			Page          int32
+			PageSize      int32
+			Search        *string
+			CategoryIDs   *[]graphql.ID
+			IsFavorite    *bool
+			MealType      *string
+			SearchMode    string
+			Sort          *string
+			SortDesc      *bool
+			HouseholdOnly *bool
 		}{Page: 1, PageSize: 25})
 		require.NoError(t, err)
 		items := res.Items()

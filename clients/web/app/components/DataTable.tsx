@@ -37,6 +37,10 @@ interface DataTableProps<T extends object> {
   onCreate: () => void;
   onEdit?: (row: T) => void;
   onDelete?: (row: T) => void;
+  // rowDeletable gates the delete affordance per row — for ownership- or
+  // state-scoped writes (e.g. household recipes locked while pending).
+  // Omitted means every row is deletable, matching the original shape.
+  rowDeletable?: (row: T) => boolean;
   extraActions?: (row: T) => ReactNode;
   page?: number;
   pageSize?: number;
@@ -121,6 +125,7 @@ export default function DataTable<T extends object>({
   onCreate,
   onEdit,
   onDelete,
+  rowDeletable,
   extraActions,
   page,
   pageSize,
@@ -302,7 +307,7 @@ export default function DataTable<T extends object>({
                       <EditIcon />
                     </IconButton>
                   )}
-                  {onDelete && (
+                  {onDelete && (rowDeletable?.(row) ?? true) && (
                     <IconButton onClick={() => onDelete(row)} size="small" aria-label="Delete" data-testid="row-delete-button">
                       <DeleteIcon />
                     </IconButton>
@@ -377,7 +382,7 @@ export default function DataTable<T extends object>({
                             <EditIcon />
                           </IconButton>
                         )}
-                        {onDelete && (
+                        {onDelete && (rowDeletable?.(row) ?? true) && (
                           <IconButton onClick={() => onDelete(row)} size="small" aria-label="Delete" data-testid="row-delete-button">
                             <DeleteIcon />
                           </IconButton>

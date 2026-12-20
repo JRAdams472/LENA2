@@ -106,15 +106,29 @@ func (s *Service) CreateRecipe(ctx context.Context, arg Recipe, by string) (Reci
 }
 
 func createRecipe(ctx context.Context, q sqlc.Querier, arg Recipe, by string) (Recipe, error) {
+	// Ownership coherence: a household-owned row defaults to private, a
+	// public row to approved — callers may override explicitly (the admin
+	// approval path), but an empty status never persists.
+	status := arg.Status
+	if status == "" {
+		if arg.HouseholdID != nil {
+			status = RecipeStatusPrivate
+		} else {
+			status = RecipeStatusApproved
+		}
+	}
 	row, err := q.CreateRecipe(ctx, sqlc.CreateRecipeParams{
-		Name:            arg.Name,
-		Description:     textOrNull(arg.Description),
-		Servings:        optInt4(arg.Servings),
-		PrepTimeMinutes: optInt4(arg.PrepTimeMinutes),
-		CookTimeMinutes: optInt4(arg.CookTimeMinutes),
-		IsActive:        arg.IsActive,
-		CreatedBy:       by,
-		UpdatedBy:       textOrNull(by),
+		Name:              arg.Name,
+		Description:       textOrNull(arg.Description),
+		Servings:          optInt4(arg.Servings),
+		PrepTimeMinutes:   optInt4(arg.PrepTimeMinutes),
+		CookTimeMinutes:   optInt4(arg.CookTimeMinutes),
+		IsActive:          arg.IsActive,
+		CreatedBy:         by,
+		UpdatedBy:         textOrNull(by),
+		HouseholdID:       int8OrNull(arg.HouseholdID),
+		Status:            status,
+		SubmittedByUserID: int8OrNull(arg.SubmittedByUserID),
 	})
 	if err != nil {
 		return Recipe{}, fmt.Errorf("create recipe: %w", err)
@@ -212,8 +226,8 @@ func (s *Service) ScaleRecipeEffective(ctx context.Context, recipeID, householdI
 }
 
 // ListRecipes returns a paginated list of active/inactive recipes.
-func (s *Service) ListRecipes(ctx context.Context, householdID int64, active bool, limit, offset int32) ([]Recipe, error) {
-	rows, err := s.q.ListRecipes(ctx, sqlc.ListRecipesParams{IsActive: active, Limit: limit, Offset: offset, HouseholdID: pgtype.Int8{Int64: householdID, Valid: true}})
+func (s *Service) ListRecipes(ctx context.Context, householdID int64, active bool, limit, offset int32, householdOnly bool) ([]Recipe, error) {
+	rows, err := s.q.ListRecipes(ctx, sqlc.ListRecipesParams{IsActive: active, Lim: limit, Off: offset, HouseholdID: householdID, HouseholdOnly: householdOnly})
 	if err != nil {
 		return nil, fmt.Errorf("list recipes: %w", err)
 	}
@@ -225,8 +239,8 @@ func (s *Service) ListRecipes(ctx context.Context, householdID int64, active boo
 }
 
 // CountRecipes returns the total number of recipes with the given active flag.
-func (s *Service) CountRecipes(ctx context.Context, householdID int64, active bool) (int64, error) {
-	n, err := s.q.CountRecipes(ctx, sqlc.CountRecipesParams{IsActive: active, HouseholdID: pgtype.Int8{Int64: householdID, Valid: true}})
+func (s *Service) CountRecipes(ctx context.Context, householdID int64, active bool, householdOnly bool) (int64, error) {
+	n, err := s.q.CountRecipes(ctx, sqlc.CountRecipesParams{IsActive: active, HouseholdID: householdID, HouseholdOnly: householdOnly})
 	if err != nil {
 		return 0, fmt.Errorf("count recipes: %w", err)
 	}
@@ -700,6 +714,23 @@ func toRecipeStep(row sqlc.RecipeRecipeStep) RecipeStep {
 	return s
 }
 
+// Recipe moderation statuses (LEN-252). Public rows are always approved;
+// household rows start private and may transition private → pending →
+// approved (converting to public) or back to private on rejection/rescind.
+const (
+	RecipeStatusPrivate  = "private"
+	RecipeStatusPending  = "pending"
+	RecipeStatusApproved = "approved"
+	RecipeStatusRejected = "rejected"
+)
+
+func int8OrNull(v *int64) pgtype.Int8 {
+	if v == nil {
+		return pgtype.Int8{}
+	}
+	return pgtype.Int8{Int64: *v, Valid: true}
+}
+
 func textOrNull(s string) pgtype.Text {
 	if s == "" {
 		return pgtype.Text{}
@@ -964,14 +995,18 @@ type RecipeSearch struct {
 	// HouseholdID scopes visibility: public rows plus this household's
 	// private rows. Zero means no household — public only.
 	HouseholdID int64
-	Search      string
-	CategoryIDs []int64
-	IncludeIDs  []int64
-	ExcludeIDs  []int64
-	FavoriteIDs []int64
-	UsedIDs     []int64
-	ViewedIDs   []int64
-	SearchTerms []string
+	// HouseholdOnly narrows the listing to the household's own private
+	// rows — the web "Household" filter switch. Meaningless without a
+	// household scope.
+	HouseholdOnly bool
+	Search        string
+	CategoryIDs   []int64
+	IncludeIDs    []int64
+	ExcludeIDs    []int64
+	FavoriteIDs   []int64
+	UsedIDs       []int64
+	ViewedIDs     []int64
+	SearchTerms   []string
 	// CourseBoostID, when set, ranks recipes tagged with that category
 	// directly below favorites — the meal-plan slot picker passes the
 	// Course category matching the slot's meal_type.
@@ -987,7 +1022,7 @@ type RecipeSearch struct {
 
 func (rs RecipeSearch) params() sqlc.SearchRecipesParams {
 	return sqlc.SearchRecipesParams{
-		IsActive: rs.Active, Search: rs.Search, HouseholdID: rs.HouseholdID,
+		IsActive: rs.Active, Search: rs.Search, HouseholdID: rs.HouseholdID, HouseholdOnly: rs.HouseholdOnly,
 		CategoryIds: rs.CategoryIDs, IncludeIds: rs.IncludeIDs, ExcludeIds: rs.ExcludeIDs,
 		FavoriteIds: rs.FavoriteIDs, UsedIds: rs.UsedIDs, ViewedIds: rs.ViewedIDs,
 		SearchTerms: rs.SearchTerms, Limit: rs.Limit, Offset: rs.Offset,
@@ -1041,15 +1076,17 @@ type SemanticSearch struct {
 	Active bool
 	// HouseholdID scopes visibility exactly as in RecipeSearch.
 	HouseholdID int64
-	QueryVector string
-	CategoryIDs []int64
-	IncludeIDs  []int64
-	ExcludeIDs  []int64
-	FavoriteIDs []int64
-	UsedIDs     []int64
-	ViewedIDs   []int64
-	Limit       int32
-	Offset      int32
+	// HouseholdOnly narrows to the household's own private rows.
+	HouseholdOnly bool
+	QueryVector   string
+	CategoryIDs   []int64
+	IncludeIDs    []int64
+	ExcludeIDs    []int64
+	FavoriteIDs   []int64
+	UsedIDs       []int64
+	ViewedIDs     []int64
+	Limit         int32
+	Offset        int32
 }
 
 // SemanticResult is one semantic-search hit: the recipe plus its cosine
@@ -1062,7 +1099,7 @@ type SemanticResult struct {
 
 func (ss SemanticSearch) params() sqlc.SearchRecipesSemanticParams {
 	return sqlc.SearchRecipesSemanticParams{
-		IsActive: ss.Active, QueryVec: ss.QueryVector, HouseholdID: ss.HouseholdID,
+		IsActive: ss.Active, QueryVec: ss.QueryVector, HouseholdID: ss.HouseholdID, HouseholdOnly: ss.HouseholdOnly,
 		CategoryIds: ss.CategoryIDs, IncludeIds: ss.IncludeIDs, ExcludeIds: ss.ExcludeIDs,
 		FavoriteIds: ss.FavoriteIDs, UsedIds: ss.UsedIDs, ViewedIds: ss.ViewedIDs,
 		Limit: ss.Limit, Offset: ss.Offset,
@@ -1095,9 +1132,10 @@ func (s *Service) SearchRecipesSemantic(ctx context.Context, arg SemanticSearch)
 // the same filters (engagement inputs don't affect the count).
 func (s *Service) CountSearchRecipesSemantic(ctx context.Context, arg SemanticSearch) (int64, error) {
 	n, err := s.q.CountSearchRecipesSemantic(ctx, sqlc.CountSearchRecipesSemanticParams{
-		IsActive:    arg.Active,
-		HouseholdID: arg.HouseholdID,
-		CategoryIds: arg.CategoryIDs, IncludeIds: arg.IncludeIDs, ExcludeIds: arg.ExcludeIDs,
+		IsActive:      arg.Active,
+		HouseholdID:   arg.HouseholdID,
+		HouseholdOnly: arg.HouseholdOnly,
+		CategoryIds:   arg.CategoryIDs, IncludeIds: arg.IncludeIDs, ExcludeIds: arg.ExcludeIDs,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("count semantic search recipes: %w", err)
@@ -1108,7 +1146,7 @@ func (s *Service) CountSearchRecipesSemantic(ctx context.Context, arg SemanticSe
 // CountSearchRecipes returns the un-paged match count for the same filters.
 func (s *Service) CountSearchRecipes(ctx context.Context, arg RecipeSearch) (int64, error) {
 	n, err := s.q.CountSearchRecipes(ctx, sqlc.CountSearchRecipesParams{
-		IsActive: arg.Active, Search: arg.Search, HouseholdID: arg.HouseholdID,
+		IsActive: arg.Active, Search: arg.Search, HouseholdID: arg.HouseholdID, HouseholdOnly: arg.HouseholdOnly,
 		CategoryIds: arg.CategoryIDs, IncludeIds: arg.IncludeIDs, ExcludeIds: arg.ExcludeIDs,
 	})
 	if err != nil {
