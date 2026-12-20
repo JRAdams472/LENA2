@@ -68,6 +68,8 @@ Map<String, dynamic> _recipe({
       'prepTimeMinutes': null,
       'cookTimeMinutes': null,
       'isFavorite': isFavorite,
+      'householdId': null,
+      'status': 'approved',
     };
 
 Map<String, dynamic> _list(List<Map<String, dynamic>> items, int total) => {
@@ -426,6 +428,10 @@ void main() {
           'recipe': {
             'id': 'r1',
             'name': 'Pasta',
+            'householdId': null,
+            'status': 'approved',
+            'submittedByMe': false,
+            'rejectionReason': null,
             'items': [
               {
                 'id': 'i1',
@@ -465,6 +471,7 @@ void main() {
               },
             ],
           },
+          'me': {'id': 'u1', 'role': 'member'},
         },
       });
       await tester.pumpWidget(_app(link));
@@ -490,9 +497,17 @@ void main() {
           'recipe': {
             'id': 'r1',
             'name': 'Pasta',
+            'householdId': null,
+            'status': 'approved',
+            'submittedByMe': false,
+            'rejectionReason': null,
             'items': const <dynamic>[],
             'steps': const <dynamic>[],
           },
+          // Admin role — these tests exercise navigation via the
+          // edit button, which the permission matrix hides for
+          // members on public recipes.
+          'me': {'id': 'u1', 'role': 'admin'},
         },
       });
       await tester.pumpWidget(_app(link));
@@ -524,10 +539,15 @@ void main() {
             'recipe': {
               'id': 'r1',
               'name': 'Pasta 24',
+              'householdId': null,
+              'status': 'approved',
+              'submittedByMe': false,
+              'rejectionReason': null,
               'items': const <dynamic>[],
               'steps': const <dynamic>[],
             },
           },
+          'me': {'id': 'u1', 'role': 'member'},
         },
         fns: {
           'Recipes': (req) =>

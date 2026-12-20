@@ -22,6 +22,8 @@ const String recipesQuery = r'''
         prepTimeMinutes
         cookTimeMinutes
         isFavorite
+        householdId
+        status
       }
       pageInfo {
         totalCount
@@ -310,6 +312,23 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (item['householdId'] != null)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Chip(
+                                visualDensity: VisualDensity.compact,
+                                labelStyle: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall,
+                                label: Text(
+                                  item['status'] == 'pending'
+                                      ? 'Pending'
+                                      : item['status'] == 'rejected'
+                                          ? 'Rejected'
+                                          : 'Private',
+                                ),
+                              ),
+                            ),
                           Text('Serves ${item['servings'] ?? '-'}'),
                           Mutation(
                             options: MutationOptions(
