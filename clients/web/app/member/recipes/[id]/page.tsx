@@ -1127,7 +1127,7 @@ export default function RecipeDetailPage() {
         )}
       </Paper>
 
-      {!!me?.household && (
+      {!!me?.household && !householdOwned && (
         <RecipeDeltaPanel
           recipeId={recipeId}
           delta={delta}
