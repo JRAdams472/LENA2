@@ -145,6 +145,9 @@ func TestBFF_Integration(t *testing.T) {
 	t.Run("events", func(t *testing.T) {
 		runEventTests(t, srv, issuer)
 	})
+	t.Run("household recipe lifecycle", func(t *testing.T) {
+		runHouseholdRecipeLifecycleTests(t, srv, issuer)
+	})
 	t.Run("disclaimer gate", func(t *testing.T) {
 		runDisclaimerTests(t, srv, issuer, pool)
 	})
@@ -2231,8 +2234,9 @@ func runEventTests(t *testing.T, srv *httptest.Server, issuer *testutil.TestIssu
 	decodeData(t, gr.Data, &anyItem)
 	require.NotEmpty(t, anyItem.Items.Items)
 
-	// createRecipe is @admin — the recipe lives in the shared catalog, so
-	// a global admin creates it and the member household links it.
+	// An admin-created public recipe: the member household links it into
+	// its event. (Members author their own private recipes — that path is
+	// covered by the household recipe lifecycle tests.)
 	tokAdmin := issuer.Token(t, "ev-admin", "user-a@example.com", "EV Admin")
 	status, gr = doGraphQL(t, srv, tokAdmin, `mutation CreateRecipe($input: CreateRecipeInput!) {
 		createRecipe(input: $input) { id }

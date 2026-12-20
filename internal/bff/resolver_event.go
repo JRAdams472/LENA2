@@ -833,6 +833,12 @@ func (r *Resolver) snapshotRecipeContents(ctx context.Context, er event.EventRec
 	if err != nil {
 		return err
 	}
+	// The link-time guards keep slots pointed at visible recipes, but this
+	// re-read path copies content across trust boundaries — enforce the
+	// rule again rather than trusting the invariant.
+	if !recipeVisibleTo(rec, u.HouseholdID) {
+		return errRecipeInvisible()
+	}
 	delta, err := r.RecipeService.GetRecipeDelta(ctx, *er.RecipeID, u.HouseholdID)
 	if err != nil {
 		return err

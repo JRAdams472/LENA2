@@ -118,6 +118,11 @@ func allergenCandidates(ctx context.Context, scope Scope, recipes RecipeCatalog,
 	if err != nil {
 		return nil, fmt.Errorf("get recipes: %w", err)
 	}
+	list = visibleRecipes(list, scope.HouseholdID)
+	recipeIDs = recipeIDs[:0]
+	for _, r := range list {
+		recipeIDs = append(recipeIDs, r.RecipeID)
+	}
 	rItems, err := recipes.ListRecipeItemsByRecipes(ctx, recipeIDs)
 	if err != nil {
 		return nil, fmt.Errorf("recipe items: %w", err)
