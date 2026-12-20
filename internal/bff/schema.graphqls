@@ -1006,6 +1006,15 @@ type Recipe {
   allergens: [AllergenFlag!]!
   # Household members whose records conflict with this recipe.
   allergyWarnings: [AllergyWarning!]!
+  # Owning household — null for public canonical recipes (LEN-252). The
+  # visibility rule means a non-null value is always the caller's own
+  # household, so the id alone suffices for badges and edit affordances.
+  householdId: ID
+  # Moderation state: private/pending/approved/rejected. Public catalog
+  # rows are always approved.
+  status: String!
+  # True when the caller submitted this recipe for public approval.
+  submittedByMe: Boolean!
 }
 
 # RecipeCategoryGroup is a typed bucket of categories (Course, Cuisine,

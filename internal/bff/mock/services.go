@@ -5704,18 +5704,18 @@ func (m *MockRecipeReader) EXPECT() *MockRecipeReaderMockRecorder {
 }
 
 // CountRecipes mocks base method.
-func (m *MockRecipeReader) CountRecipes(ctx context.Context, active bool) (int64, error) {
+func (m *MockRecipeReader) CountRecipes(ctx context.Context, householdID int64, active bool) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CountRecipes", ctx, active)
+	ret := m.ctrl.Call(m, "CountRecipes", ctx, householdID, active)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CountRecipes indicates an expected call of CountRecipes.
-func (mr *MockRecipeReaderMockRecorder) CountRecipes(ctx, active any) *gomock.Call {
+func (mr *MockRecipeReaderMockRecorder) CountRecipes(ctx, householdID, active any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountRecipes", reflect.TypeOf((*MockRecipeReader)(nil).CountRecipes), ctx, active)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountRecipes", reflect.TypeOf((*MockRecipeReader)(nil).CountRecipes), ctx, householdID, active)
 }
 
 // CountSearchRecipes mocks base method.
@@ -5884,18 +5884,18 @@ func (mr *MockRecipeReaderMockRecorder) ListRecipeStepsByRecipes(ctx, recipeIDs 
 }
 
 // ListRecipes mocks base method.
-func (m *MockRecipeReader) ListRecipes(ctx context.Context, active bool, limit, offset int32) ([]recipe.Recipe, error) {
+func (m *MockRecipeReader) ListRecipes(ctx context.Context, householdID int64, active bool, limit, offset int32) ([]recipe.Recipe, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListRecipes", ctx, active, limit, offset)
+	ret := m.ctrl.Call(m, "ListRecipes", ctx, householdID, active, limit, offset)
 	ret0, _ := ret[0].([]recipe.Recipe)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListRecipes indicates an expected call of ListRecipes.
-func (mr *MockRecipeReaderMockRecorder) ListRecipes(ctx, active, limit, offset any) *gomock.Call {
+func (mr *MockRecipeReaderMockRecorder) ListRecipes(ctx, householdID, active, limit, offset any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecipes", reflect.TypeOf((*MockRecipeReader)(nil).ListRecipes), ctx, active, limit, offset)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecipes", reflect.TypeOf((*MockRecipeReader)(nil).ListRecipes), ctx, householdID, active, limit, offset)
 }
 
 // ScaleRecipe mocks base method.
@@ -6419,18 +6419,18 @@ func (mr *MockRecipeServiceMockRecorder) ClearRecipeDelta(ctx, recipeID, househo
 }
 
 // CountRecipes mocks base method.
-func (m *MockRecipeService) CountRecipes(ctx context.Context, active bool) (int64, error) {
+func (m *MockRecipeService) CountRecipes(ctx context.Context, householdID int64, active bool) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CountRecipes", ctx, active)
+	ret := m.ctrl.Call(m, "CountRecipes", ctx, householdID, active)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CountRecipes indicates an expected call of CountRecipes.
-func (mr *MockRecipeServiceMockRecorder) CountRecipes(ctx, active any) *gomock.Call {
+func (mr *MockRecipeServiceMockRecorder) CountRecipes(ctx, householdID, active any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountRecipes", reflect.TypeOf((*MockRecipeService)(nil).CountRecipes), ctx, active)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountRecipes", reflect.TypeOf((*MockRecipeService)(nil).CountRecipes), ctx, householdID, active)
 }
 
 // CountSearchRecipes mocks base method.
@@ -6791,18 +6791,18 @@ func (mr *MockRecipeServiceMockRecorder) ListRecipeStepsByRecipes(ctx, recipeIDs
 }
 
 // ListRecipes mocks base method.
-func (m *MockRecipeService) ListRecipes(ctx context.Context, active bool, limit, offset int32) ([]recipe.Recipe, error) {
+func (m *MockRecipeService) ListRecipes(ctx context.Context, householdID int64, active bool, limit, offset int32) ([]recipe.Recipe, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListRecipes", ctx, active, limit, offset)
+	ret := m.ctrl.Call(m, "ListRecipes", ctx, householdID, active, limit, offset)
 	ret0, _ := ret[0].([]recipe.Recipe)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListRecipes indicates an expected call of ListRecipes.
-func (mr *MockRecipeServiceMockRecorder) ListRecipes(ctx, active, limit, offset any) *gomock.Call {
+func (mr *MockRecipeServiceMockRecorder) ListRecipes(ctx, householdID, active, limit, offset any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecipes", reflect.TypeOf((*MockRecipeService)(nil).ListRecipes), ctx, active, limit, offset)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecipes", reflect.TypeOf((*MockRecipeService)(nil).ListRecipes), ctx, householdID, active, limit, offset)
 }
 
 // ScaleRecipe mocks base method.

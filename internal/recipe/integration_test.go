@@ -66,7 +66,7 @@ func TestIntegrationRecipeCRUD(t *testing.T) {
 	assert.Equal(t, int32(20), *got.CookTimeMinutes)
 
 	// Active/inactive list filtering.
-	actives, err := svc.ListRecipes(ctx, true, 100, 0)
+	actives, err := svc.ListRecipes(ctx, 0, true, 100, 0)
 	require.NoError(t, err)
 	var activeFound, inactiveInActive bool
 	for _, r := range actives {
@@ -80,7 +80,7 @@ func TestIntegrationRecipeCRUD(t *testing.T) {
 	assert.True(t, activeFound)
 	assert.False(t, inactiveInActive, "inactive recipe should not appear in active list")
 
-	inactives, err := svc.ListRecipes(ctx, false, 100, 0)
+	inactives, err := svc.ListRecipes(ctx, 0, false, 100, 0)
 	require.NoError(t, err)
 	var inactiveFound bool
 	for _, r := range inactives {
@@ -274,7 +274,7 @@ func TestIntegrationCreateRecipeWithChildrenRollback(t *testing.T) {
 		require.Error(t, err)
 
 		// Confirm no recipe was persisted: the unique name query should find none.
-		lists, err := svc.ListRecipes(ctx, true, 100, 0)
+		lists, err := svc.ListRecipes(ctx, 0, true, 100, 0)
 		require.NoError(t, err)
 		for _, r := range lists {
 			assert.NotEqual(t, "Bad Children Recipe", r.Name)
@@ -770,4 +770,136 @@ func indexOf(ids []int64, id int64) int {
 
 func TestMain(m *testing.M) {
 	os.Exit(testutil.SharedDBTestMain(m))
+}
+
+// TestIntegrationRecipeHouseholdVisibility is the LEN-253 regression test:
+// private rows are visible to their owning household only — never to other
+// households, never to household-less callers — in both the plain listing
+// and the engagement-ranked search funnel. Public rows are unchanged.
+func TestIntegrationRecipeHouseholdVisibility(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test")
+	}
+	ctx := context.Background()
+	pool, err := testutil.SharedTestDB(t, ctx)
+	require.NoError(t, err)
+	svc := NewService(pool)
+
+	householdA := testutil.MustHousehold(ctx, t, pool)
+	householdB := testutil.MustHousehold(ctx, t, pool)
+
+	// No service write-path creates private rows yet (P2) — insert directly.
+	var privateID int64
+	require.NoError(t, pool.QueryRow(ctx,
+		`INSERT INTO recipe.recipe (name, description, is_active, created_by, household_id, status)
+		 VALUES ('IT Private Soup', 'household A only', true, $1, $2, 'private')
+		 RETURNING recipe_id`, itBy, householdA).Scan(&privateID))
+	require.NotZero(t, privateID)
+
+	public, err := svc.CreateRecipe(ctx, Recipe{
+		Name: "IT Public Bread", IsActive: true,
+	}, itBy)
+	require.NoError(t, err)
+
+	contains := func(recipes []Recipe, id int64) bool {
+		for _, r := range recipes {
+			if r.RecipeID == id {
+				return true
+			}
+		}
+		return false
+	}
+
+	t.Run("list visibility", func(t *testing.T) {
+		// Owning household sees its private row alongside the public catalog.
+		own, err := svc.ListRecipes(ctx, householdA, true, 500, 0)
+		require.NoError(t, err)
+		assert.True(t, contains(own, privateID), "owning household must see its private recipe")
+		assert.True(t, contains(own, public.RecipeID))
+
+		// Another household does not.
+		foreign, err := svc.ListRecipes(ctx, householdB, true, 500, 0)
+		require.NoError(t, err)
+		assert.False(t, contains(foreign, privateID), "foreign household must not see the private recipe")
+		assert.True(t, contains(foreign, public.RecipeID), "public rows unchanged for everyone")
+
+		// Household-less callers see public only.
+		anon, err := svc.ListRecipes(ctx, 0, true, 500, 0)
+		require.NoError(t, err)
+		assert.False(t, contains(anon, privateID))
+		assert.True(t, contains(anon, public.RecipeID))
+	})
+
+	t.Run("search visibility", func(t *testing.T) {
+		search := func(householdID int64) []Recipe {
+			got, err := svc.SearchRecipes(ctx, RecipeSearch{
+				Active:      true,
+				HouseholdID: householdID,
+				Search:      "IT ",
+				Limit:       500,
+			})
+			require.NoError(t, err)
+			return got
+		}
+		assert.True(t, contains(search(householdA), privateID), "owning household search must hit the private recipe")
+		assert.False(t, contains(search(householdB), privateID), "foreign household search must not")
+		assert.False(t, contains(search(0), privateID), "household-less search must not")
+
+		// Counts agree with the pages.
+		count := func(householdID int64) int64 {
+			n, err := svc.CountSearchRecipes(ctx, RecipeSearch{
+				Active:      true,
+				HouseholdID: householdID,
+				Search:      "IT ",
+			})
+			require.NoError(t, err)
+			return n
+		}
+		assert.Equal(t, count(householdB)+1, count(householdA), "the owning household's count exceeds by exactly the one private row")
+		assert.Equal(t, count(0), count(householdB))
+	})
+
+	t.Run("row shape", func(t *testing.T) {
+		got, err := svc.GetRecipeByID(ctx, privateID)
+		require.NoError(t, err)
+		require.NotNil(t, got.HouseholdID)
+		assert.Equal(t, householdA, *got.HouseholdID)
+		assert.Equal(t, "private", got.Status)
+
+		pub, err := svc.GetRecipeByID(ctx, public.RecipeID)
+		require.NoError(t, err)
+		assert.Nil(t, pub.HouseholdID)
+		assert.Equal(t, "approved", pub.Status)
+	})
+
+	t.Run("name uniqueness is per scope", func(t *testing.T) {
+		// A second household may hold a private recipe with the same name…
+		var mirrorID int64
+		require.NoError(t, pool.QueryRow(ctx,
+			`INSERT INTO recipe.recipe (name, is_active, created_by, household_id, status)
+			 VALUES ('IT Private Soup', true, $1, $2, 'private')
+			 RETURNING recipe_id`, itBy, householdB).Scan(&mirrorID))
+		require.NotZero(t, mirrorID)
+
+		// …but the same household may not duplicate it.
+		_, err := pool.Exec(ctx,
+			`INSERT INTO recipe.recipe (name, is_active, created_by, household_id, status)
+			 VALUES ('IT Private Soup', true, $1, $2, 'private')`, itBy, householdA)
+		require.Error(t, err, "duplicate private name within one household must violate the partial unique index")
+
+		// And a public recipe may not reuse the private name either way —
+		// actually it MAY: public and private scopes are independent until
+		// submission. Verify the public insert succeeds.
+		pubDupe, err := svc.CreateRecipe(ctx, Recipe{
+			Name: "IT Private Soup", IsActive: true,
+		}, itBy)
+		require.NoError(t, err, "public scope is independent of household scopes")
+		require.NotZero(t, pubDupe.RecipeID)
+
+		// But public names remain globally unique among public rows.
+		_, err = svc.CreateRecipe(ctx, Recipe{
+			Name: "IT Private Soup", IsActive: true,
+		}, itBy)
+		require.Error(t, err, "duplicate public name must violate the partial unique index")
+	})
 }

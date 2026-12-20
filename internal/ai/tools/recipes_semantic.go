@@ -55,7 +55,7 @@ func RegisterSemanticSearchTool(reg *Registry, recipes SemanticRecipeCatalog, em
 			},
 			"required": []string{"query"},
 		},
-	}, func(ctx context.Context, _ Scope, args json.RawMessage) (any, error) {
+	}, func(ctx context.Context, scope Scope, args json.RawMessage) (any, error) {
 		var a struct {
 			Query string `json:"query"`
 			Limit int    `json:"limit"`
@@ -80,6 +80,7 @@ func RegisterSemanticSearchTool(reg *Registry, recipes SemanticRecipeCatalog, em
 		}
 		hits, err := recipes.SearchRecipesSemantic(ctx, recipe.SemanticSearch{
 			Active:      true,
+			HouseholdID: scope.HouseholdID,
 			QueryVector: vec,
 			Limit:       int32(limit),
 		})

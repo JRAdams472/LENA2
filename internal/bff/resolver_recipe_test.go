@@ -1072,3 +1072,72 @@ func TestResolver_Recipe_DeleteRecipe(t *testing.T) {
 		assert.False(t, ok)
 	})
 }
+
+// TestResolver_Recipe_HouseholdVisibility is the LEN-253 resolver-level
+// regression test: a household-private recipe is invisible to members of
+// any other household — indistinguishable from a nonexistent id — while
+// the owning household reads it normally.
+func TestResolver_Recipe_HouseholdVisibility(t *testing.T) {
+	owned := int64(77)
+	privateRecipe := recipe.Recipe{
+		RecipeID: 9, Name: "Family Soup", IsActive: true,
+		HouseholdID: &owned, Status: "private",
+	}
+
+	t.Run("foreign household gets not-found", func(t *testing.T) {
+		rec, inv, up := newRecMocks(t)
+		rec.EXPECT().GetRecipeByID(gomock.Any(), int64(9)).Return(privateRecipe, nil)
+
+		r := &Resolver{RecipeService: rec, InventoryService: inv, UserPrefsService: up}
+		// Caller is in household 42 — not 77.
+		_, err := r.Recipe(testutil.WithHousehold(context.Background(), 11, 42, recTestEmail), struct{ ID graphql.ID }{ID: "9"})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "recipe not found")
+	})
+
+	t.Run("owning household reads normally", func(t *testing.T) {
+		rec, inv, up := newRecMocks(t)
+		rec.EXPECT().GetRecipeByID(gomock.Any(), int64(9)).Return(privateRecipe, nil)
+		rec.EXPECT().GetRecipesByIDs(gomock.Any(), []int64{9}).Return([]recipe.Recipe{
+			{RecipeID: 9, Name: "Family Soup", HouseholdID: &owned, Status: "private"},
+		}, nil)
+		rec.EXPECT().ListRecipeItemsByRecipes(gomock.Any(), []int64{9}).Return(nil, nil)
+		rec.EXPECT().ListRecipeStepsByRecipes(gomock.Any(), []int64{9}).Return(nil, nil)
+		rec.EXPECT().ListCategoriesForRecipes(gomock.Any(), []int64{9}).Return(nil, nil)
+		up.EXPECT().ListRecipeFavorites(gomock.Any(), int64(11), []int64{9}).Return(nil, nil)
+		rec.EXPECT().ListRecipeRatings(gomock.Any(), int64(11), []int64{9}).Return(nil, nil)
+		rec.EXPECT().ListRatingSummaries(gomock.Any(), []int64{9}).Return(nil, nil)
+
+		r := &Resolver{RecipeService: rec, InventoryService: inv, UserPrefsService: up}
+		// Caller belongs to household 77 — the owner.
+		res, err := r.Recipe(testutil.WithHousehold(context.Background(), 11, 77, recTestEmail), struct{ ID graphql.ID }{ID: "9"})
+		require.NoError(t, err)
+		require.NotNil(t, res)
+		assert.Equal(t, "private", res.Status())
+		require.NotNil(t, res.HouseholdID())
+		assert.Equal(t, graphql.ID("77"), *res.HouseholdID())
+		assert.False(t, res.SubmittedByMe())
+	})
+
+	t.Run("public recipe visible regardless of household", func(t *testing.T) {
+		rec, inv, up := newRecMocks(t)
+		rec.EXPECT().GetRecipeByID(gomock.Any(), int64(9)).Return(recipe.Recipe{
+			RecipeID: 9, Name: "Soup", IsActive: true, Status: "approved",
+		}, nil)
+		rec.EXPECT().GetRecipesByIDs(gomock.Any(), []int64{9}).Return([]recipe.Recipe{
+			{RecipeID: 9, Name: "Soup"},
+		}, nil)
+		rec.EXPECT().ListRecipeItemsByRecipes(gomock.Any(), []int64{9}).Return(nil, nil)
+		rec.EXPECT().ListRecipeStepsByRecipes(gomock.Any(), []int64{9}).Return(nil, nil)
+		rec.EXPECT().ListCategoriesForRecipes(gomock.Any(), []int64{9}).Return(nil, nil)
+		up.EXPECT().ListRecipeFavorites(gomock.Any(), int64(11), []int64{9}).Return(nil, nil)
+		rec.EXPECT().ListRecipeRatings(gomock.Any(), int64(11), []int64{9}).Return(nil, nil)
+		rec.EXPECT().ListRatingSummaries(gomock.Any(), []int64{9}).Return(nil, nil)
+
+		r := &Resolver{RecipeService: rec, InventoryService: inv, UserPrefsService: up}
+		res, err := r.Recipe(testutil.WithHousehold(context.Background(), 11, 42, recTestEmail), struct{ ID graphql.ID }{ID: "9"})
+		require.NoError(t, err)
+		assert.Nil(t, res.HouseholdID())
+		assert.Equal(t, "approved", res.Status())
+	})
+}

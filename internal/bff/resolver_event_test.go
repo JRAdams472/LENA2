@@ -333,7 +333,7 @@ func TestResolver_AddEventRecipe(t *testing.T) {
 	base := int32(4)
 	rec.EXPECT().GetRecipeByID(gomock.Any(), int64(11)).Return(recipe.Recipe{
 		RecipeID: 11, Name: "Casserole", Servings: &base,
-	}, nil)
+	}, nil).Times(2)
 	rec.EXPECT().GetRecipeDelta(gomock.Any(), int64(11), int64(7)).Return(nil, nil)
 	rec.EXPECT().ListRecipeStepsByRecipes(gomock.Any(), []int64{11}).Return([]recipe.RecipeStep{
 		{RecipeID: 11, StepNumber: 1, Instruction: "mix"},

@@ -358,6 +358,9 @@ func TestResolver_MealPlan_AddMealSlot_Happy(t *testing.T) {
 		SlotID: 100, MealPlanID: 10, DayOfWeek: 1, MealType: "dinner",
 		RecipeID: mealPlanPtrInt64(20), Servings: mealPlanPtrInt32(2), ReplacementNote: "note",
 	}, nil)
+	// Eager visibility validation fetches the recipe inside the mutation —
+	// one call there, one for the display resolver below.
+	rec.EXPECT().GetRecipeByID(gomock.Any(), int64(20)).Return(recipe.Recipe{RecipeID: 20, Name: "Pasta", Servings: mealPlanPtrInt32(4)}, nil).Times(2)
 
 	res, err := r.AddMealSlot(mealPlanCtx(), struct{ Input addMealSlotInput }{
 		Input: addMealSlotInput{
@@ -372,8 +375,6 @@ func TestResolver_MealPlan_AddMealSlot_Happy(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, graphql.ID("100"), res.ID())
 	assert.Equal(t, int32(1), res.DayOfWeek())
-
-	rec.EXPECT().GetRecipeByID(gomock.Any(), int64(20)).Return(recipe.Recipe{RecipeID: 20, Name: "Pasta", Servings: mealPlanPtrInt32(4)}, nil)
 
 	recipeRes, err := res.Recipe(mealPlanCtx())
 	require.NoError(t, err)
@@ -398,13 +399,13 @@ func TestResolver_MealPlan_AddMealSlot_RecipeUserFields(t *testing.T) {
 		SlotID: 100, MealPlanID: 10, DayOfWeek: 1, MealType: "dinner",
 		RecipeID: mealPlanPtrInt64(20), Servings: mealPlanPtrInt32(2),
 	}, nil)
+	rec.EXPECT().GetRecipeByID(gomock.Any(), int64(20)).Return(recipe.Recipe{RecipeID: 20, Name: "Pasta"}, nil).Times(2)
 
 	res, err := r.AddMealSlot(mealPlanCtx(), struct{ Input addMealSlotInput }{
 		Input: addMealSlotInput{MealPlanID: "10", DayOfWeek: 1, MealType: "dinner", RecipeID: &recipeID},
 	})
 	require.NoError(t, err)
 
-	rec.EXPECT().GetRecipeByID(gomock.Any(), int64(20)).Return(recipe.Recipe{RecipeID: 20, Name: "Pasta"}, nil)
 	recipeRes, err := res.Recipe(mealPlanCtx())
 	require.NoError(t, err)
 	require.NotNil(t, recipeRes)
@@ -442,6 +443,10 @@ func TestResolver_MealPlan_UpdateMealSlot_RecipeUserFields(t *testing.T) {
 	)
 	mp.EXPECT().UpdateMealSlot(gomock.Any(), int64(100), mealPlanUserID, gomock.Any(), mealPlanEmail).Return(nil)
 
+	// The mutation validates recipe visibility eagerly, so the expectation
+	// must precede the call: one fetch for validation, one for display.
+	rec.EXPECT().GetRecipeByID(gomock.Any(), int64(20)).Return(recipe.Recipe{RecipeID: 20, Name: "Pasta"}, nil).Times(2)
+
 	input := updateMealSlotInput{RecipeID: graphql.NullID{Set: true, Value: &recipeID}}
 	res, err := r.UpdateMealSlot(mealPlanCtx(), struct {
 		SlotID graphql.ID
@@ -450,7 +455,6 @@ func TestResolver_MealPlan_UpdateMealSlot_RecipeUserFields(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, res)
 
-	rec.EXPECT().GetRecipeByID(gomock.Any(), int64(20)).Return(recipe.Recipe{RecipeID: 20, Name: "Pasta"}, nil)
 	recipeRes, err := res.Recipe(mealPlanCtx())
 	require.NoError(t, err)
 	require.NotNil(t, recipeRes)

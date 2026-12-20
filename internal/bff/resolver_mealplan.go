@@ -187,6 +187,9 @@ func (r *Resolver) RecipeNutrition(ctx context.Context, args struct{ RecipeID gr
 	if err != nil {
 		return nil, err
 	}
+	if !recipeVisibleTo(rec, u.HouseholdID) {
+		return nil, errRecipeInvisible()
+	}
 	items, err := r.RecipeService.ListRecipeItemsByRecipes(ctx, []int64{recipeID})
 	if err != nil {
 		return nil, err
@@ -841,6 +844,9 @@ func (r *Resolver) AddMealSlot(ctx context.Context, args struct{ Input addMealSl
 		if err != nil {
 			return nil, err
 		}
+		if _, err := r.requireVisibleRecipe(ctx, rid, u.HouseholdID); err != nil {
+			return nil, err
+		}
 		recipeID = &rid
 	}
 	dayOfWeek, err := checkedInt16(args.Input.DayOfWeek, "dayOfWeek", 0, 6)
@@ -956,6 +962,9 @@ func (r *Resolver) UpdateMealSlot(ctx context.Context, args struct {
 		if args.Input.RecipeID.Value != nil {
 			rid, err := parseID(string(*args.Input.RecipeID.Value))
 			if err != nil {
+				return nil, err
+			}
+			if _, err := r.requireVisibleRecipe(ctx, rid, u.HouseholdID); err != nil {
 				return nil, err
 			}
 			slot.RecipeID = &rid
@@ -1240,6 +1249,9 @@ func (r *mealSlotResolver) Recipe(ctx context.Context) (*recipeResolver, error) 
 	rec, err := r.rec.GetRecipeByID(ctx, *r.slot.RecipeID)
 	if err != nil {
 		return nil, err
+	}
+	if !recipeVisibleTo(rec, r.user.HouseholdID) {
+		return nil, errRecipeInvisible()
 	}
 	return &recipeResolver{inv: r.inv, rec: r.rec, up: r.up, user: r.user, recipe: rec, as: r.as}, nil
 }

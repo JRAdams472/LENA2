@@ -87,6 +87,14 @@ type Recipe struct {
 	PrepTimeMinutes *int32
 	CookTimeMinutes *int32
 	IsActive        bool
+	// HouseholdID is nil for public canonical recipes; non-nil rows are
+	// private to that household (LEN-252). Status is the moderation
+	// state: private/pending/approved/rejected — public rows are always
+	// approved. SubmittedByUserID records who sent the recipe for
+	// approval.
+	HouseholdID       *int64
+	Status            string
+	SubmittedByUserID *int64
 	// UpdatedAt feeds delta drift detection (RecipeDelta.Stale); nil until
 	// the recipe's first canonical edit.
 	UpdatedAt *time.Time
@@ -204,8 +212,8 @@ func (s *Service) ScaleRecipeEffective(ctx context.Context, recipeID, householdI
 }
 
 // ListRecipes returns a paginated list of active/inactive recipes.
-func (s *Service) ListRecipes(ctx context.Context, active bool, limit, offset int32) ([]Recipe, error) {
-	rows, err := s.q.ListRecipes(ctx, sqlc.ListRecipesParams{IsActive: active, Limit: limit, Offset: offset})
+func (s *Service) ListRecipes(ctx context.Context, householdID int64, active bool, limit, offset int32) ([]Recipe, error) {
+	rows, err := s.q.ListRecipes(ctx, sqlc.ListRecipesParams{IsActive: active, Limit: limit, Offset: offset, HouseholdID: pgtype.Int8{Int64: householdID, Valid: true}})
 	if err != nil {
 		return nil, fmt.Errorf("list recipes: %w", err)
 	}
@@ -217,8 +225,8 @@ func (s *Service) ListRecipes(ctx context.Context, active bool, limit, offset in
 }
 
 // CountRecipes returns the total number of recipes with the given active flag.
-func (s *Service) CountRecipes(ctx context.Context, active bool) (int64, error) {
-	n, err := s.q.CountRecipes(ctx, active)
+func (s *Service) CountRecipes(ctx context.Context, householdID int64, active bool) (int64, error) {
+	n, err := s.q.CountRecipes(ctx, sqlc.CountRecipesParams{IsActive: active, HouseholdID: pgtype.Int8{Int64: householdID, Valid: true}})
 	if err != nil {
 		return 0, fmt.Errorf("count recipes: %w", err)
 	}
@@ -613,6 +621,15 @@ func toRecipe(row sqlc.RecipeRecipe) Recipe {
 		RecipeID: row.RecipeID,
 		Name:     row.Name,
 		IsActive: row.IsActive,
+		Status:   row.Status,
+	}
+	if row.HouseholdID.Valid {
+		v := row.HouseholdID.Int64
+		r.HouseholdID = &v
+	}
+	if row.SubmittedByUserID.Valid {
+		v := row.SubmittedByUserID.Int64
+		r.SubmittedByUserID = &v
 	}
 	r.Description = row.Description.String
 	if row.Servings.Valid {
@@ -943,7 +960,10 @@ func (s *Service) validateCategorySet(ctx context.Context, categoryIDs []int64) 
 // result set (favorites); Favorite/Used/Viewed/SearchTerms drive the tiered
 // ordering. Used/Viewed should arrive pre-sorted by signal strength.
 type RecipeSearch struct {
-	Active      bool
+	Active bool
+	// HouseholdID scopes visibility: public rows plus this household's
+	// private rows. Zero means no household — public only.
+	HouseholdID int64
 	Search      string
 	CategoryIDs []int64
 	IncludeIDs  []int64
@@ -967,7 +987,7 @@ type RecipeSearch struct {
 
 func (rs RecipeSearch) params() sqlc.SearchRecipesParams {
 	return sqlc.SearchRecipesParams{
-		IsActive: rs.Active, Search: rs.Search,
+		IsActive: rs.Active, Search: rs.Search, HouseholdID: rs.HouseholdID,
 		CategoryIds: rs.CategoryIDs, IncludeIds: rs.IncludeIDs, ExcludeIds: rs.ExcludeIDs,
 		FavoriteIds: rs.FavoriteIDs, UsedIds: rs.UsedIDs, ViewedIds: rs.ViewedIDs,
 		SearchTerms: rs.SearchTerms, Limit: rs.Limit, Offset: rs.Offset,
@@ -1018,7 +1038,9 @@ func (s *Service) ListEmbeddingCandidates(ctx context.Context, model string, lim
 // literal produced by an llm.Embedder; CategoryIDs/Include/Exclude filter,
 // Favorite/Used/Viewed feed the small engagement blend.
 type SemanticSearch struct {
-	Active      bool
+	Active bool
+	// HouseholdID scopes visibility exactly as in RecipeSearch.
+	HouseholdID int64
 	QueryVector string
 	CategoryIDs []int64
 	IncludeIDs  []int64
@@ -1040,7 +1062,7 @@ type SemanticResult struct {
 
 func (ss SemanticSearch) params() sqlc.SearchRecipesSemanticParams {
 	return sqlc.SearchRecipesSemanticParams{
-		IsActive: ss.Active, QueryVec: ss.QueryVector,
+		IsActive: ss.Active, QueryVec: ss.QueryVector, HouseholdID: ss.HouseholdID,
 		CategoryIds: ss.CategoryIDs, IncludeIds: ss.IncludeIDs, ExcludeIds: ss.ExcludeIDs,
 		FavoriteIds: ss.FavoriteIDs, UsedIds: ss.UsedIDs, ViewedIds: ss.ViewedIDs,
 		Limit: ss.Limit, Offset: ss.Offset,
@@ -1062,6 +1084,8 @@ func (s *Service) SearchRecipesSemantic(ctx context.Context, arg SemanticSearch)
 			CookTimeMinutes: r.CookTimeMinutes, IsActive: r.IsActive,
 			CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt,
 			UpdatedBy: r.UpdatedBy, UpdatedAt: r.UpdatedAt,
+			HouseholdID: r.HouseholdID, Status: r.Status,
+			SubmittedByUserID: r.SubmittedByUserID,
 		}), Distance: r.Distance}
 	}
 	return out, nil
@@ -1072,6 +1096,7 @@ func (s *Service) SearchRecipesSemantic(ctx context.Context, arg SemanticSearch)
 func (s *Service) CountSearchRecipesSemantic(ctx context.Context, arg SemanticSearch) (int64, error) {
 	n, err := s.q.CountSearchRecipesSemantic(ctx, sqlc.CountSearchRecipesSemanticParams{
 		IsActive:    arg.Active,
+		HouseholdID: arg.HouseholdID,
 		CategoryIds: arg.CategoryIDs, IncludeIds: arg.IncludeIDs, ExcludeIds: arg.ExcludeIDs,
 	})
 	if err != nil {
@@ -1083,7 +1108,7 @@ func (s *Service) CountSearchRecipesSemantic(ctx context.Context, arg SemanticSe
 // CountSearchRecipes returns the un-paged match count for the same filters.
 func (s *Service) CountSearchRecipes(ctx context.Context, arg RecipeSearch) (int64, error) {
 	n, err := s.q.CountSearchRecipes(ctx, sqlc.CountSearchRecipesParams{
-		IsActive: arg.Active, Search: arg.Search,
+		IsActive: arg.Active, Search: arg.Search, HouseholdID: arg.HouseholdID,
 		CategoryIds: arg.CategoryIDs, IncludeIds: arg.IncludeIDs, ExcludeIds: arg.ExcludeIDs,
 	})
 	if err != nil {

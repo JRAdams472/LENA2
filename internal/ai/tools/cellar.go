@@ -91,7 +91,7 @@ func RegisterCellarTools(reg *Registry, cellar CellarReader, bottles BottleLooku
 				},
 			},
 		},
-	}, func(ctx context.Context, _ Scope, args json.RawMessage) (any, error) {
+	}, func(ctx context.Context, scope Scope, args json.RawMessage) (any, error) {
 		var a struct {
 			Limit int `json:"limit"`
 		}
@@ -107,7 +107,7 @@ func RegisterCellarTools(reg *Registry, cellar CellarReader, bottles BottleLooku
 		if limit > 200 {
 			limit = 200
 		}
-		return cocktailRows(ctx, recipes, items, int32(limit))
+		return cocktailRows(ctx, recipes, items, scope.HouseholdID, int32(limit))
 	})
 }
 
@@ -160,8 +160,8 @@ func wineCellarRows(ctx context.Context, cellar CellarReader, bottles BottleLook
 	return out, nil
 }
 
-func cocktailRows(ctx context.Context, recipes RecipeCatalog, items ItemNamer, limit int32) ([]CocktailRow, error) {
-	list, err := recipes.ListRecipes(ctx, true, 200, 0)
+func cocktailRows(ctx context.Context, recipes RecipeCatalog, items ItemNamer, householdID int64, limit int32) ([]CocktailRow, error) {
+	list, err := recipes.ListRecipes(ctx, householdID, true, 200, 0)
 	if err != nil {
 		return nil, fmt.Errorf("list recipes: %w", err)
 	}

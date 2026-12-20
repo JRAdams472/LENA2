@@ -22,7 +22,7 @@ type Querier interface {
 	// retry on its next pass since embedding becomes NULL).
 	ClearRecipeEmbedding(ctx context.Context, recipeID int64) error
 	CountCategoriesInGroup(ctx context.Context, categoryGroupID int64) (int64, error)
-	CountRecipes(ctx context.Context, isActive bool) (int64, error)
+	CountRecipes(ctx context.Context, arg CountRecipesParams) (int64, error)
 	CountSearchRecipes(ctx context.Context, arg CountSearchRecipesParams) (int64, error)
 	// The un-paged match count for the same semantic-mode filters (no
 	// engagement args — they only affect ordering).
@@ -78,6 +78,9 @@ type Querier interface {
 	ListRecipeRatingsAtLeast(ctx context.Context, arg ListRecipeRatingsAtLeastParams) ([]ListRecipeRatingsAtLeastRow, error)
 	ListRecipeSteps(ctx context.Context, recipeID int64) ([]RecipeRecipeStep, error)
 	ListRecipeStepsByRecipes(ctx context.Context, recipeIds []int64) ([]RecipeRecipeStep, error)
+	// Visibility: public rows (household_id NULL) plus the caller's own
+	// household's rows. A zero household id never matches a real household,
+	// so callers without one see public only.
 	ListRecipes(ctx context.Context, arg ListRecipesParams) ([]RecipeRecipe, error)
 	RemoveRecipeItem(ctx context.Context, recipeItemID int64) error
 	// Whole-delta replace: clears the delta's item rows before the caller
