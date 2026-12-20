@@ -362,6 +362,14 @@ type RecipeWriter interface {
 	CreateRecipeWithChildren(ctx context.Context, arg recipe.Recipe, items []recipe.RecipeItem, steps []recipe.RecipeStep, by string) (recipe.Recipe, error)
 	UpdateRecipeWithChildren(ctx context.Context, recipeID int64, arg recipe.Recipe, items []recipe.RecipeItem, steps []recipe.RecipeStep, by string) error
 	DeleteRecipe(ctx context.Context, recipeID int64) error
+	// The moderation pipeline (LEN-256): submit/rescind are household-
+	// scoped writes; approve converts in place to public canonical.
+	SubmitRecipeForApproval(ctx context.Context, recipeID, householdID, submitterUserID int64, by string) error
+	RescindRecipeSubmission(ctx context.Context, recipeID, householdID int64, by string) error
+	ApproveRecipe(ctx context.Context, recipeID, adminUserID int64, by string) error
+	RejectRecipe(ctx context.Context, recipeID, adminUserID int64, reason, by string) error
+	ListPendingRecipes(ctx context.Context, limit, offset int32) ([]recipe.Recipe, error)
+	CountPendingRecipes(ctx context.Context) (int64, error)
 	SetRecipeCategories(ctx context.Context, recipeID int64, categoryIDs []int64, by string) error
 	CreateCategoryGroup(ctx context.Context, arg recipe.CategoryGroup, by string) (recipe.CategoryGroup, error)
 	UpdateCategoryGroup(ctx context.Context, groupID int64, arg recipe.CategoryGroup, by string) (recipe.CategoryGroup, error)
@@ -572,6 +580,7 @@ type HouseholdService interface {
 	// rejoin.
 	CancelPendingInvitesTo(ctx context.Context, toUserID, householdID int64, by string) ([]household.Invite, error)
 	CreateNotification(ctx context.Context, userID int64, kind household.NotificationKind, householdID, actorUserID, inviteID, foodEventID *int64) error
+	CreateRecipeNotification(ctx context.Context, userID int64, kind household.NotificationKind, householdID, actorUserID, recipeID *int64, title, body string) error
 	ListNotificationsForUser(ctx context.Context, userID, householdID int64, limit int32) ([]household.Notification, error)
 	CountUnreadNotifications(ctx context.Context, userID, householdID int64) (int64, error)
 	MarkAllNotificationsRead(ctx context.Context, userID, householdID int64) error

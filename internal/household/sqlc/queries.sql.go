@@ -247,6 +247,55 @@ func (q *Queries) CreateNotification(ctx context.Context, arg CreateNotification
 	return i, err
 }
 
+const createRecipeNotification = `-- name: CreateRecipeNotification :one
+INSERT INTO household.notifications
+    (user_id, household_id, kind, actor_user_id, recipe_id, title, body)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING notification_id, user_id, household_id, kind, actor_user_id, invite_id, read_at, created_at, food_event_id, title, body, recipe_id, item_id, dedup_key
+`
+
+type CreateRecipeNotificationParams struct {
+	UserID      int64       `json:"user_id"`
+	HouseholdID pgtype.Int8 `json:"household_id"`
+	Kind        string      `json:"kind"`
+	ActorUserID pgtype.Int8 `json:"actor_user_id"`
+	RecipeID    pgtype.Int8 `json:"recipe_id"`
+	Title       pgtype.Text `json:"title"`
+	Body        pgtype.Text `json:"body"`
+}
+
+// Event-driven moderation notices carry server-composed text plus the recipe
+// deep-link, unlike the bare invite/event rows.
+func (q *Queries) CreateRecipeNotification(ctx context.Context, arg CreateRecipeNotificationParams) (HouseholdNotification, error) {
+	row := q.db.QueryRow(ctx, createRecipeNotification,
+		arg.UserID,
+		arg.HouseholdID,
+		arg.Kind,
+		arg.ActorUserID,
+		arg.RecipeID,
+		arg.Title,
+		arg.Body,
+	)
+	var i HouseholdNotification
+	err := row.Scan(
+		&i.NotificationID,
+		&i.UserID,
+		&i.HouseholdID,
+		&i.Kind,
+		&i.ActorUserID,
+		&i.InviteID,
+		&i.ReadAt,
+		&i.CreatedAt,
+		&i.FoodEventID,
+		&i.Title,
+		&i.Body,
+		&i.RecipeID,
+		&i.ItemID,
+		&i.DedupKey,
+	)
+	return i, err
+}
+
 const deleteHousehold = `-- name: DeleteHousehold :execrows
 DELETE FROM household.households
 WHERE household_id = $1

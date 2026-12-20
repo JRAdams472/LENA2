@@ -129,6 +129,21 @@ func (mr *MockQuerierMockRecorder) AddRecipeStep(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddRecipeStep", reflect.TypeOf((*MockQuerier)(nil).AddRecipeStep), ctx, arg)
 }
 
+// ApproveRecipe mocks base method.
+func (m *MockQuerier) ApproveRecipe(ctx context.Context, arg sqlc.ApproveRecipeParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ApproveRecipe", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ApproveRecipe indicates an expected call of ApproveRecipe.
+func (mr *MockQuerierMockRecorder) ApproveRecipe(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApproveRecipe", reflect.TypeOf((*MockQuerier)(nil).ApproveRecipe), ctx, arg)
+}
+
 // ClearRecipeCategories mocks base method.
 func (m *MockQuerier) ClearRecipeCategories(ctx context.Context, recipeID int64) error {
 	m.ctrl.T.Helper()
@@ -170,6 +185,21 @@ func (m *MockQuerier) CountCategoriesInGroup(ctx context.Context, categoryGroupI
 func (mr *MockQuerierMockRecorder) CountCategoriesInGroup(ctx, categoryGroupID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountCategoriesInGroup", reflect.TypeOf((*MockQuerier)(nil).CountCategoriesInGroup), ctx, categoryGroupID)
+}
+
+// CountPendingRecipes mocks base method.
+func (m *MockQuerier) CountPendingRecipes(ctx context.Context) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountPendingRecipes", ctx)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountPendingRecipes indicates an expected call of CountPendingRecipes.
+func (mr *MockQuerierMockRecorder) CountPendingRecipes(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountPendingRecipes", reflect.TypeOf((*MockQuerier)(nil).CountPendingRecipes), ctx)
 }
 
 // CountRecipes mocks base method.
@@ -603,6 +633,21 @@ func (mr *MockQuerierMockRecorder) ListEmbeddingCandidates(ctx, arg any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEmbeddingCandidates", reflect.TypeOf((*MockQuerier)(nil).ListEmbeddingCandidates), ctx, arg)
 }
 
+// ListPendingRecipes mocks base method.
+func (m *MockQuerier) ListPendingRecipes(ctx context.Context, arg sqlc.ListPendingRecipesParams) ([]sqlc.RecipeRecipe, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPendingRecipes", ctx, arg)
+	ret0, _ := ret[0].([]sqlc.RecipeRecipe)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPendingRecipes indicates an expected call of ListPendingRecipes.
+func (mr *MockQuerierMockRecorder) ListPendingRecipes(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPendingRecipes", reflect.TypeOf((*MockQuerier)(nil).ListPendingRecipes), ctx, arg)
+}
+
 // ListRecipeDeltas mocks base method.
 func (m *MockQuerier) ListRecipeDeltas(ctx context.Context, arg sqlc.ListRecipeDeltasParams) ([]sqlc.RecipeRecipeDeltum, error) {
 	m.ctrl.T.Helper()
@@ -738,6 +783,21 @@ func (mr *MockQuerierMockRecorder) ListRecipes(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecipes", reflect.TypeOf((*MockQuerier)(nil).ListRecipes), ctx, arg)
 }
 
+// RejectRecipe mocks base method.
+func (m *MockQuerier) RejectRecipe(ctx context.Context, arg sqlc.RejectRecipeParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RejectRecipe", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RejectRecipe indicates an expected call of RejectRecipe.
+func (mr *MockQuerierMockRecorder) RejectRecipe(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RejectRecipe", reflect.TypeOf((*MockQuerier)(nil).RejectRecipe), ctx, arg)
+}
+
 // RemoveRecipeItem mocks base method.
 func (m *MockQuerier) RemoveRecipeItem(ctx context.Context, recipeItemID int64) error {
 	m.ctrl.T.Helper()
@@ -778,6 +838,21 @@ func (m *MockQuerier) ReplaceDeltaSteps(ctx context.Context, recipeDeltaID int64
 func (mr *MockQuerierMockRecorder) ReplaceDeltaSteps(ctx, recipeDeltaID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplaceDeltaSteps", reflect.TypeOf((*MockQuerier)(nil).ReplaceDeltaSteps), ctx, recipeDeltaID)
+}
+
+// RescindRecipeSubmission mocks base method.
+func (m *MockQuerier) RescindRecipeSubmission(ctx context.Context, arg sqlc.RescindRecipeSubmissionParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RescindRecipeSubmission", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RescindRecipeSubmission indicates an expected call of RescindRecipeSubmission.
+func (mr *MockQuerierMockRecorder) RescindRecipeSubmission(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RescindRecipeSubmission", reflect.TypeOf((*MockQuerier)(nil).RescindRecipeSubmission), ctx, arg)
 }
 
 // SearchRecipes mocks base method.
@@ -822,6 +897,21 @@ func (m *MockQuerier) SetRecipeEmbedding(ctx context.Context, arg sqlc.SetRecipe
 func (mr *MockQuerierMockRecorder) SetRecipeEmbedding(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetRecipeEmbedding", reflect.TypeOf((*MockQuerier)(nil).SetRecipeEmbedding), ctx, arg)
+}
+
+// SubmitRecipeForApproval mocks base method.
+func (m *MockQuerier) SubmitRecipeForApproval(ctx context.Context, arg sqlc.SubmitRecipeForApprovalParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SubmitRecipeForApproval", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SubmitRecipeForApproval indicates an expected call of SubmitRecipeForApproval.
+func (mr *MockQuerierMockRecorder) SubmitRecipeForApproval(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubmitRecipeForApproval", reflect.TypeOf((*MockQuerier)(nil).SubmitRecipeForApproval), ctx, arg)
 }
 
 // UpdateCategory mocks base method.

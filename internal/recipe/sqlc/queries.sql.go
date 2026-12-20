@@ -256,6 +256,34 @@ func (q *Queries) AddRecipeStep(ctx context.Context, arg AddRecipeStepParams) (R
 	return i, err
 }
 
+const approveRecipe = `-- name: ApproveRecipe :execrows
+UPDATE recipe.recipe
+SET status = 'approved',
+    household_id = NULL,
+    approved_by_user_id = $1,
+    approved_at = now(),
+    updated_by = $2
+WHERE recipe_id = $3
+  AND status = 'pending'
+`
+
+type ApproveRecipeParams struct {
+	ApprovedByUserID pgtype.Int8 `json:"approved_by_user_id"`
+	UpdatedBy        pgtype.Text `json:"updated_by"`
+	RecipeID         int64       `json:"recipe_id"`
+}
+
+// In-place conversion: the row keeps its identity (and therefore every meal
+// slot, event copy, and grocery reference) while becoming public canonical.
+// The public-name unique index rejects collisions — the admin renames first.
+func (q *Queries) ApproveRecipe(ctx context.Context, arg ApproveRecipeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveRecipe, arg.ApprovedByUserID, arg.UpdatedBy, arg.RecipeID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearRecipeCategories = `-- name: ClearRecipeCategories :exec
 DELETE FROM recipe.recipe_category
 WHERE recipe_id = $1
@@ -289,6 +317,19 @@ WHERE category_group_id = $1
 
 func (q *Queries) CountCategoriesInGroup(ctx context.Context, categoryGroupID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, countCategoriesInGroup, categoryGroupID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPendingRecipes = `-- name: CountPendingRecipes :one
+SELECT count(*)
+FROM recipe.recipe
+WHERE status = 'pending'
+`
+
+func (q *Queries) CountPendingRecipes(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingRecipes)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -490,7 +531,7 @@ func (q *Queries) CreateCategoryGroup(ctx context.Context, arg CreateCategoryGro
 const createRecipe = `-- name: CreateRecipe :one
 INSERT INTO recipe.recipe (name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, updated_by, household_id, status, submitted_by_user_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-RETURNING recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason
+RETURNING recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason, submitted_at
 `
 
 type CreateRecipeParams struct {
@@ -543,6 +584,7 @@ func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (Rec
 		&i.ApprovedByUserID,
 		&i.ApprovedAt,
 		&i.RejectionReason,
+		&i.SubmittedAt,
 	)
 	return i, err
 }
@@ -698,7 +740,7 @@ func (q *Queries) GetCategoryGroupByID(ctx context.Context, categoryGroupID int6
 }
 
 const getRecipeByID = `-- name: GetRecipeByID :one
-SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason
+SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason, submitted_at
 FROM recipe.recipe
 WHERE recipe_id = $1
 `
@@ -727,6 +769,7 @@ func (q *Queries) GetRecipeByID(ctx context.Context, recipeID int64) (RecipeReci
 		&i.ApprovedByUserID,
 		&i.ApprovedAt,
 		&i.RejectionReason,
+		&i.SubmittedAt,
 	)
 	return i, err
 }
@@ -786,7 +829,7 @@ func (q *Queries) GetRecipeRating(ctx context.Context, arg GetRecipeRatingParams
 }
 
 const getRecipesByIDs = `-- name: GetRecipesByIDs :many
-SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason
+SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason, submitted_at
 FROM recipe.recipe
 WHERE recipe_id = ANY($1::bigint[])
 `
@@ -821,6 +864,7 @@ func (q *Queries) GetRecipesByIDs(ctx context.Context, recipeIds []int64) ([]Rec
 			&i.ApprovedByUserID,
 			&i.ApprovedAt,
 			&i.RejectionReason,
+			&i.SubmittedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1201,6 +1245,62 @@ func (q *Queries) ListEmbeddingCandidates(ctx context.Context, arg ListEmbedding
 	return items, nil
 }
 
+const listPendingRecipes = `-- name: ListPendingRecipes :many
+SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason, submitted_at
+FROM recipe.recipe
+WHERE status = 'pending'
+ORDER BY submitted_at ASC, recipe_id ASC
+LIMIT $2 OFFSET $1
+`
+
+type ListPendingRecipesParams struct {
+	OffsetRows int32 `json:"offset_rows"`
+	LimitRows  int32 `json:"limit_rows"`
+}
+
+// The admin review queue: oldest submissions first.
+func (q *Queries) ListPendingRecipes(ctx context.Context, arg ListPendingRecipesParams) ([]RecipeRecipe, error) {
+	rows, err := q.db.Query(ctx, listPendingRecipes, arg.OffsetRows, arg.LimitRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecipeRecipe{}
+	for rows.Next() {
+		var i RecipeRecipe
+		if err := rows.Scan(
+			&i.RecipeID,
+			&i.Name,
+			&i.Description,
+			&i.Servings,
+			&i.PrepTimeMinutes,
+			&i.CookTimeMinutes,
+			&i.IsActive,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+			&i.Embedding,
+			&i.EmbeddingModel,
+			&i.EmbeddingAt,
+			&i.HouseholdID,
+			&i.Status,
+			&i.SubmittedByUserID,
+			&i.ApprovedByUserID,
+			&i.ApprovedAt,
+			&i.RejectionReason,
+			&i.SubmittedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecipeDeltas = `-- name: ListRecipeDeltas :many
 SELECT recipe_delta_id, recipe_id, household_id, base_updated_at, created_by, created_at, updated_by, updated_at
 FROM recipe.recipe_delta
@@ -1514,7 +1614,7 @@ func (q *Queries) ListRecipeStepsByRecipes(ctx context.Context, recipeIds []int6
 }
 
 const listRecipes = `-- name: ListRecipes :many
-SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason
+SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason, submitted_at
 FROM recipe.recipe
 WHERE is_active = $1
   AND ((NOT $2::bool AND household_id IS NULL) OR household_id = $3::bigint)
@@ -1569,6 +1669,7 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Rec
 			&i.ApprovedByUserID,
 			&i.ApprovedAt,
 			&i.RejectionReason,
+			&i.SubmittedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1578,6 +1679,39 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Rec
 		return nil, err
 	}
 	return items, nil
+}
+
+const rejectRecipe = `-- name: RejectRecipe :execrows
+UPDATE recipe.recipe
+SET status = 'rejected',
+    rejection_reason = $1,
+    approved_by_user_id = $2,
+    approved_at = now(),
+    updated_by = $3
+WHERE recipe_id = $4
+  AND status = 'pending'
+`
+
+type RejectRecipeParams struct {
+	RejectionReason  pgtype.Text `json:"rejection_reason"`
+	ApprovedByUserID pgtype.Int8 `json:"approved_by_user_id"`
+	UpdatedBy        pgtype.Text `json:"updated_by"`
+	RecipeID         int64       `json:"recipe_id"`
+}
+
+// Rejection returns the recipe to the household with a reason; the row stays
+// household-visible and editable so the member can fix and resubmit.
+func (q *Queries) RejectRecipe(ctx context.Context, arg RejectRecipeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rejectRecipe,
+		arg.RejectionReason,
+		arg.ApprovedByUserID,
+		arg.UpdatedBy,
+		arg.RecipeID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const removeRecipeItem = `-- name: RemoveRecipeItem :exec
@@ -1612,8 +1746,35 @@ func (q *Queries) ReplaceDeltaSteps(ctx context.Context, recipeDeltaID int64) er
 	return err
 }
 
+const rescindRecipeSubmission = `-- name: RescindRecipeSubmission :execrows
+UPDATE recipe.recipe
+SET status = 'private',
+    submitted_by_user_id = NULL,
+    submitted_at = NULL,
+    updated_by = $1
+WHERE recipe_id = $2
+  AND household_id = $3
+  AND status = 'pending'
+`
+
+type RescindRecipeSubmissionParams struct {
+	UpdatedBy   pgtype.Text `json:"updated_by"`
+	RecipeID    int64       `json:"recipe_id"`
+	HouseholdID pgtype.Int8 `json:"household_id"`
+}
+
+// The owning household pulls its submission back out of the queue before an
+// admin decides; the recipe returns to plain private.
+func (q *Queries) RescindRecipeSubmission(ctx context.Context, arg RescindRecipeSubmissionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rescindRecipeSubmission, arg.UpdatedBy, arg.RecipeID, arg.HouseholdID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const searchRecipes = `-- name: SearchRecipes :many
-SELECT r.recipe_id, r.name, r.description, r.servings, r.prep_time_minutes, r.cook_time_minutes, r.is_active, r.created_by, r.created_at, r.updated_by, r.updated_at, r.embedding, r.embedding_model, r.embedding_at, r.household_id, r.status, r.submitted_by_user_id, r.approved_by_user_id, r.approved_at, r.rejection_reason
+SELECT r.recipe_id, r.name, r.description, r.servings, r.prep_time_minutes, r.cook_time_minutes, r.is_active, r.created_by, r.created_at, r.updated_by, r.updated_at, r.embedding, r.embedding_model, r.embedding_at, r.household_id, r.status, r.submitted_by_user_id, r.approved_by_user_id, r.approved_at, r.rejection_reason, r.submitted_at
 FROM recipe.recipe r
 WHERE r.is_active = $1
   AND (
@@ -1740,6 +1901,7 @@ func (q *Queries) SearchRecipes(ctx context.Context, arg SearchRecipesParams) ([
 			&i.ApprovedByUserID,
 			&i.ApprovedAt,
 			&i.RejectionReason,
+			&i.SubmittedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1752,7 +1914,7 @@ func (q *Queries) SearchRecipes(ctx context.Context, arg SearchRecipesParams) ([
 }
 
 const searchRecipesSemantic = `-- name: SearchRecipesSemantic :many
-SELECT r.recipe_id, r.name, r.description, r.servings, r.prep_time_minutes, r.cook_time_minutes, r.is_active, r.created_by, r.created_at, r.updated_by, r.updated_at, r.embedding, r.embedding_model, r.embedding_at, r.household_id, r.status, r.submitted_by_user_id, r.approved_by_user_id, r.approved_at, r.rejection_reason, (r.embedding <=> $2::text::vector)::float8 AS distance
+SELECT r.recipe_id, r.name, r.description, r.servings, r.prep_time_minutes, r.cook_time_minutes, r.is_active, r.created_by, r.created_at, r.updated_by, r.updated_at, r.embedding, r.embedding_model, r.embedding_at, r.household_id, r.status, r.submitted_by_user_id, r.approved_by_user_id, r.approved_at, r.rejection_reason, r.submitted_at, (r.embedding <=> $2::text::vector)::float8 AS distance
 FROM recipe.recipe r
 WHERE r.is_active = $1
   AND (
@@ -1823,6 +1985,7 @@ type SearchRecipesSemanticRow struct {
 	ApprovedByUserID  pgtype.Int8        `json:"approved_by_user_id"`
 	ApprovedAt        pgtype.Timestamptz `json:"approved_at"`
 	RejectionReason   pgtype.Text        `json:"rejection_reason"`
+	SubmittedAt       pgtype.Timestamptz `json:"submitted_at"`
 	Distance          float64            `json:"distance"`
 }
 
@@ -1876,6 +2039,7 @@ func (q *Queries) SearchRecipesSemantic(ctx context.Context, arg SearchRecipesSe
 			&i.ApprovedByUserID,
 			&i.ApprovedAt,
 			&i.RejectionReason,
+			&i.SubmittedAt,
 			&i.Distance,
 		); err != nil {
 			return nil, err
@@ -1907,6 +2071,40 @@ type SetRecipeEmbeddingParams struct {
 func (q *Queries) SetRecipeEmbedding(ctx context.Context, arg SetRecipeEmbeddingParams) error {
 	_, err := q.db.Exec(ctx, setRecipeEmbedding, arg.Embedding, arg.EmbeddingModel, arg.RecipeID)
 	return err
+}
+
+const submitRecipeForApproval = `-- name: SubmitRecipeForApproval :execrows
+UPDATE recipe.recipe
+SET status = 'pending',
+    submitted_by_user_id = $1,
+    submitted_at = now(),
+    rejection_reason = NULL,
+    updated_by = $2
+WHERE recipe_id = $3
+  AND household_id = $4
+  AND status IN ('private', 'rejected')
+`
+
+type SubmitRecipeForApprovalParams struct {
+	SubmittedByUserID pgtype.Int8 `json:"submitted_by_user_id"`
+	UpdatedBy         pgtype.Text `json:"updated_by"`
+	RecipeID          int64       `json:"recipe_id"`
+	HouseholdID       pgtype.Int8 `json:"household_id"`
+}
+
+// The owning household sends a private (or previously rejected) recipe into
+// the review queue. Resubmission clears the prior rejection reason.
+func (q *Queries) SubmitRecipeForApproval(ctx context.Context, arg SubmitRecipeForApprovalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, submitRecipeForApproval,
+		arg.SubmittedByUserID,
+		arg.UpdatedBy,
+		arg.RecipeID,
+		arg.HouseholdID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateCategory = `-- name: UpdateCategory :one

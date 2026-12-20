@@ -68,6 +68,14 @@ INSERT INTO household.notifications
 VALUES ($1, sqlc.narg(household_id), sqlc.arg(kind), sqlc.narg(actor_user_id), sqlc.narg(invite_id), sqlc.narg(food_event_id))
 RETURNING *;
 
+-- name: CreateRecipeNotification :one
+-- Event-driven moderation notices carry server-composed text plus the recipe
+-- deep-link, unlike the bare invite/event rows.
+INSERT INTO household.notifications
+    (user_id, household_id, kind, actor_user_id, recipe_id, title, body)
+VALUES ($1, sqlc.narg(household_id), sqlc.arg(kind), sqlc.narg(actor_user_id), sqlc.narg(recipe_id), sqlc.narg(title), sqlc.narg(body))
+RETURNING *;
+
 -- name: PruneReadNotifications :exec
 -- Retention: keep at most the 100 most recent read notifications per user;
 -- called inside the same transaction as CreateNotification.

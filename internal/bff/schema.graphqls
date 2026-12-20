@@ -114,6 +114,9 @@ type Query {
   itemByUpc(code: String!): Item
   # Admin-only: catalog items submitted by users awaiting approval.
   pendingItems(page: Int = 1, pageSize: Int = 25): ItemPage! @admin
+  # The admin review queue for member-submitted recipes (LEN-256): household
+  # recipes in pending status, oldest submissions first.
+  pendingRecipes(page: Int = 1, pageSize: Int = 25): RecipePage! @admin
   frequentItems(limit: Int = 10): [Item!]!
   # Import-on-pick (LEN-199): unactivated FDC staging rows offered in
   # pickers with composed display names. Picking one materializes the
@@ -398,6 +401,15 @@ type Mutation {
   createRecipe(input: CreateRecipeInput!): Recipe!
   updateRecipe(id: ID!, input: CreateRecipeInput!): Recipe!
   deleteRecipe(id: ID!): Boolean!
+  # The public/private moderation pipeline (LEN-256): the owning household
+  # submits a private (or previously rejected) recipe for public review and
+  # can rescind while it is still pending; admins decide. Approval converts
+  # the recipe to public canonical in place — identity, meal slots, event
+  # copies, and grocery references all survive.
+  submitRecipeForApproval(id: ID!): Recipe!
+  rescindRecipeSubmission(id: ID!): Recipe!
+  approveRecipe(id: ID!): Recipe! @admin
+  rejectRecipe(id: ID!, reason: String!): Recipe! @admin
   setRecipeFavorite(recipeId: ID!, isFavorite: Boolean!): Boolean!
   rateRecipe(recipeId: ID!, rating: Int!): Recipe!
   # Removes the caller's rating entirely (un-rate); idempotent — clearing
@@ -680,6 +692,8 @@ enum NotificationKind {
   MEAL_PREP_ADVANCE
   ITEM_EXPIRING
   ACCESS_REQUESTED
+  RECIPE_APPROVED
+  RECIPE_REJECTED
 }
 
 # Restricted user projection for household flows — intentionally omits
@@ -1015,6 +1029,11 @@ type Recipe {
   status: String!
   # True when the caller submitted this recipe for public approval.
   submittedByMe: Boolean!
+  # The admin's feedback when the latest submission was rejected — shown to
+  # the owning household so they can fix and resubmit. Null otherwise.
+  rejectionReason: String
+  # When the recipe was last submitted for public review.
+  submittedAt: String
 }
 
 # RecipeCategoryGroup is a typed bucket of categories (Course, Cuisine,

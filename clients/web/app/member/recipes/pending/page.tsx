@@ -52,6 +52,12 @@ export default function PendingRecipesPage() {
     refetchInterval: 5000,
   });
 
+  const submissions = useQuery({
+    queryKey: ["pending-recipes", page],
+    queryFn: () => api.getPendingRecipes(page + 1, PAGE_SIZE),
+    enabled: isAdmin,
+  });
+
   if (meLoading) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
@@ -74,6 +80,59 @@ export default function PendingRecipesPage() {
           {error instanceof Error ? error.message : "Failed to load pending imports"}
         </Alert>
       )}
+      <Typography variant="h6" sx={{ mt: 1, mb: 1 }}>
+        Member submissions
+      </Typography>
+      {submissions.error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {submissions.error instanceof Error
+            ? submissions.error.message
+            : "Failed to load member submissions"}
+        </Alert>
+      )}
+      <TableContainer sx={{ mb: 4 }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>Recipe</TableCell>
+              <TableCell>Submitted</TableCell>
+              <TableCell align="right">Actions</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {(submissions.data?.items ?? []).map((r) => (
+              <TableRow key={r.recipeID}>
+                <TableCell>{r.recipeName}</TableCell>
+                <TableCell>
+                  {r.submittedAt ? new Date(r.submittedAt).toLocaleString() : "—"}
+                </TableCell>
+                <TableCell align="right">
+                  <Button
+                    size="small"
+                    component={Link}
+                    href={`/member/recipes/${r.recipeID}`}
+                  >
+                    Review
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+            {(submissions.data?.items.length ?? 0) === 0 && !submissions.isLoading && (
+              <TableRow>
+                <TableCell colSpan={3}>
+                  <Typography color="text.secondary" variant="body2">
+                    No member submissions waiting.
+                  </Typography>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
+
+      <Typography variant="h6" sx={{ mb: 1 }}>
+        Scan imports
+      </Typography>
       <TableContainer>
         <Table size="small">
           <TableHead>

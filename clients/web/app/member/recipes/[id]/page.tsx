@@ -96,6 +96,8 @@ export default function RecipeDetailPage() {
 
   const [selectedIngredient, setSelectedIngredient] =
     useState<Ingredient | null>(null);
+  const [rejectingSubmission, setRejectingSubmission] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
   const [deleteStepTarget, setDeleteStepTarget] = useState<RecipeStep | null>(
     null,
   );
@@ -405,6 +407,35 @@ export default function RecipeDetailPage() {
     },
   });
 
+  // Submission lifecycle (LEN-256): owners send private/rejected recipes
+  // for review or rescind a pending one; admins decide right here on the
+  // recipe page. Every transition invalidates both the recipe and the
+  // admin queue so badges stay honest.
+  const submissionInvalidation = () => {
+    queryClient.invalidateQueries({ queryKey: ["recipe", recipeId] });
+    queryClient.invalidateQueries({ queryKey: ["recipes"] });
+    queryClient.invalidateQueries({ queryKey: ["pending-recipes"] });
+  };
+  const submitForReviewMutation = useMutation({
+    mutationFn: () => api.submitRecipeForApproval(recipeId),
+    onSuccess: submissionInvalidation,
+  });
+  const rescindSubmissionMutation = useMutation({
+    mutationFn: () => api.rescindRecipeSubmission(recipeId),
+    onSuccess: submissionInvalidation,
+  });
+  const approveRecipeMutation = useMutation({
+    mutationFn: () => api.approveRecipe(recipeId),
+    onSuccess: submissionInvalidation,
+  });
+  const rejectRecipeMutation = useMutation({
+    mutationFn: (reason: string) => api.rejectRecipe(recipeId, reason),
+    onSuccess: () => {
+      setRejectingSubmission(false);
+      setRejectReason("");
+      submissionInvalidation();
+    },
+  });
   const resetStepForm = () => {
     setEditingStepId(null);
     setStepPosition("end");
@@ -607,6 +638,120 @@ export default function RecipeDetailPage() {
             <Typography color="text.secondary" gutterBottom>
               {recipeQuery.data.description ?? "No description"}
             </Typography>
+            {householdOwned && recipeQuery.data.status === "rejected" && (
+              <Alert severity="error" sx={{ mt: 1 }}>
+                This recipe was returned from review
+                {recipeQuery.data.rejectionReason
+                  ? `: ${recipeQuery.data.rejectionReason}`
+                  : "."}
+                {" Fix it and resubmit when ready."}
+              </Alert>
+            )}
+            {householdOwned &&
+              recipeQuery.data.status === "pending" &&
+              !isAdmin && (
+                <Alert severity="info" sx={{ mt: 1 }}>
+                  Awaiting admin review. Editing is locked until the review
+                  completes
+                  {recipeQuery.data.submittedByMe
+                    ? " or you rescind the submission"
+                    : ""}
+                  .
+                </Alert>
+              )}
+            <Box
+              sx={{ display: "flex", alignItems: "center", gap: 1, mt: 1, flexWrap: "wrap" }}
+            >
+              {householdOwned &&
+                (recipeQuery.data.status === "private" ||
+                  recipeQuery.data.status === "rejected") && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => submitForReviewMutation.mutate()}
+                    disabled={submitForReviewMutation.isPending}
+                  >
+                    Submit for public review
+                  </Button>
+                )}
+              {householdOwned &&
+                recipeQuery.data.status === "pending" &&
+                recipeQuery.data.submittedByMe && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="warning"
+                    onClick={() => rescindSubmissionMutation.mutate()}
+                    disabled={rescindSubmissionMutation.isPending}
+                  >
+                    Rescind submission
+                  </Button>
+                )}
+              {isAdmin && recipeQuery.data.status === "pending" && (
+                <>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="success"
+                    onClick={() => approveRecipeMutation.mutate()}
+                    disabled={approveRecipeMutation.isPending}
+                  >
+                    Approve to public catalog
+                  </Button>
+                  {!rejectingSubmission ? (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="error"
+                      onClick={() => setRejectingSubmission(true)}
+                    >
+                      Reject
+                    </Button>
+                  ) : (
+                    <>
+                      <TextField
+                        size="small"
+                        label="Rejection reason"
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        sx={{ minWidth: 260 }}
+                      />
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="error"
+                        disabled={
+                          rejectReason.trim() === "" ||
+                          rejectRecipeMutation.isPending
+                        }
+                        onClick={() =>
+                          rejectRecipeMutation.mutate(rejectReason.trim())
+                        }
+                      >
+                        Confirm rejection
+                      </Button>
+                      <Button
+                        size="small"
+                        onClick={() => setRejectingSubmission(false)}
+                      >
+                        Cancel
+                      </Button>
+                    </>
+                  )}
+                </>
+              )}
+            </Box>
+            {(submitForReviewMutation.error ||
+              rescindSubmissionMutation.error ||
+              approveRecipeMutation.error ||
+              rejectRecipeMutation.error) && (
+              <Alert severity="error" sx={{ mt: 1 }}>
+                {((submitForReviewMutation.error ||
+                  rescindSubmissionMutation.error ||
+                  approveRecipeMutation.error ||
+                  rejectRecipeMutation.error) as Error).message}
+              </Alert>
+            )}
             {(delta || isAdmin) && (
               <ToggleButtonGroup
                 size="small"

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/JRAdams472/LENA2/internal/analytics"
+	"github.com/JRAdams472/LENA2/internal/household"
 	"github.com/JRAdams472/LENA2/internal/inventory"
 	"github.com/JRAdams472/LENA2/internal/platform/currentuser"
 	"github.com/JRAdams472/LENA2/internal/platform/domainerr"
@@ -619,6 +620,207 @@ func (r *Resolver) DeleteRecipe(ctx context.Context, args struct{ ID graphql.ID 
 	return true, nil
 }
 
+// SubmitRecipeForApproval sends the household's private (or previously
+// rejected) recipe into the admin review queue (LEN-256). Members may
+// submit only their own household's recipes; a public recipe has nothing
+// to submit. While pending the recipe is edit-locked (checkRecipeWriteAccess)
+// until the admin decides or the household rescinds.
+func (r *Resolver) SubmitRecipeForApproval(ctx context.Context, args struct{ ID graphql.ID }) (*recipeResolver, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := parseID(string(args.ID))
+	if err != nil {
+		return nil, err
+	}
+	existing, err := r.RecipeService.GetRecipeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if existing.HouseholdID == nil {
+		return nil, badInputf("recipe %d is already public", id)
+	}
+	if !u.IsAdmin && *existing.HouseholdID != u.HouseholdID {
+		return nil, errRecipeInvisible()
+	}
+	householdID := *existing.HouseholdID
+	if err := r.RecipeService.SubmitRecipeForApproval(ctx, id, householdID, u.UserID, u.Email); err != nil {
+		if errors.Is(err, domainerr.ErrNotFound) {
+			return nil, badInputf("recipe %d is not in a submittable state", id)
+		}
+		return nil, err
+	}
+	updated, err := r.RecipeService.GetRecipeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &recipeResolver{inv: r.InventoryService, rec: r.RecipeService, up: r.UserPrefsService, user: u, recipe: updated, as: r.allergySrc(u)}, nil
+}
+
+// RescindRecipeSubmission pulls the household's pending submission back to
+// private — the edit-lock escape hatch.
+func (r *Resolver) RescindRecipeSubmission(ctx context.Context, args struct{ ID graphql.ID }) (*recipeResolver, error) {
+	u, err := userFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := parseID(string(args.ID))
+	if err != nil {
+		return nil, err
+	}
+	existing, err := r.RecipeService.GetRecipeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if existing.HouseholdID == nil {
+		return nil, badInputf("recipe %d is public", id)
+	}
+	if !u.IsAdmin && *existing.HouseholdID != u.HouseholdID {
+		return nil, errRecipeInvisible()
+	}
+	if err := r.RecipeService.RescindRecipeSubmission(ctx, id, *existing.HouseholdID, u.Email); err != nil {
+		if errors.Is(err, domainerr.ErrNotFound) {
+			return nil, badInputf("recipe %d is not pending review", id)
+		}
+		return nil, err
+	}
+	updated, err := r.RecipeService.GetRecipeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &recipeResolver{inv: r.InventoryService, rec: r.RecipeService, up: r.UserPrefsService, user: u, recipe: updated, as: r.allergySrc(u)}, nil
+}
+
+// ApproveRecipe converts a pending household recipe to public canonical in
+// place: the row keeps its identity, so meal slots, event copies, and
+// grocery references survive the transition untouched. The submitter is
+// notified inside the same transaction.
+func (r *Resolver) ApproveRecipe(ctx context.Context, args struct{ ID graphql.ID }) (*recipeResolver, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := parseID(string(args.ID))
+	if err != nil {
+		return nil, err
+	}
+	existing, err := r.RecipeService.GetRecipeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if existing.Status != recipe.RecipeStatusPending {
+		return nil, badInputf("recipe %d is not pending review", id)
+	}
+	err = r.unitOfWork().InTx(ctx, func(ctx context.Context) error {
+		if err := r.RecipeService.ApproveRecipe(ctx, id, u.UserID, u.Email); err != nil {
+			return err
+		}
+		return r.notifyRecipeDecision(ctx, existing, u, household.KindRecipeApproved, "")
+	})
+	if err != nil {
+		if errors.Is(err, domainerr.ErrConflict) {
+			return nil, &clientError{
+				msg:  "a public recipe with that name already exists — rename this recipe before approving",
+				code: codeConflict,
+			}
+		}
+		return nil, err
+	}
+	updated, err := r.RecipeService.GetRecipeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &recipeResolver{inv: r.InventoryService, rec: r.RecipeService, up: r.UserPrefsService, user: u, recipe: updated, as: r.allergySrc(u)}, nil
+}
+
+// RejectRecipe returns a pending recipe to its household with the admin's
+// feedback; the row stays household-visible and editable so the member can
+// fix and resubmit.
+func (r *Resolver) RejectRecipe(ctx context.Context, args struct {
+	ID     graphql.ID
+	Reason string
+}) (*recipeResolver, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := parseID(string(args.ID))
+	if err != nil {
+		return nil, err
+	}
+	reason := strings.TrimSpace(args.Reason)
+	if reason == "" {
+		return nil, badInputf("rejection reason is required")
+	}
+	existing, err := r.RecipeService.GetRecipeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if existing.Status != recipe.RecipeStatusPending {
+		return nil, badInputf("recipe %d is not pending review", id)
+	}
+	err = r.unitOfWork().InTx(ctx, func(ctx context.Context) error {
+		if err := r.RecipeService.RejectRecipe(ctx, id, u.UserID, reason, u.Email); err != nil {
+			return err
+		}
+		return r.notifyRecipeDecision(ctx, existing, u, household.KindRecipeRejected, reason)
+	})
+	if err != nil {
+		return nil, err
+	}
+	updated, err := r.RecipeService.GetRecipeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &recipeResolver{inv: r.InventoryService, rec: r.RecipeService, up: r.UserPrefsService, user: u, recipe: updated, as: r.allergySrc(u)}, nil
+}
+
+// notifyRecipeDecision tells the submission's author how the review ended.
+// The notice is user-directed — it concerns the submitter personally, not
+// the household — so it writes user-global (nil household) and active-
+// household feed scoping can never hide it.
+func (r *Resolver) notifyRecipeDecision(ctx context.Context, rec recipe.Recipe, admin currentuser.User, kind household.NotificationKind, reason string) error {
+	if rec.SubmittedByUserID == nil {
+		return nil
+	}
+	title := "Recipe approved: " + rec.Name
+	body := "Your recipe is now part of the public catalog — every household can cook it."
+	if kind == household.KindRecipeRejected {
+		title = "Recipe rejected: " + rec.Name
+		body = reason
+	}
+	return r.HouseholdService.CreateRecipeNotification(ctx, *rec.SubmittedByUserID, kind, nil, &admin.UserID, &rec.RecipeID, title, body)
+}
+
+// PendingRecipes is the admin review queue for member submissions
+// (LEN-256), oldest first — it converges visually with the scan-import
+// queue on the web pending-review surface but stays a separate data flow.
+func (r *Resolver) PendingRecipes(ctx context.Context, args struct {
+	Page     int32
+	PageSize int32
+}) (*recipePageResolver, error) {
+	u, err := requireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	page, pageSize := pageArgs(args.Page, args.PageSize)
+	recipes, err := r.RecipeService.ListPendingRecipes(ctx, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return nil, err
+	}
+	total, err := r.RecipeService.CountPendingRecipes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	recipeIDs := distinctIDs(recipes, func(rp recipe.Recipe) *int64 { return &rp.RecipeID })
+	rc, err := loadRecipeChildren(ctx, r.childLoaders(), u.UserID, u.HouseholdID, recipeIDs, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &recipePageResolver{inv: r.InventoryService, rec: r.RecipeService, up: r.UserPrefsService, user: u, recipes: recipes, rc: rc, page: page, pageSize: pageSize, total: int64ToInt32(total)}, nil
+}
+
 // checkRecipeWriteAccess enforces the member write rules for household
 // recipes (LEN-252): admins pass; everyone else may write only recipes
 // their own household owns — cross-household and public rows fail exactly
@@ -1128,6 +1330,22 @@ func (r *recipeResolver) Status() string {
 
 func (r *recipeResolver) SubmittedByMe() bool {
 	return r.recipe.SubmittedByUserID != nil && *r.recipe.SubmittedByUserID == r.user.UserID
+}
+
+// RejectionReason exposes the admin's feedback on the latest rejected
+// submission; nil when the recipe has never been rejected or has since
+// been resubmitted.
+func (r *recipeResolver) RejectionReason() *string {
+	return nilIfEmpty(r.recipe.RejectionReason)
+}
+
+// SubmittedAt marks the most recent submission time, RFC3339.
+func (r *recipeResolver) SubmittedAt() *string {
+	if r.recipe.SubmittedAt == nil {
+		return nil
+	}
+	s := r.recipe.SubmittedAt.UTC().Format(time.RFC3339)
+	return &s
 }
 
 // Items resolves recipe lines — the household delta-applied view by

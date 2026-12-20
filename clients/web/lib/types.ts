@@ -459,6 +459,9 @@ export interface Recipe extends AuditableEntity {
   // never visible at all). Status is private/pending/approved/rejected.
   householdId: number | null;
   status: string;
+  submittedByMe: boolean;
+  rejectionReason: string | null;
+  submittedAt: string | null;
   recipeName: string;
   description: string | null;
   servings: number | null;

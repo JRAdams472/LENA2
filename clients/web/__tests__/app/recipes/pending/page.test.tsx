@@ -126,12 +126,67 @@ describe("pending recipes page", () => {
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
   });
 
+  it("lists member submissions with review links to the recipe page", async () => {
+    mockedUseMe.mockReturnValue(meReturn(true));
+    mockFetch.mockImplementation((_, init) => {
+      const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("pendingRecipes")) {
+        return Promise.resolve(
+          gql({
+            pendingRecipes: {
+              items: [
+                {
+                  id: "42",
+                  name: "Grandma Soup",
+                  description: null,
+                  servings: 4,
+                  prepTimeMinutes: null,
+                  cookTimeMinutes: null,
+                  isFavorite: false,
+                  selectionCount: 0,
+                  personalSelectionCount: 0,
+                  myRating: null,
+                  averageRating: null,
+                  ratingCount: 0,
+                  householdId: "9",
+                  status: "pending",
+                  submittedByMe: false,
+                  rejectionReason: null,
+                  submittedAt: "2026-12-19T10:00:00Z",
+                  items: [],
+                  steps: [],
+                  categories: [],
+                  householdDelta: null,
+                },
+              ],
+              pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 1 },
+            },
+          })
+        );
+      }
+      return Promise.resolve(
+        gql({
+          pendingRecipeImports: {
+            items: [],
+            pageInfo: { pageNumber: 1, pageSize: 25, totalCount: 0 },
+          },
+        })
+      );
+    });
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getByText("Grandma Soup")).toBeInTheDocument()
+    );
+    const row = screen.getByText("Grandma Soup").closest("tr")!;
+    const link = within(row).getByRole("link", { name: /review/i });
+    expect(link).toHaveAttribute("href", "/member/recipes/42");
+  });
   it("shows an error if the list fails to load", async () => {
     mockedUseMe.mockReturnValue(meReturn(true));
     mockFetch.mockRejectedValue(new Error("Network down"));
     renderPage();
     await waitFor(() =>
-      expect(screen.getByText(/Network down/i)).toBeInTheDocument()
+      expect(screen.getAllByText(/Network down/i).length).toBeGreaterThan(0)
     );
   });
 });
