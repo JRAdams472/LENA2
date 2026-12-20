@@ -95,6 +95,10 @@ type Recipe struct {
 	HouseholdID       *int64
 	Status            string
 	SubmittedByUserID *int64
+	// RejectionReason is the admin's feedback on the latest rejected
+	// submission; SubmittedAt marks the most recent submission time.
+	RejectionReason string
+	SubmittedAt     *time.Time
 	// UpdatedAt feeds delta drift detection (RecipeDelta.Stale); nil until
 	// the recipe's first canonical edit.
 	UpdatedAt *time.Time
@@ -291,6 +295,103 @@ func (s *Service) DeleteRecipe(ctx context.Context, recipeID int64) error {
 		return fmt.Errorf("delete recipe: %w", err)
 	}
 	return nil
+}
+
+// SubmitRecipeForApproval moves the household's private or rejected recipe
+// into the review queue. householdID scopes the write so one household can
+// never submit another's recipe; the row-count guard turns a wrong state or
+// foreign id into the same not-found the read paths already use.
+func (s *Service) SubmitRecipeForApproval(ctx context.Context, recipeID, householdID, submitterUserID int64, by string) error {
+	n, err := s.q.SubmitRecipeForApproval(ctx, sqlc.SubmitRecipeForApprovalParams{
+		RecipeID:          recipeID,
+		HouseholdID:       pgtype.Int8{Int64: householdID, Valid: true},
+		SubmittedByUserID: pgtype.Int8{Int64: submitterUserID, Valid: true},
+		UpdatedBy:         textOrNull(by),
+	})
+	if err != nil {
+		return fmt.Errorf("submit recipe for approval: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("submit recipe for approval: %w", domainerr.ErrNotFound)
+	}
+	return nil
+}
+
+// RescindRecipeSubmission pulls a pending submission back to private.
+func (s *Service) RescindRecipeSubmission(ctx context.Context, recipeID, householdID int64, by string) error {
+	n, err := s.q.RescindRecipeSubmission(ctx, sqlc.RescindRecipeSubmissionParams{
+		RecipeID:    recipeID,
+		HouseholdID: pgtype.Int8{Int64: householdID, Valid: true},
+		UpdatedBy:   textOrNull(by),
+	})
+	if err != nil {
+		return fmt.Errorf("rescind recipe submission: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("rescind recipe submission: %w", domainerr.ErrNotFound)
+	}
+	return nil
+}
+
+// ApproveRecipe converts a pending recipe to public canonical in place —
+// the row keeps its identity, so meal slots, event copies, and grocery
+// references survive the transition. A public-name collision surfaces as
+// ErrConflict; the admin renames during review and retries.
+func (s *Service) ApproveRecipe(ctx context.Context, recipeID, adminUserID int64, by string) error {
+	n, err := s.q.ApproveRecipe(ctx, sqlc.ApproveRecipeParams{
+		RecipeID:         recipeID,
+		ApprovedByUserID: pgtype.Int8{Int64: adminUserID, Valid: true},
+		UpdatedBy:        textOrNull(by),
+	})
+	if err != nil {
+		return fmt.Errorf("approve recipe: %w", domainerr.FromStorage(err))
+	}
+	if n == 0 {
+		return fmt.Errorf("approve recipe: %w", domainerr.ErrNotFound)
+	}
+	return nil
+}
+
+// RejectRecipe returns a pending recipe to the household with a reason.
+func (s *Service) RejectRecipe(ctx context.Context, recipeID, adminUserID int64, reason, by string) error {
+	n, err := s.q.RejectRecipe(ctx, sqlc.RejectRecipeParams{
+		RecipeID:         recipeID,
+		ApprovedByUserID: pgtype.Int8{Int64: adminUserID, Valid: true},
+		RejectionReason:  textOrNull(reason),
+		UpdatedBy:        textOrNull(by),
+	})
+	if err != nil {
+		return fmt.Errorf("reject recipe: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("reject recipe: %w", domainerr.ErrNotFound)
+	}
+	return nil
+}
+
+// ListPendingRecipes is the admin review queue, oldest submissions first.
+func (s *Service) ListPendingRecipes(ctx context.Context, limit, offset int32) ([]Recipe, error) {
+	rows, err := s.q.ListPendingRecipes(ctx, sqlc.ListPendingRecipesParams{
+		LimitRows:  limit,
+		OffsetRows: offset,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list pending recipes: %w", err)
+	}
+	out := make([]Recipe, len(rows))
+	for i := range rows {
+		out[i] = toRecipe(rows[i])
+	}
+	return out, nil
+}
+
+// CountPendingRecipes feeds the queue's pagination.
+func (s *Service) CountPendingRecipes(ctx context.Context) (int64, error) {
+	n, err := s.q.CountPendingRecipes(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("count pending recipes: %w", err)
+	}
+	return n, nil
 }
 
 // CreateRecipeWithChildren creates a recipe plus its items and steps in a
@@ -644,6 +745,11 @@ func toRecipe(row sqlc.RecipeRecipe) Recipe {
 	if row.SubmittedByUserID.Valid {
 		v := row.SubmittedByUserID.Int64
 		r.SubmittedByUserID = &v
+	}
+	r.RejectionReason = row.RejectionReason.String
+	if row.SubmittedAt.Valid {
+		v := row.SubmittedAt.Time
+		r.SubmittedAt = &v
 	}
 	r.Description = row.Description.String
 	if row.Servings.Valid {

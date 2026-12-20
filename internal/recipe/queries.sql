@@ -42,6 +42,69 @@ SET name              = $2,
     updated_at        = now()
 WHERE recipe_id = $1;
 
+-- name: SubmitRecipeForApproval :execrows
+-- The owning household sends a private (or previously rejected) recipe into
+-- the review queue. Resubmission clears the prior rejection reason.
+UPDATE recipe.recipe
+SET status = 'pending',
+    submitted_by_user_id = sqlc.arg(submitted_by_user_id),
+    submitted_at = now(),
+    rejection_reason = NULL,
+    updated_by = sqlc.arg(updated_by)
+WHERE recipe_id = sqlc.arg(recipe_id)
+  AND household_id = sqlc.arg(household_id)
+  AND status IN ('private', 'rejected');
+
+-- name: RescindRecipeSubmission :execrows
+-- The owning household pulls its submission back out of the queue before an
+-- admin decides; the recipe returns to plain private.
+UPDATE recipe.recipe
+SET status = 'private',
+    submitted_by_user_id = NULL,
+    submitted_at = NULL,
+    updated_by = sqlc.arg(updated_by)
+WHERE recipe_id = sqlc.arg(recipe_id)
+  AND household_id = sqlc.arg(household_id)
+  AND status = 'pending';
+
+-- name: ApproveRecipe :execrows
+-- In-place conversion: the row keeps its identity (and therefore every meal
+-- slot, event copy, and grocery reference) while becoming public canonical.
+-- The public-name unique index rejects collisions — the admin renames first.
+UPDATE recipe.recipe
+SET status = 'approved',
+    household_id = NULL,
+    approved_by_user_id = sqlc.arg(approved_by_user_id),
+    approved_at = now(),
+    updated_by = sqlc.arg(updated_by)
+WHERE recipe_id = sqlc.arg(recipe_id)
+  AND status = 'pending';
+
+-- name: RejectRecipe :execrows
+-- Rejection returns the recipe to the household with a reason; the row stays
+-- household-visible and editable so the member can fix and resubmit.
+UPDATE recipe.recipe
+SET status = 'rejected',
+    rejection_reason = sqlc.arg(rejection_reason),
+    approved_by_user_id = sqlc.arg(approved_by_user_id),
+    approved_at = now(),
+    updated_by = sqlc.arg(updated_by)
+WHERE recipe_id = sqlc.arg(recipe_id)
+  AND status = 'pending';
+
+-- name: ListPendingRecipes :many
+-- The admin review queue: oldest submissions first.
+SELECT *
+FROM recipe.recipe
+WHERE status = 'pending'
+ORDER BY submitted_at ASC, recipe_id ASC
+LIMIT sqlc.arg(limit_rows) OFFSET sqlc.arg(offset_rows);
+
+-- name: CountPendingRecipes :one
+SELECT count(*)
+FROM recipe.recipe
+WHERE status = 'pending';
+
 -- name: DeleteRecipe :execrows
 DELETE FROM recipe.recipe
 WHERE recipe_id = $1;

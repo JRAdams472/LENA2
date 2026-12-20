@@ -17,11 +17,16 @@ type Querier interface {
 	AddRecipeCategories(ctx context.Context, arg AddRecipeCategoriesParams) error
 	AddRecipeItem(ctx context.Context, arg AddRecipeItemParams) error
 	AddRecipeStep(ctx context.Context, arg AddRecipeStepParams) (RecipeRecipeStep, error)
+	// In-place conversion: the row keeps its identity (and therefore every meal
+	// slot, event copy, and grocery reference) while becoming public canonical.
+	// The public-name unique index rejects collisions — the admin renames first.
+	ApproveRecipe(ctx context.Context, arg ApproveRecipeParams) (int64, error)
 	ClearRecipeCategories(ctx context.Context, recipeID int64) error
 	// Drops a recipe's embedding (stale-failure bookkeeping; the sweep will
 	// retry on its next pass since embedding becomes NULL).
 	ClearRecipeEmbedding(ctx context.Context, recipeID int64) error
 	CountCategoriesInGroup(ctx context.Context, categoryGroupID int64) (int64, error)
+	CountPendingRecipes(ctx context.Context) (int64, error)
 	CountRecipes(ctx context.Context, arg CountRecipesParams) (int64, error)
 	CountSearchRecipes(ctx context.Context, arg CountSearchRecipesParams) (int64, error)
 	// The un-paged match count for the same semantic-mode filters (no
@@ -66,6 +71,8 @@ type Querier interface {
 	// Active recipes whose embedding is missing or was built by another model —
 	// the backfill sweep's work set.
 	ListEmbeddingCandidates(ctx context.Context, arg ListEmbeddingCandidatesParams) ([]int64, error)
+	// The admin review queue: oldest submissions first.
+	ListPendingRecipes(ctx context.Context, arg ListPendingRecipesParams) ([]RecipeRecipe, error)
 	// The household's deltas across a set of recipes — the batch load behind
 	// loadRecipeChildren/planRecipes.
 	ListRecipeDeltas(ctx context.Context, arg ListRecipeDeltasParams) ([]RecipeRecipeDeltum, error)
@@ -82,11 +89,17 @@ type Querier interface {
 	// household's rows. A zero household id never matches a real household,
 	// so callers without one see public only.
 	ListRecipes(ctx context.Context, arg ListRecipesParams) ([]RecipeRecipe, error)
+	// Rejection returns the recipe to the household with a reason; the row stays
+	// household-visible and editable so the member can fix and resubmit.
+	RejectRecipe(ctx context.Context, arg RejectRecipeParams) (int64, error)
 	RemoveRecipeItem(ctx context.Context, recipeItemID int64) error
 	// Whole-delta replace: clears the delta's item rows before the caller
 	// re-inserts the desired set in the same transaction.
 	ReplaceDeltaItems(ctx context.Context, recipeDeltaID int64) error
 	ReplaceDeltaSteps(ctx context.Context, recipeDeltaID int64) error
+	// The owning household pulls its submission back out of the queue before an
+	// admin decides; the recipe returns to plain private.
+	RescindRecipeSubmission(ctx context.Context, arg RescindRecipeSubmissionParams) (int64, error)
 	// Filtered + engagement-ranked recipe listing. Ranking tiers come from
 	// engagement ID arrays computed by the BFF (analytics/userprefs live in
 	// other schemas — SQL never crosses schemas):
@@ -106,6 +119,9 @@ type Querier interface {
 	// Stores an embedding for semantic search. The vector arrives as a text
 	// literal and is cast server-side so generated code stays dependency-free.
 	SetRecipeEmbedding(ctx context.Context, arg SetRecipeEmbeddingParams) error
+	// The owning household sends a private (or previously rejected) recipe into
+	// the review queue. Resubmission clears the prior rejection reason.
+	SubmitRecipeForApproval(ctx context.Context, arg SubmitRecipeForApprovalParams) (int64, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (RecipeCategory, error)
 	UpdateCategoryGroup(ctx context.Context, arg UpdateCategoryGroupParams) (RecipeCategoryGroup, error)
 	UpdateRecipe(ctx context.Context, arg UpdateRecipeParams) (int64, error)

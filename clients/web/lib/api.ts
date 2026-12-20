@@ -730,6 +730,9 @@ interface GqlRecipe {
   categories: GqlRecipeCategory[] | null;
   allergens?: GqlAllergenFlag[];
   allergyWarnings?: GqlAllergyWarning[];
+  submittedByMe?: boolean;
+  rejectionReason?: string | null;
+  submittedAt?: string | null;
 }
 
 interface GqlRecipePage {
@@ -1630,6 +1633,9 @@ function toRecipe(r: GqlRecipe): Recipe {
     recipeID,
     householdId: r.householdId != null ? num(r.householdId) : null,
     status: r.status,
+    submittedByMe: r.submittedByMe ?? false,
+    rejectionReason: r.rejectionReason ?? null,
+    submittedAt: r.submittedAt ?? null,
     recipeName: r.name,
     description: r.description,
     servings: r.servings,
@@ -2283,7 +2289,7 @@ const RECIPE_CATEGORY_FIELDS = `
 `;
 
 const RECIPE_CORE_FIELDS = `
-  id name description servings prepTimeMinutes cookTimeMinutes isFavorite selectionCount personalSelectionCount myRating averageRating ratingCount householdId status
+  id name description servings prepTimeMinutes cookTimeMinutes isFavorite selectionCount personalSelectionCount myRating averageRating ratingCount householdId status submittedByMe rejectionReason submittedAt
 `;
 
 const RECIPE_ITEM_FIELDS = `
@@ -4673,6 +4679,22 @@ export const api = {
     );
   },
 
+  // Member-submitted recipes awaiting admin review (LEN-256). A separate
+  // queue from scan imports — the two converge visually on the pending
+  // page but stay distinct data flows.
+  getPendingRecipes: async (
+    pageNumber = 1,
+    pageSize = 25,
+  ): Promise<PagedResult<Recipe>> => {
+    const data = await request<{ pendingRecipes: GqlRecipePage }>(
+      `query ($page: Int, $pageSize: Int) { pendingRecipes(page: $page, pageSize: $pageSize) { items { ${RECIPE_CORE_FIELDS} } pageInfo { pageNumber pageSize totalCount } } }`,
+      { page: pageNumber, pageSize },
+    );
+    return toPaged(
+      data.pendingRecipes.items.map(toRecipe),
+      data.pendingRecipes.pageInfo,
+    );
+  },
   getRecipeImport: async (id: number): Promise<RecipeImport> => {
     const data = await request<{ recipeImport: GqlRecipeImport | null }>(
       `query ($id: ID!) { recipeImport(id: $id) { ${RECIPE_IMPORT_FIELDS} } }`,
@@ -4703,6 +4725,31 @@ export const api = {
       throw new ApiError(404, `Recipe import ${id} not found`);
     return toRecipe(data.approveRecipeImport);
   },
+  submitRecipeForApproval: async (id: number): Promise<Recipe> => {
+    const data = await request<{ submitRecipeForApproval: GqlRecipe }>(
+      `mutation ($id: ID!) { submitRecipeForApproval(id: $id) { ${RECIPE_CORE_FIELDS} } }`,
+      { id: String(id) });
+    return toRecipe(data.submitRecipeForApproval);
+  },
+  rescindRecipeSubmission: async (id: number): Promise<Recipe> => {
+    const data = await request<{ rescindRecipeSubmission: GqlRecipe }>(
+      `mutation ($id: ID!) { rescindRecipeSubmission(id: $id) { ${RECIPE_CORE_FIELDS} } }`,
+      { id: String(id) });
+    return toRecipe(data.rescindRecipeSubmission);
+  },
+  approveRecipe: async (id: number): Promise<Recipe> => {
+    const data = await request<{ approveRecipe: GqlRecipe }>(
+      `mutation ($id: ID!) { approveRecipe(id: $id) { ${RECIPE_CORE_FIELDS} } }`,
+      { id: String(id) });
+    return toRecipe(data.approveRecipe);
+  },
+  rejectRecipe: async (id: number, reason: string): Promise<Recipe> => {
+    const data = await request<{ rejectRecipe: GqlRecipe }>(
+      `mutation ($id: ID!, $reason: String!) { rejectRecipe(id: $id, reason: $reason) { ${RECIPE_CORE_FIELDS} } }`,
+      { id: String(id), reason });
+    return toRecipe(data.rejectRecipe);
+  },
+
 
   rejectRecipeImport: async (id: number): Promise<RecipeImport> => {
     const data = await request<{ rejectRecipeImport: GqlRecipeImport }>(

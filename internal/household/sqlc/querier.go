@@ -25,6 +25,9 @@ type Querier interface {
 	CreateHousehold(ctx context.Context, createdBy string) (HouseholdHousehold, error)
 	CreateInvite(ctx context.Context, arg CreateInviteParams) (HouseholdInvite, error)
 	CreateNotification(ctx context.Context, arg CreateNotificationParams) (HouseholdNotification, error)
+	// Event-driven moderation notices carry server-composed text plus the recipe
+	// deep-link, unlike the bare invite/event rows.
+	CreateRecipeNotification(ctx context.Context, arg CreateRecipeNotificationParams) (HouseholdNotification, error)
 	// Dissolve-on-merge (LEN-26): removes a sole-owned household after its
 	// stock/plans/lists/events were reassigned. users.household_id is a
 	// RESTRICT FK — the caller's pointer must move off first. Remaining

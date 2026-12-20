@@ -148,6 +148,9 @@ func TestBFF_Integration(t *testing.T) {
 	t.Run("household recipe lifecycle", func(t *testing.T) {
 		runHouseholdRecipeLifecycleTests(t, srv, issuer)
 	})
+	t.Run("recipe submission pipeline", func(t *testing.T) {
+		runRecipeSubmissionTests(t, srv, issuer)
+	})
 	t.Run("disclaimer gate", func(t *testing.T) {
 		runDisclaimerTests(t, srv, issuer, pool)
 	})
@@ -191,6 +194,9 @@ func runAuthorizationTests(t *testing.T, srv *httptest.Server, issuer *testutil.
 		{"identity/setUserActive", `mutation { setUserActive(userId: "1", isActive: false) { id } }`},
 		{"identity/users", `query { users { items { id } pageInfo { totalCount } } }`},
 		{"recipe-import/pendingRecipeImports", `query { pendingRecipeImports { items { id } pageInfo { totalCount } } }`},
+		{"recipe/approveRecipe", `mutation { approveRecipe(id: "1") { id } }`},
+		{"recipe/rejectRecipe", `mutation { rejectRecipe(id: "1", reason: "x") { id } }`},
+		{"recipe/pendingRecipes", `query { pendingRecipes { items { id } } }`},
 	}
 	for _, op := range adminOps {
 		t.Run("member "+op.domain+" is forbidden", func(t *testing.T) {

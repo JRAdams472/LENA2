@@ -51,7 +51,7 @@ type NotificationKind string
 // scoping (LEN-26) can never hide a notice addressed to the user.
 func (k NotificationKind) UserDirected() bool {
 	switch k {
-	case KindInviteReceived, KindInviteCancelled, KindMemberRemoved:
+	case KindInviteReceived, KindInviteCancelled, KindMemberRemoved, KindRecipeApproved, KindRecipeRejected:
 		return true
 	default:
 		return false
@@ -75,6 +75,10 @@ const (
 	// KindAccessRequested notifies every site admin that a new member is
 	// awaiting approval (LEN-127). It is user-global (household_id NULL).
 	KindAccessRequested NotificationKind = "access_requested"
+	// KindRecipeApproved/KindRecipeRejected tell a submission's author how
+	// the admin review of their recipe ended (LEN-256).
+	KindRecipeApproved NotificationKind = "recipe_approved"
+	KindRecipeRejected NotificationKind = "recipe_rejected"
 )
 
 // Notification is an in-app household event surfaced to a user via the
@@ -380,6 +384,41 @@ func (s *Service) CreateNotification(ctx context.Context, userID int64, kind Not
 		}
 	}
 	return nil
+}
+
+// CreateRecipeNotification records a moderation decision for the
+// submitting user with server-composed text and the recipe deep-link.
+// Unlike reminder rows these are event-driven, so no dedup key; like
+// CreateNotification it belongs inside the producing transaction.
+func (s *Service) CreateRecipeNotification(ctx context.Context, userID int64, kind NotificationKind, householdID, actorUserID, recipeID *int64, title, body string) error {
+	feedOK, _ := s.gateDecisions(ctx, userID, kind)
+	if !feedOK {
+		return nil
+	}
+	hh := pgtype.Int8{}
+	if householdID != nil {
+		hh = pgtype.Int8{Int64: *householdID, Valid: true}
+	}
+	actor := pgtype.Int8{}
+	if actorUserID != nil {
+		actor = pgtype.Int8{Int64: *actorUserID, Valid: true}
+	}
+	rec := pgtype.Int8{}
+	if recipeID != nil {
+		rec = pgtype.Int8{Int64: *recipeID, Valid: true}
+	}
+	if _, err := s.q.CreateRecipeNotification(ctx, sqlc.CreateRecipeNotificationParams{
+		UserID:      userID,
+		HouseholdID: hh,
+		Kind:        string(kind),
+		ActorUserID: actor,
+		RecipeID:    rec,
+		Title:       pgtype.Text{String: title, Valid: title != ""},
+		Body:        pgtype.Text{String: body, Valid: body != ""},
+	}); err != nil {
+		return fmt.Errorf("create recipe notification: %w", domainerr.FromStorage(err))
+	}
+	return s.q.PruneReadNotifications(ctx, userID)
 }
 
 // gateDecisions evaluates the feed and push channels independently: a

@@ -147,6 +147,21 @@ func (mr *MockQuerierMockRecorder) CreateNotification(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateNotification", reflect.TypeOf((*MockQuerier)(nil).CreateNotification), ctx, arg)
 }
 
+// CreateRecipeNotification mocks base method.
+func (m *MockQuerier) CreateRecipeNotification(ctx context.Context, arg sqlc.CreateRecipeNotificationParams) (sqlc.HouseholdNotification, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateRecipeNotification", ctx, arg)
+	ret0, _ := ret[0].(sqlc.HouseholdNotification)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateRecipeNotification indicates an expected call of CreateRecipeNotification.
+func (mr *MockQuerierMockRecorder) CreateRecipeNotification(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateRecipeNotification", reflect.TypeOf((*MockQuerier)(nil).CreateRecipeNotification), ctx, arg)
+}
+
 // DeleteHousehold mocks base method.
 func (m *MockQuerier) DeleteHousehold(ctx context.Context, householdID int64) (int64, error) {
 	m.ctrl.T.Helper()

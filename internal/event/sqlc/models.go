@@ -735,6 +735,7 @@ type RecipeRecipe struct {
 	ApprovedByUserID  pgtype.Int8        `json:"approved_by_user_id"`
 	ApprovedAt        pgtype.Timestamptz `json:"approved_at"`
 	RejectionReason   pgtype.Text        `json:"rejection_reason"`
+	SubmittedAt       pgtype.Timestamptz `json:"submitted_at"`
 }
 
 type RecipeRecipeCategory struct {
