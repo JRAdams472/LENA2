@@ -158,14 +158,15 @@ export default function RecipeDetailPage() {
     enabled: !Number.isNaN(recipeId),
   });
 
-  // Nutrition dialog: fetched lazily on open. Lines mutate server-side the
-  // moment they're added or tweaked, so opening the dialog always reads the
-  // current recipe — no draft state to reconcile.
+  // Nutrition loads eagerly: the ingredients table renders per-line
+  // calorie estimates from the same response the dialog summarizes. Lines
+  // mutate server-side the moment they're added or tweaked, so the query
+  // invalidates with them — no draft state to reconcile.
   const [nutritionOpen, setNutritionOpen] = useState(false);
   const nutritionQuery = useQuery({
     queryKey: ["recipe-nutrition", recipeId],
     queryFn: () => api.getRecipeNutrition(recipeId),
-    enabled: nutritionOpen && !Number.isNaN(recipeId),
+    enabled: !Number.isNaN(recipeId),
     // Lines mutate server-side the moment they're added — the app-wide
     // 30s default staleTime would serve the pre-edit numbers on reopen.
     staleTime: 0,
@@ -293,6 +294,7 @@ export default function RecipeDetailPage() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["recipe-items", recipeId] }),
       queryClient.invalidateQueries({ queryKey: ["recipe-canonical", recipeId] }),
+      queryClient.invalidateQueries({ queryKey: ["recipe-nutrition", recipeId] }),
     ]);
   const invalidateSteps = () =>
     Promise.all([
@@ -431,6 +433,22 @@ export default function RecipeDetailPage() {
   const canonicalSteps = [...(canonicalQuery.data?.recipeSteps ?? [])].sort(
     (a, b) => a.stepNumber - b.stepNumber,
   );
+
+  // Per-line calorie estimates keyed by recipe line — whole-recipe
+  // quantities, so they sit naturally next to the written portion. Lines
+  // that resisted conversion (or carry no calorie data) show a dash; the
+  // nutrition dialog's unmeasurable list explains why.
+  const estimateByLine = new Map(
+    (nutritionQuery.data?.lineEstimates ?? [])
+      .filter((e) => e.recipeItemId != null)
+      .map((e) => [e.recipeItemId as number, e.calories]),
+  );
+  const estimateForLine = (recipeItemID: number | null | undefined) => {
+    if (recipeItemID == null || !estimateByLine.has(recipeItemID)) return "—";
+    const kcal = estimateByLine.get(recipeItemID);
+    if (kcal == null) return "—";
+    return String(Math.round(kcal));
+  };
 
   const handleSaveStep = () => {
     if (instruction.trim() === "") return;
@@ -1000,6 +1018,7 @@ export default function RecipeDetailPage() {
                 <TableRow>
                   <TableCell>Portion</TableCell>
                   <TableCell>Item</TableCell>
+                  <TableCell align="right">Est. kcal</TableCell>
                   <TableCell>Optional</TableCell>
                   <TableCell>Actions</TableCell>
                 </TableRow>
@@ -1024,6 +1043,9 @@ export default function RecipeDetailPage() {
                             label={deltaBadgeLabel(recipeItem.deltaKind)}
                           />
                         )}
+                      </TableCell>
+                      <TableCell align="right">
+                        {estimateForLine(recipeItem.recipeItemID)}
                       </TableCell>
                       <TableCell>
                         {recipeItem.isOptional ? "Yes" : "No"}
@@ -1060,7 +1082,7 @@ export default function RecipeDetailPage() {
                     {tweakItemId === recipeItem.recipeItemID &&
                       (recipeItem.recipeItemID ?? 0) > 0 && (
                         <TableRow>
-                          <TableCell colSpan={4} sx={{ py: 0.5 }}>
+                          <TableCell colSpan={5} sx={{ py: 0.5 }}>
                             <ItemTweakEditor
                               item={recipeItem}
                               existing={draftForLine(

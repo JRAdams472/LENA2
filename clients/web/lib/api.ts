@@ -1108,6 +1108,13 @@ interface GqlNutritionTotals {
     }[];
   };
   warnings: string[];
+  lineEstimates?: {
+    recipeItemId: string | null;
+    name: string;
+    quantity: number;
+    unit: string;
+    calories: number | null;
+  }[];
 }
 
 function toNutritionTotals(n: GqlNutritionTotals): NutritionTotals {
@@ -1130,6 +1137,13 @@ function toNutritionTotals(n: GqlNutritionTotals): NutritionTotals {
       })),
     },
     warnings: n.warnings ?? [],
+    lineEstimates: (n.lineEstimates ?? []).map((l) => ({
+      recipeItemId: l.recipeItemId != null ? Number(l.recipeItemId) : null,
+      name: l.name,
+      quantity: l.quantity,
+      unit: l.unit,
+      calories: l.calories ?? null,
+    })),
   };
 }
 
@@ -4487,6 +4501,7 @@ export const api = {
       `query ($recipeId: ID!) {
         recipeNutrition(recipeId: $recipeId) {
           entries { name unit amount }
+          lineEstimates { recipeItemId name quantity unit calories }
           completeness { coveredMassGrams totalMassGrams fraction unknownMassLineCount unmeasurableLines { name quantity unit reason } }
           warnings
         }

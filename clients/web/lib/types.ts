@@ -302,6 +302,18 @@ export interface NutritionTotals {
   entries: NutritionEntry[];
   completeness: NutritionCompleteness;
   warnings: string[];
+  lineEstimates: NutritionLineEstimate[];
+}
+
+// One consumed line's estimated caloric contribution — null calories mean
+// the line resisted conversion (see completeness.unmeasurableLines) or has
+// no calorie data at all.
+export interface NutritionLineEstimate {
+  recipeItemId: number | null;
+  name: string;
+  quantity: number;
+  unit: string;
+  calories: number | null;
 }
 
 // One AI-proposed flag in the admin review queue. Accepting writes a real

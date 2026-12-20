@@ -1874,6 +1874,11 @@ type GrapeVariety {
 type NutritionTotals {
   entries: [NutritionSummary!]!
   completeness: NutritionCompleteness!
+  # Per-line calorie estimates at each line's own as-consumed quantity —
+  # the transparency read for spotting which ingredient miscounts. For
+  # recipeNutrition the lines are whole-recipe quantities (the totals stay
+  # per-serving); recipeItemId joins an estimate back to its recipe line.
+  lineEstimates: [NutritionLineEstimate!]!
   # Human-readable notes about lines skipped because their units could not
   # be converted into the nutrient basis (incompatible kinds, missing
   # conversion factors, or count units without an item net weight).
@@ -1911,6 +1916,17 @@ type NutritionSummary {
   name: String!
   unit: String!
   amount: Float!
+}
+
+# NutritionLineEstimate is one consumed line's estimated caloric
+# contribution. Calories is null when the line resisted conversion (the
+# unmeasurableLines entry explains why) or carries no calorie row at all.
+type NutritionLineEstimate {
+  recipeItemId: ID
+  name: String!
+  quantity: Float!
+  unit: String!
+  calories: Float
 }
 
 # ItemNutritionPanel is the display-ready nutrient panel for one catalog

@@ -30,7 +30,11 @@ type NutrientBasis struct {
 
 // NutritionUnit is the unit metadata needed to convert quantities.
 type NutritionUnit struct {
-	Name         string
+	Name string
+	// Abbreviation is the short form ("tbsp") — USDA portion rows key
+	// measures by abbreviation while consumed lines reference the full
+	// name, so both spellings must resolve to the same unit.
+	Abbreviation string
 	Kind         string // "volume" | "weight" | "count"
 	ToBaseFactor *float64
 }
@@ -239,6 +243,22 @@ func AggregateNutrition(
 	}
 	sort.Strings(warnings)
 	return out, warnings
+}
+
+// LineNutrientAmount computes one line's contribution to a single nutrient
+// row — the same conversion AggregateNutrition applies, exposed so callers
+// can break totals down per line. The second return is false when the
+// line cannot be converted into the nutrient's basis or the basis row is
+// degenerate.
+func LineNutrientAmount(line NutritionLine, n NutrientBasis, items map[int64]NutritionItem, units map[int64]NutritionUnit) (float64, bool) {
+	if n.BasisQuantity <= 0 {
+		return 0, false
+	}
+	basisQty, warn := convertToBasis(line, n.BasisUnitID, items, units)
+	if warn != "" {
+		return 0, false
+	}
+	return n.Amount * (basisQty / n.BasisQuantity), true
 }
 
 // convertToBasis expresses line.Quantity in units of basisUnitID. It
