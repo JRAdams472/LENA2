@@ -501,7 +501,16 @@ CREATE TABLE userprefs.user_bottle_favorite (
 ```sql
 CREATE TABLE recipe.recipe (
     recipe_id         BIGSERIAL PRIMARY KEY,
-    name              VARCHAR(200) NOT NULL UNIQUE,
+    name              VARCHAR(200) NOT NULL,   -- unique per scope: partial indexes
+                                             -- on public rows / per household
+    household_id      BIGINT,                  -- NULL = public canonical; set =
+                                             -- private to that household
+    status            VARCHAR(20) NOT NULL,    -- private/pending/approved/rejected
+    submitted_by_user_id  BIGINT,
+    submitted_at          TIMESTAMPTZ,
+    approved_by_user_id   BIGINT,
+    approved_at           TIMESTAMPTZ,
+    rejection_reason      VARCHAR(500),
     description       VARCHAR(500),
     servings          INTEGER,
     prep_time_minutes INTEGER,
