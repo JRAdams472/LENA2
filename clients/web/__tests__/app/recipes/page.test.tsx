@@ -625,6 +625,78 @@ describe("recipe detail page", () => {
     });
   });
 
+  it("keeps the first added step when adding a second one", async () => {
+    mockedUseMe.mockReturnValue({
+      me: { role: "admin" },
+      isAdmin: true,
+      isLoading: false,
+    });
+    // Stateful server: updateRecipe replaces the step list, recipe queries
+    // reflect whatever was last written — matching real server behavior.
+    let serverSteps = [
+      { stepNumber: 1, instruction: "Boil water", durationMinutes: 10 },
+    ];
+    mockFetch.mockImplementation((_, init) => {
+      const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("updateRecipe")) {
+        serverSteps = body.variables.input.steps.map(
+          (s: { stepNumber: number; instruction: string }) => ({
+            stepNumber: s.stepNumber,
+            instruction: s.instruction,
+            durationMinutes: null,
+          }),
+        );
+        return Promise.resolve(gql({ updateRecipe: recipe }));
+      }
+      if (body.query.includes("recipeNutrition")) {
+        return Promise.resolve(gql({ recipeNutrition }));
+      }
+      if (body.query.includes("recipeCategoryGroups")) {
+        return Promise.resolve(gql(categoryGroups));
+      }
+      if (body.query.includes("recipe(")) {
+        return Promise.resolve(
+          gql({ recipe: { ...recipe, steps: serverSteps } }),
+        );
+      }
+      return Promise.resolve(gql({ recipe: { ...recipe, steps: serverSteps } }));
+    });
+
+    renderPage(<RecipeDetailPage />);
+    await waitFor(() => screen.getByText("Pasta"));
+
+    // Add step A at the end.
+    fireEvent.change(screen.getByLabelText("Instruction"), {
+      target: { value: "Drain pasta" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /add step/i }));
+    await waitFor(() =>
+      expect(
+        getBodies().some((b) => b.query.includes("updateRecipe")),
+      ).toBe(true),
+    );
+    // Let the post-mutation refetches settle before the second add.
+    await waitFor(() => screen.getByText("Drain pasta"));
+    await act(async () => {});
+
+    // Add step B at the end — the payload must still carry step A.
+    fireEvent.change(screen.getByLabelText("Instruction"), {
+      target: { value: "Serve" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /add step/i }));
+    await waitFor(() => {
+      const updates = getBodies().filter((b) =>
+        b.query.includes("updateRecipe"),
+      );
+      expect(updates.length).toBe(2);
+      expect(updates[1].variables.input.steps).toEqual([
+        expect.objectContaining({ stepNumber: 1, instruction: "Boil water" }),
+        expect.objectContaining({ stepNumber: 2, instruction: "Drain pasta" }),
+        expect.objectContaining({ stepNumber: 3, instruction: "Serve" }),
+      ]);
+    });
+  });
+
   it("warns on page unload while household tweaks are unsaved", async () => {
     mockedUseMe.mockReturnValue({
       me: { role: "member", household: { id: "7" } },
