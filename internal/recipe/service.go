@@ -960,7 +960,7 @@ func (s *Service) validateCategorySet(ctx context.Context, categoryIDs []int64) 
 // result set (favorites); Favorite/Used/Viewed/SearchTerms drive the tiered
 // ordering. Used/Viewed should arrive pre-sorted by signal strength.
 type RecipeSearch struct {
-	Active      bool
+	Active bool
 	// HouseholdID scopes visibility: public rows plus this household's
 	// private rows. Zero means no household — public only.
 	HouseholdID int64
@@ -1038,7 +1038,7 @@ func (s *Service) ListEmbeddingCandidates(ctx context.Context, model string, lim
 // literal produced by an llm.Embedder; CategoryIDs/Include/Exclude filter,
 // Favorite/Used/Viewed feed the small engagement blend.
 type SemanticSearch struct {
-	Active      bool
+	Active bool
 	// HouseholdID scopes visibility exactly as in RecipeSearch.
 	HouseholdID int64
 	QueryVector string

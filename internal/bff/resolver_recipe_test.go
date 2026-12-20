@@ -1114,8 +1114,8 @@ func TestResolver_Recipe_HouseholdVisibility(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, res)
 		assert.Equal(t, "private", res.Status())
-		require.NotNil(t, res.HouseholdId())
-		assert.Equal(t, graphql.ID("77"), *res.HouseholdId())
+		require.NotNil(t, res.HouseholdID())
+		assert.Equal(t, graphql.ID("77"), *res.HouseholdID())
 		assert.False(t, res.SubmittedByMe())
 	})
 
@@ -1137,7 +1137,7 @@ func TestResolver_Recipe_HouseholdVisibility(t *testing.T) {
 		r := &Resolver{RecipeService: rec, InventoryService: inv, UserPrefsService: up}
 		res, err := r.Recipe(testutil.WithHousehold(context.Background(), 11, 42, recTestEmail), struct{ ID graphql.ID }{ID: "9"})
 		require.NoError(t, err)
-		assert.Nil(t, res.HouseholdId())
+		assert.Nil(t, res.HouseholdID())
 		assert.Equal(t, "approved", res.Status())
 	})
 }

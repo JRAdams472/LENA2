@@ -48,6 +48,7 @@ func (r *Resolver) requireVisibleRecipe(ctx context.Context, id, householdID int
 	return rec, nil
 }
 
+// Recipe resolves a single recipe by ID.
 func (r *Resolver) Recipe(ctx context.Context, args struct{ ID graphql.ID }) (*recipeResolver, error) {
 	u, err := userFromContext(ctx)
 	if err != nil {
@@ -181,10 +182,10 @@ func (r *Resolver) Recipes(ctx context.Context, args struct {
 	search := recipe.RecipeSearch{
 		Active:      true,
 		HouseholdID: u.HouseholdID,
-		Sort:     sortKey,
-		SortDesc: sortDesc,
-		Limit:    pageSize,
-		Offset:   (page - 1) * pageSize,
+		Sort:        sortKey,
+		SortDesc:    sortDesc,
+		Limit:       pageSize,
+		Offset:      (page - 1) * pageSize,
 	}
 	if args.Search != nil {
 		search.Search = strings.TrimSpace(*args.Search)
@@ -1029,10 +1030,10 @@ func (r *recipeResolver) PrepTimeMinutes() *int32 { return r.recipe.PrepTimeMinu
 
 func (r *recipeResolver) CookTimeMinutes() *int32 { return r.recipe.CookTimeMinutes }
 
-// HouseholdId exposes the owning household for visibility badges — nil on
+// HouseholdID exposes the owning household for visibility badges — nil on
 // public canonical rows. Visible private rows always belong to the caller's
 // own household (the visibility rule admits nothing else).
-func (r *recipeResolver) HouseholdId() *graphql.ID {
+func (r *recipeResolver) HouseholdID() *graphql.ID {
 	if r.recipe.HouseholdID == nil {
 		return nil
 	}
