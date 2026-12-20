@@ -242,9 +242,10 @@ func TestListRecipes(t *testing.T) {
 			svc, mq := newService(t)
 			mq.EXPECT().ListRecipes(gomock.Any(), sqlc.ListRecipesParams{
 				IsActive: tc.active, Limit: tc.limit, Offset: tc.offset,
+				HouseholdID: pgtype.Int8{Int64: 0, Valid: true},
 			}).Return(tc.rows, nil)
 
-			got, err := svc.ListRecipes(context.Background(), tc.active, tc.limit, tc.offset)
+			got, err := svc.ListRecipes(context.Background(), 0, tc.active, tc.limit, tc.offset)
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})
@@ -254,7 +255,7 @@ func TestListRecipes(t *testing.T) {
 		svc, mq := newService(t)
 		mq.EXPECT().ListRecipes(gomock.Any(), gomock.Any()).Return(nil, errDB)
 
-		_, err := svc.ListRecipes(context.Background(), true, 10, 0)
+		_, err := svc.ListRecipes(context.Background(), 0, true, 10, 0)
 		require.Error(t, err)
 		assert.ErrorIs(t, err, errDB)
 		assert.ErrorContains(t, err, "list recipes:")
@@ -596,18 +597,18 @@ func TestDeleteRecipeStep(t *testing.T) {
 func TestCountRecipes(t *testing.T) {
 	t.Run("success returns count", func(t *testing.T) {
 		svc, mq := newService(t)
-		mq.EXPECT().CountRecipes(gomock.Any(), true).Return(int64(42), nil)
+		mq.EXPECT().CountRecipes(gomock.Any(), sqlc.CountRecipesParams{IsActive: true, HouseholdID: pgtype.Int8{Int64: 0, Valid: true}}).Return(int64(42), nil)
 
-		n, err := svc.CountRecipes(context.Background(), true)
+		n, err := svc.CountRecipes(context.Background(), 0, true)
 		require.NoError(t, err)
 		assert.Equal(t, int64(42), n)
 	})
 
 	t.Run("error is wrapped", func(t *testing.T) {
 		svc, mq := newService(t)
-		mq.EXPECT().CountRecipes(gomock.Any(), false).Return(int64(0), errDB)
+		mq.EXPECT().CountRecipes(gomock.Any(), sqlc.CountRecipesParams{IsActive: false, HouseholdID: pgtype.Int8{Int64: 0, Valid: true}}).Return(int64(0), errDB)
 
-		_, err := svc.CountRecipes(context.Background(), false)
+		_, err := svc.CountRecipes(context.Background(), 0, false)
 		require.Error(t, err)
 		assert.ErrorIs(t, err, errDB)
 		assert.ErrorContains(t, err, "count recipes:")

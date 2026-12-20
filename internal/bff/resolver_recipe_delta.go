@@ -415,6 +415,9 @@ func (r *Resolver) deltaResolverFor(ctx context.Context, u currentuser.User, rec
 	if err != nil {
 		return nil, err
 	}
+	if !recipeVisibleTo(rec, u.HouseholdID) {
+		return nil, errRecipeInvisible()
+	}
 	rc, err := loadRecipeChildren(ctx, r.childLoaders(), u.UserID, u.HouseholdID, []int64{recipeID}, nil, nil)
 	if err != nil {
 		return nil, err

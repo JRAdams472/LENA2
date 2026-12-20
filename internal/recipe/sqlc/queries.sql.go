@@ -14,11 +14,11 @@ import (
 )
 
 const acknowledgeRecipeDelta = `-- name: AcknowledgeRecipeDelta :execrows
-UPDATE recipe.recipe_delta
+UPDATE recipe.recipe_delta rd
 SET base_updated_at = (SELECT COALESCE(r.updated_at, r.created_at) FROM recipe.recipe r WHERE r.recipe_id = $1),
     updated_by      = $3,
     updated_at      = now()
-WHERE recipe_id = $1 AND household_id = $2
+WHERE rd.recipe_id = $1 AND rd.household_id = $2
 `
 
 type AcknowledgeRecipeDeltaParams struct {
@@ -298,10 +298,16 @@ const countRecipes = `-- name: CountRecipes :one
 SELECT COUNT(*)
 FROM recipe.recipe
 WHERE is_active = $1
+  AND (household_id IS NULL OR household_id = $2)
 `
 
-func (q *Queries) CountRecipes(ctx context.Context, isActive bool) (int64, error) {
-	row := q.db.QueryRow(ctx, countRecipes, isActive)
+type CountRecipesParams struct {
+	IsActive    bool        `json:"is_active"`
+	HouseholdID pgtype.Int8 `json:"household_id"`
+}
+
+func (q *Queries) CountRecipes(ctx context.Context, arg CountRecipesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecipes, arg.IsActive, arg.HouseholdID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -311,7 +317,54 @@ const countSearchRecipes = `-- name: CountSearchRecipes :one
 SELECT COUNT(*)
 FROM recipe.recipe r
 WHERE r.is_active = $1
-  AND ($2::text IS NULL OR lower(r.name) LIKE '%' || lower($2) || '%')
+  AND (r.household_id IS NULL OR r.household_id = $2::bigint)
+  AND ($3::text IS NULL OR lower(r.name) LIKE '%' || lower($3) || '%')
+  AND (
+    $4::bigint[] IS NULL
+    OR (
+      SELECT COUNT(DISTINCT c.category_group_id)
+      FROM recipe.recipe_category rc
+      JOIN recipe.category c ON c.category_id = rc.category_id
+      WHERE rc.recipe_id = r.recipe_id AND c.category_id = ANY($4::bigint[])
+    ) = (
+      SELECT COUNT(DISTINCT category_group_id)
+      FROM recipe.category
+      WHERE category_id = ANY($4::bigint[])
+    )
+  )
+  AND ($5::bigint[] IS NULL OR r.recipe_id = ANY($5::bigint[]))
+  AND ($6::bigint[] IS NULL OR NOT (r.recipe_id = ANY($6::bigint[])))
+`
+
+type CountSearchRecipesParams struct {
+	IsActive    bool    `json:"is_active"`
+	HouseholdID int64   `json:"household_id"`
+	Search      string  `json:"search"`
+	CategoryIds []int64 `json:"category_ids"`
+	IncludeIds  []int64 `json:"include_ids"`
+	ExcludeIds  []int64 `json:"exclude_ids"`
+}
+
+func (q *Queries) CountSearchRecipes(ctx context.Context, arg CountSearchRecipesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countSearchRecipes,
+		arg.IsActive,
+		arg.HouseholdID,
+		arg.Search,
+		arg.CategoryIds,
+		arg.IncludeIds,
+		arg.ExcludeIds,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countSearchRecipesSemantic = `-- name: CountSearchRecipesSemantic :one
+SELECT COUNT(*)
+FROM recipe.recipe r
+WHERE r.is_active = $1
+  AND (r.household_id IS NULL OR r.household_id = $2::bigint)
+  AND r.embedding IS NOT NULL
   AND (
     $3::bigint[] IS NULL
     OR (
@@ -329,51 +382,9 @@ WHERE r.is_active = $1
   AND ($5::bigint[] IS NULL OR NOT (r.recipe_id = ANY($5::bigint[])))
 `
 
-type CountSearchRecipesParams struct {
-	IsActive    bool    `json:"is_active"`
-	Search      string  `json:"search"`
-	CategoryIds []int64 `json:"category_ids"`
-	IncludeIds  []int64 `json:"include_ids"`
-	ExcludeIds  []int64 `json:"exclude_ids"`
-}
-
-func (q *Queries) CountSearchRecipes(ctx context.Context, arg CountSearchRecipesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countSearchRecipes,
-		arg.IsActive,
-		arg.Search,
-		arg.CategoryIds,
-		arg.IncludeIds,
-		arg.ExcludeIds,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
-const countSearchRecipesSemantic = `-- name: CountSearchRecipesSemantic :one
-SELECT COUNT(*)
-FROM recipe.recipe r
-WHERE r.is_active = $1
-  AND r.embedding IS NOT NULL
-  AND (
-    $2::bigint[] IS NULL
-    OR (
-      SELECT COUNT(DISTINCT c.category_group_id)
-      FROM recipe.recipe_category rc
-      JOIN recipe.category c ON c.category_id = rc.category_id
-      WHERE rc.recipe_id = r.recipe_id AND c.category_id = ANY($2::bigint[])
-    ) = (
-      SELECT COUNT(DISTINCT category_group_id)
-      FROM recipe.category
-      WHERE category_id = ANY($2::bigint[])
-    )
-  )
-  AND ($3::bigint[] IS NULL OR r.recipe_id = ANY($3::bigint[]))
-  AND ($4::bigint[] IS NULL OR NOT (r.recipe_id = ANY($4::bigint[])))
-`
-
 type CountSearchRecipesSemanticParams struct {
 	IsActive    bool    `json:"is_active"`
+	HouseholdID int64   `json:"household_id"`
 	CategoryIds []int64 `json:"category_ids"`
 	IncludeIds  []int64 `json:"include_ids"`
 	ExcludeIds  []int64 `json:"exclude_ids"`
@@ -384,6 +395,7 @@ type CountSearchRecipesSemanticParams struct {
 func (q *Queries) CountSearchRecipesSemantic(ctx context.Context, arg CountSearchRecipesSemanticParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countSearchRecipesSemantic,
 		arg.IsActive,
+		arg.HouseholdID,
 		arg.CategoryIds,
 		arg.IncludeIds,
 		arg.ExcludeIds,
@@ -467,7 +479,7 @@ func (q *Queries) CreateCategoryGroup(ctx context.Context, arg CreateCategoryGro
 const createRecipe = `-- name: CreateRecipe :one
 INSERT INTO recipe.recipe (name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, updated_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at
+RETURNING recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason
 `
 
 type CreateRecipeParams struct {
@@ -508,6 +520,12 @@ func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (Rec
 		&i.Embedding,
 		&i.EmbeddingModel,
 		&i.EmbeddingAt,
+		&i.HouseholdID,
+		&i.Status,
+		&i.SubmittedByUserID,
+		&i.ApprovedByUserID,
+		&i.ApprovedAt,
+		&i.RejectionReason,
 	)
 	return i, err
 }
@@ -663,7 +681,7 @@ func (q *Queries) GetCategoryGroupByID(ctx context.Context, categoryGroupID int6
 }
 
 const getRecipeByID = `-- name: GetRecipeByID :one
-SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at
+SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason
 FROM recipe.recipe
 WHERE recipe_id = $1
 `
@@ -686,6 +704,12 @@ func (q *Queries) GetRecipeByID(ctx context.Context, recipeID int64) (RecipeReci
 		&i.Embedding,
 		&i.EmbeddingModel,
 		&i.EmbeddingAt,
+		&i.HouseholdID,
+		&i.Status,
+		&i.SubmittedByUserID,
+		&i.ApprovedByUserID,
+		&i.ApprovedAt,
+		&i.RejectionReason,
 	)
 	return i, err
 }
@@ -745,7 +769,7 @@ func (q *Queries) GetRecipeRating(ctx context.Context, arg GetRecipeRatingParams
 }
 
 const getRecipesByIDs = `-- name: GetRecipesByIDs :many
-SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at
+SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason
 FROM recipe.recipe
 WHERE recipe_id = ANY($1::bigint[])
 `
@@ -774,6 +798,12 @@ func (q *Queries) GetRecipesByIDs(ctx context.Context, recipeIds []int64) ([]Rec
 			&i.Embedding,
 			&i.EmbeddingModel,
 			&i.EmbeddingAt,
+			&i.HouseholdID,
+			&i.Status,
+			&i.SubmittedByUserID,
+			&i.ApprovedByUserID,
+			&i.ApprovedAt,
+			&i.RejectionReason,
 		); err != nil {
 			return nil, err
 		}
@@ -1467,21 +1497,31 @@ func (q *Queries) ListRecipeStepsByRecipes(ctx context.Context, recipeIds []int6
 }
 
 const listRecipes = `-- name: ListRecipes :many
-SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at
+SELECT recipe_id, name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, created_at, updated_by, updated_at, embedding, embedding_model, embedding_at, household_id, status, submitted_by_user_id, approved_by_user_id, approved_at, rejection_reason
 FROM recipe.recipe
 WHERE is_active = $1
+  AND (household_id IS NULL OR household_id = $4)
 ORDER BY name
 LIMIT $2 OFFSET $3
 `
 
 type ListRecipesParams struct {
-	IsActive bool  `json:"is_active"`
-	Limit    int32 `json:"limit"`
-	Offset   int32 `json:"offset"`
+	IsActive    bool        `json:"is_active"`
+	Limit       int32       `json:"limit"`
+	Offset      int32       `json:"offset"`
+	HouseholdID pgtype.Int8 `json:"household_id"`
 }
 
+// Visibility: public rows (household_id NULL) plus the caller's own
+// household's rows. A zero household id never matches a real household,
+// so callers without one see public only.
 func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]RecipeRecipe, error) {
-	rows, err := q.db.Query(ctx, listRecipes, arg.IsActive, arg.Limit, arg.Offset)
+	rows, err := q.db.Query(ctx, listRecipes,
+		arg.IsActive,
+		arg.Limit,
+		arg.Offset,
+		arg.HouseholdID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1504,6 +1544,12 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Rec
 			&i.Embedding,
 			&i.EmbeddingModel,
 			&i.EmbeddingAt,
+			&i.HouseholdID,
+			&i.Status,
+			&i.SubmittedByUserID,
+			&i.ApprovedByUserID,
+			&i.ApprovedAt,
+			&i.RejectionReason,
 		); err != nil {
 			return nil, err
 		}
@@ -1548,56 +1594,58 @@ func (q *Queries) ReplaceDeltaSteps(ctx context.Context, recipeDeltaID int64) er
 }
 
 const searchRecipes = `-- name: SearchRecipes :many
-SELECT r.recipe_id, r.name, r.description, r.servings, r.prep_time_minutes, r.cook_time_minutes, r.is_active, r.created_by, r.created_at, r.updated_by, r.updated_at, r.embedding, r.embedding_model, r.embedding_at
+SELECT r.recipe_id, r.name, r.description, r.servings, r.prep_time_minutes, r.cook_time_minutes, r.is_active, r.created_by, r.created_at, r.updated_by, r.updated_at, r.embedding, r.embedding_model, r.embedding_at, r.household_id, r.status, r.submitted_by_user_id, r.approved_by_user_id, r.approved_at, r.rejection_reason
 FROM recipe.recipe r
 WHERE r.is_active = $1
-  AND ($2::text IS NULL OR lower(r.name) LIKE '%' || lower($2) || '%')
+  AND (r.household_id IS NULL OR r.household_id = $2::bigint)
+  AND ($3::text IS NULL OR lower(r.name) LIKE '%' || lower($3) || '%')
   AND (
-    $3::bigint[] IS NULL
+    $4::bigint[] IS NULL
     OR (
       SELECT COUNT(DISTINCT c.category_group_id)
       FROM recipe.recipe_category rc
       JOIN recipe.category c ON c.category_id = rc.category_id
-      WHERE rc.recipe_id = r.recipe_id AND c.category_id = ANY($3::bigint[])
+      WHERE rc.recipe_id = r.recipe_id AND c.category_id = ANY($4::bigint[])
     ) = (
       SELECT COUNT(DISTINCT category_group_id)
       FROM recipe.category
-      WHERE category_id = ANY($3::bigint[])
+      WHERE category_id = ANY($4::bigint[])
     )
   )
-  AND ($4::bigint[] IS NULL OR r.recipe_id = ANY($4::bigint[]))
-  AND ($5::bigint[] IS NULL OR NOT (r.recipe_id = ANY($5::bigint[])))
+  AND ($5::bigint[] IS NULL OR r.recipe_id = ANY($5::bigint[]))
+  AND ($6::bigint[] IS NULL OR NOT (r.recipe_id = ANY($6::bigint[])))
 ORDER BY
-  CASE WHEN $6::text = 'name' AND $7::bool THEN r.name END DESC NULLS LAST,
-  CASE WHEN $6::text = 'name' AND NOT $7::bool THEN r.name END ASC NULLS LAST,
-  CASE WHEN $6::text = 'totalTime' AND $7::bool
+  CASE WHEN $7::text = 'name' AND $8::bool THEN r.name END DESC NULLS LAST,
+  CASE WHEN $7::text = 'name' AND NOT $8::bool THEN r.name END ASC NULLS LAST,
+  CASE WHEN $7::text = 'totalTime' AND $8::bool
     THEN COALESCE(r.prep_time_minutes, 0) + COALESCE(r.cook_time_minutes, 0) END DESC NULLS LAST,
-  CASE WHEN $6::text = 'totalTime' AND NOT $7::bool
+  CASE WHEN $7::text = 'totalTime' AND NOT $8::bool
     THEN COALESCE(r.prep_time_minutes, 0) + COALESCE(r.cook_time_minutes, 0) END ASC NULLS LAST,
   CASE
-    WHEN $8::bigint[] IS NOT NULL AND r.recipe_id = ANY($8::bigint[]) THEN 0
-    WHEN $9::bigint IS NOT NULL AND EXISTS (
+    WHEN $9::bigint[] IS NOT NULL AND r.recipe_id = ANY($9::bigint[]) THEN 0
+    WHEN $10::bigint IS NOT NULL AND EXISTS (
       SELECT 1 FROM recipe.recipe_category rc
       WHERE rc.recipe_id = r.recipe_id
-        AND rc.category_id = $9::bigint
+        AND rc.category_id = $10::bigint
     ) THEN 1
-    WHEN r.recipe_id = ANY($10::bigint[]) THEN 2
-    WHEN r.recipe_id = ANY($11::bigint[]) THEN 3
+    WHEN r.recipe_id = ANY($11::bigint[]) THEN 2
+    WHEN r.recipe_id = ANY($12::bigint[]) THEN 3
     WHEN EXISTS (
-      SELECT 1 FROM unnest($12::text[]) t
+      SELECT 1 FROM unnest($13::text[]) t
       WHERE position(lower(t) in lower(r.name)) > 0
     ) THEN 4
     ELSE 5
   END,
-  array_position($10::bigint[], r.recipe_id),
   array_position($11::bigint[], r.recipe_id),
+  array_position($12::bigint[], r.recipe_id),
   r.name,
   r.recipe_id
-LIMIT $14::int OFFSET $13::int
+LIMIT $15::int OFFSET $14::int
 `
 
 type SearchRecipesParams struct {
 	IsActive        bool        `json:"is_active"`
+	HouseholdID     int64       `json:"household_id"`
 	Search          string      `json:"search"`
 	CategoryIds     []int64     `json:"category_ids"`
 	IncludeIds      []int64     `json:"include_ids"`
@@ -1625,6 +1673,7 @@ type SearchRecipesParams struct {
 func (q *Queries) SearchRecipes(ctx context.Context, arg SearchRecipesParams) ([]RecipeRecipe, error) {
 	rows, err := q.db.Query(ctx, searchRecipes,
 		arg.IsActive,
+		arg.HouseholdID,
 		arg.Search,
 		arg.CategoryIds,
 		arg.IncludeIds,
@@ -1661,6 +1710,12 @@ func (q *Queries) SearchRecipes(ctx context.Context, arg SearchRecipesParams) ([
 			&i.Embedding,
 			&i.EmbeddingModel,
 			&i.EmbeddingAt,
+			&i.HouseholdID,
+			&i.Status,
+			&i.SubmittedByUserID,
+			&i.ApprovedByUserID,
+			&i.ApprovedAt,
+			&i.RejectionReason,
 		); err != nil {
 			return nil, err
 		}
@@ -1673,40 +1728,42 @@ func (q *Queries) SearchRecipes(ctx context.Context, arg SearchRecipesParams) ([
 }
 
 const searchRecipesSemantic = `-- name: SearchRecipesSemantic :many
-SELECT r.recipe_id, r.name, r.description, r.servings, r.prep_time_minutes, r.cook_time_minutes, r.is_active, r.created_by, r.created_at, r.updated_by, r.updated_at, r.embedding, r.embedding_model, r.embedding_at, (r.embedding <=> $2::text::vector)::float8 AS distance
+SELECT r.recipe_id, r.name, r.description, r.servings, r.prep_time_minutes, r.cook_time_minutes, r.is_active, r.created_by, r.created_at, r.updated_by, r.updated_at, r.embedding, r.embedding_model, r.embedding_at, r.household_id, r.status, r.submitted_by_user_id, r.approved_by_user_id, r.approved_at, r.rejection_reason, (r.embedding <=> $2::text::vector)::float8 AS distance
 FROM recipe.recipe r
 WHERE r.is_active = $1
+  AND (r.household_id IS NULL OR r.household_id = $3::bigint)
   AND r.embedding IS NOT NULL
   AND (
-    $3::bigint[] IS NULL
+    $4::bigint[] IS NULL
     OR (
       SELECT COUNT(DISTINCT c.category_group_id)
       FROM recipe.recipe_category rc
       JOIN recipe.category c ON c.category_id = rc.category_id
-      WHERE rc.recipe_id = r.recipe_id AND c.category_id = ANY($3::bigint[])
+      WHERE rc.recipe_id = r.recipe_id AND c.category_id = ANY($4::bigint[])
     ) = (
       SELECT COUNT(DISTINCT category_group_id)
       FROM recipe.category
-      WHERE category_id = ANY($3::bigint[])
+      WHERE category_id = ANY($4::bigint[])
     )
   )
-  AND ($4::bigint[] IS NULL OR r.recipe_id = ANY($4::bigint[]))
-  AND ($5::bigint[] IS NULL OR NOT (r.recipe_id = ANY($5::bigint[])))
+  AND ($5::bigint[] IS NULL OR r.recipe_id = ANY($5::bigint[]))
+  AND ($6::bigint[] IS NULL OR NOT (r.recipe_id = ANY($6::bigint[])))
 ORDER BY
   (r.embedding <=> $2::text::vector)
     - (0.15 * CASE
-        WHEN $6::bigint[] IS NOT NULL AND r.recipe_id = ANY($6::bigint[]) THEN 1.0
-        WHEN r.recipe_id = ANY($7::bigint[]) THEN 0.6
-        WHEN r.recipe_id = ANY($8::bigint[]) THEN 0.3
+        WHEN $7::bigint[] IS NOT NULL AND r.recipe_id = ANY($7::bigint[]) THEN 1.0
+        WHEN r.recipe_id = ANY($8::bigint[]) THEN 0.6
+        WHEN r.recipe_id = ANY($9::bigint[]) THEN 0.3
         ELSE 0
       END),
   r.name
-LIMIT $10::int OFFSET $9::int
+LIMIT $11::int OFFSET $10::int
 `
 
 type SearchRecipesSemanticParams struct {
 	IsActive    bool    `json:"is_active"`
 	QueryVec    string  `json:"query_vec"`
+	HouseholdID int64   `json:"household_id"`
 	CategoryIds []int64 `json:"category_ids"`
 	IncludeIds  []int64 `json:"include_ids"`
 	ExcludeIds  []int64 `json:"exclude_ids"`
@@ -1718,21 +1775,27 @@ type SearchRecipesSemanticParams struct {
 }
 
 type SearchRecipesSemanticRow struct {
-	RecipeID        int64              `json:"recipe_id"`
-	Name            string             `json:"name"`
-	Description     pgtype.Text        `json:"description"`
-	Servings        pgtype.Int4        `json:"servings"`
-	PrepTimeMinutes pgtype.Int4        `json:"prep_time_minutes"`
-	CookTimeMinutes pgtype.Int4        `json:"cook_time_minutes"`
-	IsActive        bool               `json:"is_active"`
-	CreatedBy       string             `json:"created_by"`
-	CreatedAt       time.Time          `json:"created_at"`
-	UpdatedBy       pgtype.Text        `json:"updated_by"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-	Embedding       vector.Vector      `json:"embedding"`
-	EmbeddingModel  pgtype.Text        `json:"embedding_model"`
-	EmbeddingAt     pgtype.Timestamptz `json:"embedding_at"`
-	Distance        float64            `json:"distance"`
+	RecipeID          int64              `json:"recipe_id"`
+	Name              string             `json:"name"`
+	Description       pgtype.Text        `json:"description"`
+	Servings          pgtype.Int4        `json:"servings"`
+	PrepTimeMinutes   pgtype.Int4        `json:"prep_time_minutes"`
+	CookTimeMinutes   pgtype.Int4        `json:"cook_time_minutes"`
+	IsActive          bool               `json:"is_active"`
+	CreatedBy         string             `json:"created_by"`
+	CreatedAt         time.Time          `json:"created_at"`
+	UpdatedBy         pgtype.Text        `json:"updated_by"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+	Embedding         vector.Vector      `json:"embedding"`
+	EmbeddingModel    pgtype.Text        `json:"embedding_model"`
+	EmbeddingAt       pgtype.Timestamptz `json:"embedding_at"`
+	HouseholdID       pgtype.Int8        `json:"household_id"`
+	Status            string             `json:"status"`
+	SubmittedByUserID pgtype.Int8        `json:"submitted_by_user_id"`
+	ApprovedByUserID  pgtype.Int8        `json:"approved_by_user_id"`
+	ApprovedAt        pgtype.Timestamptz `json:"approved_at"`
+	RejectionReason   pgtype.Text        `json:"rejection_reason"`
+	Distance          float64            `json:"distance"`
 }
 
 // Vector-similarity recipe listing. Only embedded rows participate (the
@@ -1746,6 +1809,7 @@ func (q *Queries) SearchRecipesSemantic(ctx context.Context, arg SearchRecipesSe
 	rows, err := q.db.Query(ctx, searchRecipesSemantic,
 		arg.IsActive,
 		arg.QueryVec,
+		arg.HouseholdID,
 		arg.CategoryIds,
 		arg.IncludeIds,
 		arg.ExcludeIds,
@@ -1777,6 +1841,12 @@ func (q *Queries) SearchRecipesSemantic(ctx context.Context, arg SearchRecipesSe
 			&i.Embedding,
 			&i.EmbeddingModel,
 			&i.EmbeddingAt,
+			&i.HouseholdID,
+			&i.Status,
+			&i.SubmittedByUserID,
+			&i.ApprovedByUserID,
+			&i.ApprovedAt,
+			&i.RejectionReason,
 			&i.Distance,
 		); err != nil {
 			return nil, err

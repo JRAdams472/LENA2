@@ -9,16 +9,21 @@ FROM recipe.recipe
 WHERE recipe_id = $1;
 
 -- name: ListRecipes :many
+-- Visibility: public rows (household_id NULL) plus the caller's own
+-- household's rows. A zero household id never matches a real household,
+-- so callers without one see public only.
 SELECT *
 FROM recipe.recipe
 WHERE is_active = $1
+  AND (household_id IS NULL OR household_id = $4)
 ORDER BY name
 LIMIT $2 OFFSET $3;
 
 -- name: CountRecipes :one
 SELECT COUNT(*)
 FROM recipe.recipe
-WHERE is_active = $1;
+WHERE is_active = $1
+  AND (household_id IS NULL OR household_id = $2);
 
 -- name: GetRecipesByIDs :many
 SELECT *
@@ -244,6 +249,7 @@ ORDER BY g.display_order, c.name;
 SELECT r.*
 FROM recipe.recipe r
 WHERE r.is_active = $1
+  AND (r.household_id IS NULL OR r.household_id = sqlc.arg(household_id)::bigint)
   AND (sqlc.arg(search)::text IS NULL OR lower(r.name) LIKE '%' || lower(sqlc.arg(search)) || '%')
   AND (
     sqlc.arg(category_ids)::bigint[] IS NULL
@@ -292,6 +298,7 @@ LIMIT sqlc.arg('limit')::int OFFSET sqlc.arg('offset')::int;
 SELECT COUNT(*)
 FROM recipe.recipe r
 WHERE r.is_active = $1
+  AND (r.household_id IS NULL OR r.household_id = sqlc.arg(household_id)::bigint)
   AND (sqlc.arg(search)::text IS NULL OR lower(r.name) LIKE '%' || lower(sqlc.arg(search)) || '%')
   AND (
     sqlc.arg(category_ids)::bigint[] IS NULL
@@ -320,6 +327,7 @@ WHERE r.is_active = $1
 SELECT r.*, (r.embedding <=> sqlc.arg(query_vec)::text::vector)::float8 AS distance
 FROM recipe.recipe r
 WHERE r.is_active = $1
+  AND (r.household_id IS NULL OR r.household_id = sqlc.arg(household_id)::bigint)
   AND r.embedding IS NOT NULL
   AND (
     sqlc.arg(category_ids)::bigint[] IS NULL
@@ -353,6 +361,7 @@ LIMIT sqlc.arg('limit')::int OFFSET sqlc.arg('offset')::int;
 SELECT COUNT(*)
 FROM recipe.recipe r
 WHERE r.is_active = $1
+  AND (r.household_id IS NULL OR r.household_id = sqlc.arg(household_id)::bigint)
   AND r.embedding IS NOT NULL
   AND (
     sqlc.arg(category_ids)::bigint[] IS NULL
@@ -430,11 +439,11 @@ RETURNING *;
 -- name: AcknowledgeRecipeDelta :execrows
 -- Marks the delta as seen against the recipe's current version — clears
 -- the stale flag until the next canonical edit.
-UPDATE recipe.recipe_delta
+UPDATE recipe.recipe_delta rd
 SET base_updated_at = (SELECT COALESCE(r.updated_at, r.created_at) FROM recipe.recipe r WHERE r.recipe_id = $1),
     updated_by      = $3,
     updated_at      = now()
-WHERE recipe_id = $1 AND household_id = $2;
+WHERE rd.recipe_id = $1 AND rd.household_id = $2;
 
 -- name: DeleteRecipeDelta :execrows
 DELETE FROM recipe.recipe_delta

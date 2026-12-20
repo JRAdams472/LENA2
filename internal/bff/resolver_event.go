@@ -387,6 +387,9 @@ func (r *Resolver) AddEventRecipe(ctx context.Context, args struct{ Input addEve
 		if err != nil {
 			return nil, err
 		}
+		if _, err := r.requireVisibleRecipe(ctx, rid, u.HouseholdID); err != nil {
+			return nil, err
+		}
 		recipeID = &rid
 	}
 	if args.Input.Servings != nil && *args.Input.Servings <= 0 {
@@ -462,6 +465,9 @@ func (r *Resolver) UpdateEventRecipe(ctx context.Context, args struct {
 	if args.Input.RecipeID != nil {
 		rid, err := parseID(string(*args.Input.RecipeID))
 		if err != nil {
+			return nil, err
+		}
+		if _, err := r.requireVisibleRecipe(ctx, rid, u.HouseholdID); err != nil {
 			return nil, err
 		}
 		if existing.RecipeID == nil || *existing.RecipeID != rid {

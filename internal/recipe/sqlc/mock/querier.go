@@ -173,18 +173,18 @@ func (mr *MockQuerierMockRecorder) CountCategoriesInGroup(ctx, categoryGroupID a
 }
 
 // CountRecipes mocks base method.
-func (m *MockQuerier) CountRecipes(ctx context.Context, isActive bool) (int64, error) {
+func (m *MockQuerier) CountRecipes(ctx context.Context, arg sqlc.CountRecipesParams) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CountRecipes", ctx, isActive)
+	ret := m.ctrl.Call(m, "CountRecipes", ctx, arg)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CountRecipes indicates an expected call of CountRecipes.
-func (mr *MockQuerierMockRecorder) CountRecipes(ctx, isActive any) *gomock.Call {
+func (mr *MockQuerierMockRecorder) CountRecipes(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountRecipes", reflect.TypeOf((*MockQuerier)(nil).CountRecipes), ctx, isActive)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountRecipes", reflect.TypeOf((*MockQuerier)(nil).CountRecipes), ctx, arg)
 }
 
 // CountSearchRecipes mocks base method.

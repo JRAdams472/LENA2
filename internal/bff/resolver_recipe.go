@@ -19,6 +19,35 @@ import (
 )
 
 // Recipe resolves a single recipe by ID.
+// recipeVisibleTo is the visibility rule of LEN-252 in one place: public
+// rows (no owning household) are visible to everyone; household rows only
+// to members of that household. Zero household matches nothing private.
+func recipeVisibleTo(rec recipe.Recipe, householdID int64) bool {
+	return rec.HouseholdID == nil || *rec.HouseholdID == householdID
+}
+
+// errRecipeInvisible mirrors the not-found behavior of a nonexistent id —
+// cross-household rows must be indistinguishable from missing ones.
+func errRecipeInvisible() error {
+	return badInputf("recipe not found")
+}
+
+// requireVisibleRecipe fetches a recipe by id and enforces household
+// visibility — mutations that accept a client-supplied recipe id must go
+// through here so a private recipe of another household is
+// indistinguishable from a nonexistent one (ids are sequential, so an
+// unchecked reference is both an existence oracle and a content oracle).
+func (r *Resolver) requireVisibleRecipe(ctx context.Context, id, householdID int64) (recipe.Recipe, error) {
+	rec, err := r.RecipeService.GetRecipeByID(ctx, id)
+	if err != nil {
+		return recipe.Recipe{}, err
+	}
+	if !recipeVisibleTo(rec, householdID) {
+		return recipe.Recipe{}, errRecipeInvisible()
+	}
+	return rec, nil
+}
+
 func (r *Resolver) Recipe(ctx context.Context, args struct{ ID graphql.ID }) (*recipeResolver, error) {
 	u, err := userFromContext(ctx)
 	if err != nil {
@@ -31,6 +60,9 @@ func (r *Resolver) Recipe(ctx context.Context, args struct{ ID graphql.ID }) (*r
 	rec, err := r.RecipeService.GetRecipeByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if !recipeVisibleTo(rec, u.HouseholdID) {
+		return nil, errRecipeInvisible()
 	}
 	// Single-recipe reads preload the same child graph as list pages so
 	// nested field resolvers never fall back to a query per row.
@@ -65,6 +97,9 @@ func (r *Resolver) ScaledRecipe(ctx context.Context, args struct {
 	scaled, err := r.RecipeService.ScaleRecipeEffective(ctx, id, u.HouseholdID, args.Servings)
 	if err != nil {
 		return nil, err
+	}
+	if !recipeVisibleTo(scaled.Recipe, u.HouseholdID) {
+		return nil, errRecipeInvisible()
 	}
 
 	rc := &recipeChildren{
@@ -144,7 +179,8 @@ func (r *Resolver) Recipes(ctx context.Context, args struct {
 	}
 
 	search := recipe.RecipeSearch{
-		Active:   true,
+		Active:      true,
+		HouseholdID: u.HouseholdID,
 		Sort:     sortKey,
 		SortDesc: sortDesc,
 		Limit:    pageSize,
@@ -238,6 +274,7 @@ func (r *Resolver) runSemanticSearch(ctx context.Context, search recipe.RecipeSe
 	}
 	semantic := recipe.SemanticSearch{
 		Active:      search.Active,
+		HouseholdID: search.HouseholdID,
 		CategoryIDs: search.CategoryIDs,
 		IncludeIDs:  search.IncludeIDs,
 		ExcludeIDs:  search.ExcludeIDs,
@@ -720,7 +757,7 @@ func (r *Resolver) RecommendedRecipes(ctx context.Context, args struct{ Limit in
 	out := make([]*recipeRecommendationResolver, 0, len(recipeIDs))
 	for _, id := range recipeIDs {
 		rec, ok := rc.recipes[id]
-		if !ok {
+		if !ok || !recipeVisibleTo(rec, u.HouseholdID) {
 			continue
 		}
 		out = append(out, &recipeRecommendationResolver{
@@ -803,7 +840,7 @@ func (r *Resolver) categoryAffinityScores(ctx context.Context, householdID int64
 	if len(usage) == 0 {
 		return map[int64]float64{}, nil
 	}
-	recipes, err := r.RecipeService.ListRecipes(ctx, true, 5000, 0)
+	recipes, err := r.RecipeService.ListRecipes(ctx, householdID, true, 5000, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -991,6 +1028,28 @@ func (r *recipeResolver) Servings() *int32 { return r.recipe.Servings }
 func (r *recipeResolver) PrepTimeMinutes() *int32 { return r.recipe.PrepTimeMinutes }
 
 func (r *recipeResolver) CookTimeMinutes() *int32 { return r.recipe.CookTimeMinutes }
+
+// HouseholdId exposes the owning household for visibility badges — nil on
+// public canonical rows. Visible private rows always belong to the caller's
+// own household (the visibility rule admits nothing else).
+func (r *recipeResolver) HouseholdId() *graphql.ID {
+	if r.recipe.HouseholdID == nil {
+		return nil
+	}
+	id := graphql.ID(strconv.FormatInt(*r.recipe.HouseholdID, 10))
+	return &id
+}
+
+func (r *recipeResolver) Status() string {
+	if r.recipe.Status == "" {
+		return "approved"
+	}
+	return r.recipe.Status
+}
+
+func (r *recipeResolver) SubmittedByMe() bool {
+	return r.recipe.SubmittedByUserID != nil && *r.recipe.SubmittedByUserID == r.user.UserID
+}
 
 // Items resolves recipe lines — the household delta-applied view by
 // default, or the untouched canonical rows for view: canonical.

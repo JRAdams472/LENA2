@@ -71,7 +71,7 @@ func (s *stubRecipes) GetRecipesByIDs(_ context.Context, ids []int64) ([]recipe.
 	return out, nil
 }
 
-func (s *stubRecipes) ListRecipes(_ context.Context, _ bool, limit, _ int32) ([]recipe.Recipe, error) {
+func (s *stubRecipes) ListRecipes(_ context.Context, _ int64, _ bool, limit, _ int32) ([]recipe.Recipe, error) {
 	out := make([]recipe.Recipe, 0, len(s.recipes))
 	for _, r := range s.recipes {
 		out = append(out, r)

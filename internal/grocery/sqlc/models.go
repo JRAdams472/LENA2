@@ -715,20 +715,26 @@ type RecipeCategoryGroup struct {
 }
 
 type RecipeRecipe struct {
-	RecipeID        int64              `json:"recipe_id"`
-	Name            string             `json:"name"`
-	Description     pgtype.Text        `json:"description"`
-	Servings        pgtype.Int4        `json:"servings"`
-	PrepTimeMinutes pgtype.Int4        `json:"prep_time_minutes"`
-	CookTimeMinutes pgtype.Int4        `json:"cook_time_minutes"`
-	IsActive        bool               `json:"is_active"`
-	CreatedBy       string             `json:"created_by"`
-	CreatedAt       time.Time          `json:"created_at"`
-	UpdatedBy       pgtype.Text        `json:"updated_by"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-	Embedding       vector.Vector      `json:"embedding"`
-	EmbeddingModel  pgtype.Text        `json:"embedding_model"`
-	EmbeddingAt     pgtype.Timestamptz `json:"embedding_at"`
+	RecipeID          int64              `json:"recipe_id"`
+	Name              string             `json:"name"`
+	Description       pgtype.Text        `json:"description"`
+	Servings          pgtype.Int4        `json:"servings"`
+	PrepTimeMinutes   pgtype.Int4        `json:"prep_time_minutes"`
+	CookTimeMinutes   pgtype.Int4        `json:"cook_time_minutes"`
+	IsActive          bool               `json:"is_active"`
+	CreatedBy         string             `json:"created_by"`
+	CreatedAt         time.Time          `json:"created_at"`
+	UpdatedBy         pgtype.Text        `json:"updated_by"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+	Embedding         vector.Vector      `json:"embedding"`
+	EmbeddingModel    pgtype.Text        `json:"embedding_model"`
+	EmbeddingAt       pgtype.Timestamptz `json:"embedding_at"`
+	HouseholdID       pgtype.Int8        `json:"household_id"`
+	Status            string             `json:"status"`
+	SubmittedByUserID pgtype.Int8        `json:"submitted_by_user_id"`
+	ApprovedByUserID  pgtype.Int8        `json:"approved_by_user_id"`
+	ApprovedAt        pgtype.Timestamptz `json:"approved_at"`
+	RejectionReason   pgtype.Text        `json:"rejection_reason"`
 }
 
 type RecipeRecipeCategory struct {
