@@ -41,9 +41,9 @@ type recipeIngredientRow struct {
 	Optional bool    `json:"optional,omitempty"`
 }
 
-// RegisterRecipeTools wires list_recipes and get_recipe_details. Recipes
-// are a global catalog (not household-scoped), so these need no household
-// check — but they still only run under an authenticated user's scope.
+// RegisterRecipeTools wires list_recipes and get_recipe_details. Listing
+// is visibility-scoped to the caller's household; detail fetches filter
+// out rows the household can't see, since the model picks ids freely.
 func RegisterRecipeTools(reg *Registry, recipes RecipeCatalog, items ItemNamer) {
 	reg.Register(llm.ToolSpec{
 		Name:        "list_recipes",
@@ -94,7 +94,7 @@ func RegisterRecipeTools(reg *Registry, recipes RecipeCatalog, items ItemNamer) 
 			},
 			"required": []string{"recipeIds"},
 		},
-	}, func(ctx context.Context, _ Scope, args json.RawMessage) (any, error) {
+	}, func(ctx context.Context, scope Scope, args json.RawMessage) (any, error) {
 		var a struct {
 			RecipeIDs []int64 `json:"recipeIds"`
 		}
@@ -113,12 +113,26 @@ func RegisterRecipeTools(reg *Registry, recipes RecipeCatalog, items ItemNamer) 
 		if err != nil {
 			return nil, fmt.Errorf("get recipes: %w", err)
 		}
-		rows, err := recipeRows(ctx, recipes, list)
+		rows, err := recipeRows(ctx, recipes, visibleRecipes(list, scope.HouseholdID))
 		if err != nil {
 			return nil, err
 		}
 		return attachIngredients(ctx, recipes, items, rows)
 	})
+}
+
+// visibleRecipes drops rows the household can't see: public recipes pass,
+// household-private rows pass only for their owning household. Invisible
+// rows are indistinguishable from nonexistent ones — same as the GraphQL
+// layer's doctrine.
+func visibleRecipes(list []recipe.Recipe, householdID int64) []recipe.Recipe {
+	out := make([]recipe.Recipe, 0, len(list))
+	for _, r := range list {
+		if r.HouseholdID == nil || *r.HouseholdID == householdID {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 func recipeRows(ctx context.Context, recipes RecipeCatalog, list []recipe.Recipe) ([]RecipeRow, error) {

@@ -71,10 +71,14 @@ func (s *stubRecipes) GetRecipesByIDs(_ context.Context, ids []int64) ([]recipe.
 	return out, nil
 }
 
-func (s *stubRecipes) ListRecipes(_ context.Context, _ int64, _ bool, limit, _ int32, _ bool) ([]recipe.Recipe, error) {
+func (s *stubRecipes) ListRecipes(_ context.Context, householdID int64, _ bool, limit, _ int32, _ bool) ([]recipe.Recipe, error) {
 	out := make([]recipe.Recipe, 0, len(s.recipes))
+	// The real service filters visibility in SQL — emulate that contract so
+	// tool tests exercise the same rows production would return.
 	for _, r := range s.recipes {
-		out = append(out, r)
+		if r.HouseholdID == nil || *r.HouseholdID == householdID {
+			out = append(out, r)
+		}
 	}
 	if int(limit) < len(out) {
 		out = out[:limit]
