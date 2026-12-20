@@ -286,10 +286,19 @@ export default function RecipeDetailPage() {
     staleTime: 60_000,
   });
 
+  // Content mutations must also drop the canonical cache — step writes
+  // are full-replacement payloads built from canonicalSteps, and a stale
+  // canonical list silently drops steps added since it was fetched.
   const invalidateItems = () =>
-    queryClient.invalidateQueries({ queryKey: ["recipe-items", recipeId] });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["recipe-items", recipeId] }),
+      queryClient.invalidateQueries({ queryKey: ["recipe-canonical", recipeId] }),
+    ]);
   const invalidateSteps = () =>
-    queryClient.invalidateQueries({ queryKey: ["recipe-steps", recipeId] });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["recipe-steps", recipeId] }),
+      queryClient.invalidateQueries({ queryKey: ["recipe-canonical", recipeId] }),
+    ]);
 
   const addItemMutation = useMutation({
     mutationFn: (payload: {
