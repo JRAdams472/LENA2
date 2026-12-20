@@ -55,6 +55,8 @@ const String recipeQuery = r'''
       prepTimeMinutes
       cookTimeMinutes
       isFavorite
+      householdId
+      status
       categories {
         id
         name
@@ -419,7 +421,12 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
       final data = await _loadRecipe('effective');
       if (data != null) {
         final me = data['me'] as Map<String, dynamic>?;
-        _canTweak = me?['household'] != null;
+        // Tweaks customize PUBLIC recipes only — a household-owned
+        // recipe is edited directly, so the tweak affordance hides
+        // on household rows (matches the web editor).
+        _canTweak = me?['household'] != null &&
+            (data['recipe'] as Map<String, dynamic>?)?['householdId'] ==
+                null;
         _applyRecipe(data);
         final delta =
             (data['recipe'] as Map<String, dynamic>?)?['householdDelta'];

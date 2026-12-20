@@ -131,6 +131,8 @@ Map<String, dynamic> _recipeResponse({
         'prepTimeMinutes': 10,
         'cookTimeMinutes': 20,
         'isFavorite': false,
+        'householdId': null,
+        'status': 'approved',
         'categories': [
           {
             'id': 'c1',
