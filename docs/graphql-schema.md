@@ -348,9 +348,15 @@ type ShoppingLink {
 
 ### Recipes
 
-- `createRecipe(input: CreateRecipeInput!): Recipe!` — **admin only** (`@admin`); the recipe catalog is global across households.
-- `updateRecipe(id: ID!, input: CreateRecipeInput!): Recipe!` — **admin only.**
-- `deleteRecipe(id: ID!): Boolean!` — **admin only.**
+- `createRecipe(input: CreateRecipeInput!): Recipe!` — open to all members. Admin creates land in the public catalog directly; non-admin creates are born **private to the caller's household** (`householdId` set, `status: private`) and usable in meal plans/grocery lists/events immediately.
+- `updateRecipe(id: ID!, input: CreateRecipeInput!): Recipe!` — admins edit anything (including pending recipes, e.g. to resolve a public-name collision before approval); members edit only their own household's recipes, and never while a submission is pending (`status: pending` edit-locks the recipe for non-admins).
+- `deleteRecipe(id: ID!): Boolean!` — admins delete any recipe; members delete only their own household's recipes.
+- `submitRecipeForApproval(id: ID!): Recipe!` — the owning household sends a private/rejected recipe into the admin review queue (`status: pending`); resubmission clears the prior rejection reason.
+- `rescindRecipeSubmission(id: ID!): Recipe!` — the owning household pulls a pending submission back to private before an admin decides.
+- `approveRecipe(id: ID!): Recipe!` — **admin only.** In-place conversion to public canonical: `householdId` becomes null while the recipe keeps its identity, so meal slots, event copies, and grocery references survive. Fails with a conflict when a public recipe already holds the name — rename first.
+- `rejectRecipe(id: ID!, reason: String!): Recipe!` — **admin only.** Returns the recipe to the household (`status: rejected`) with the reason shown to members; the recipe stays editable for fix-and-resubmit.
+- `pendingRecipes` — **admin-only query** listing member submissions awaiting review; they join scan imports on the `/member/recipes/pending` surface. Approve/reject decisions notify the submitting user (`RECIPE_APPROVED`/`RECIPE_REJECTED` kinds, user-directed so active-household filtering can't hide them).
+- Recipe visibility everywhere else: public recipes are visible to all households; private/pending/rejected recipes are visible only to their owning household — cross-household reads are indistinguishable from nonexistent ids, and meal-slot/event mutations validate recipe visibility before writing.
 - `setRecipeCategories(recipeId: ID!, categoryIds: [ID!]!): Recipe!` — **admin only.** Members see category chips read-only.
 - `setRecipeFavorite(recipeId: ID!, isFavorite: Boolean!): Boolean!`
 

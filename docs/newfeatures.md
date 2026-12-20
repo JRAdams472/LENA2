@@ -3,6 +3,9 @@
 This file is a history of what shipped. The backlog of planned/ideas-stage
 work lives in Linear (project **LENA**) — don't add new wish-list items here.
 
+# Household recipes (LEN-252, PRs #601–#605)
+✅ Done — public/private recipe system with approval pipeline: `recipe.recipe` gained nullable `household_id` + moderation `status` (private/pending/approved/rejected); members create recipes manually into their household (born private, immediately usable in meal plans, grocery lists, and events), submit them for admin approval, and approval converts in place so references survive. Visibility enforced at SQL + resolver layers — cross-household reads indistinguishable from nonexistent ids; meal-slot/event mutations validate visibility (closing a pre-existing content oracle). Pending recipes are edit-locked with rescind; rejection returns editable with the admin's reason; approve/reject notify the submitter via user-directed notifications. Web badges/filter/permission-matrix UI, admin review surface merges member submissions with scan imports, full mobile parity (badges, submit/rescind, lock matrix) verified by an on-emulator walkthrough.
+
 # MVP
 ## Notification manager
 ### Manage notifications
