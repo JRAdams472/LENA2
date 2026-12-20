@@ -589,6 +589,7 @@ func registerAPIRoutes(e *echo.Echo, cfg config.Config, pool *pgxpool.Pool, s *s
 			OCR:            s.OCRClient,
 			Shopping:       s.ShoppingClient,
 			RecipeEmbedder: s.RecipeEmbedder,
+			Profanity:      profanity.New(cfg.ProfanityExtraTerms),
 		},
 		bff.Options{
 			NutritionPhotoMaxBytes:         cfg.NutritionPhotoMaxBytes,

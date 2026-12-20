@@ -91,6 +91,12 @@ type GroceryService interface {
 
 var _ GroceryService = (*grocery.Service)(nil)
 
+// ProfanityChecker screens user-authored free text. Implementations
+// return the matched terms so the caller can decide how much to reveal.
+type ProfanityChecker interface {
+	Check(text string) (bool, []string)
+}
+
 // RecipeEmbedder refreshes a recipe's semantic-search embedding after
 // recipe writes. Refresh runs on the resolver's bounded background worker
 // so embed latency never blocks a save.
@@ -332,8 +338,8 @@ type RecipeReader interface {
 	GetRecipeByID(ctx context.Context, recipeID int64) (recipe.Recipe, error)
 	ScaleRecipe(ctx context.Context, recipeID int64, servings int32) (recipe.ScaledRecipe, error)
 	ScaleRecipeEffective(ctx context.Context, recipeID, householdID int64, servings int32) (recipe.ScaledRecipe, error)
-	ListRecipes(ctx context.Context, householdID int64, active bool, limit, offset int32) ([]recipe.Recipe, error)
-	CountRecipes(ctx context.Context, householdID int64, active bool) (int64, error)
+	ListRecipes(ctx context.Context, householdID int64, active bool, limit, offset int32, householdOnly bool) ([]recipe.Recipe, error)
+	CountRecipes(ctx context.Context, householdID int64, active bool, householdOnly bool) (int64, error)
 	GetRecipesByIDs(ctx context.Context, recipeIDs []int64) ([]recipe.Recipe, error)
 	ListRecipeItemsByRecipes(ctx context.Context, recipeIDs []int64) ([]recipe.RecipeItem, error)
 	ListRecipeItems(ctx context.Context, recipeID int64) ([]recipe.RecipeItem, error)

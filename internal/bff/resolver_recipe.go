@@ -168,6 +168,9 @@ func (r *Resolver) Recipes(ctx context.Context, args struct {
 	SearchMode  string
 	Sort        *string
 	SortDesc    *bool
+	// HouseholdOnly narrows the listing to the caller's own household
+	// recipes — the web "Household" filter switch (LEN-252).
+	HouseholdOnly *bool
 }) (*recipePageResolver, error) {
 	u, err := userFromContext(ctx)
 	if err != nil {
@@ -180,12 +183,13 @@ func (r *Resolver) Recipes(ctx context.Context, args struct {
 	}
 
 	search := recipe.RecipeSearch{
-		Active:      true,
-		HouseholdID: u.HouseholdID,
-		Sort:        sortKey,
-		SortDesc:    sortDesc,
-		Limit:       pageSize,
-		Offset:      (page - 1) * pageSize,
+		Active:        true,
+		HouseholdID:   u.HouseholdID,
+		HouseholdOnly: args.HouseholdOnly != nil && *args.HouseholdOnly,
+		Sort:          sortKey,
+		SortDesc:      sortDesc,
+		Limit:         pageSize,
+		Offset:        (page - 1) * pageSize,
 	}
 	if args.Search != nil {
 		search.Search = strings.TrimSpace(*args.Search)
@@ -274,17 +278,18 @@ func (r *Resolver) runSemanticSearch(ctx context.Context, search recipe.RecipeSe
 		return nil, 0, errUnavailablef("semantic search isn't available on this deployment")
 	}
 	semantic := recipe.SemanticSearch{
-		Active:      search.Active,
-		HouseholdID: search.HouseholdID,
-		CategoryIDs: search.CategoryIDs,
-		IncludeIDs:  search.IncludeIDs,
-		ExcludeIDs:  search.ExcludeIDs,
-		FavoriteIDs: search.FavoriteIDs,
-		UsedIDs:     search.UsedIDs,
-		ViewedIDs:   search.ViewedIDs,
-		Limit:       search.Limit,
-		Offset:      search.Offset,
-		QueryVector: vec,
+		Active:        search.Active,
+		HouseholdID:   search.HouseholdID,
+		HouseholdOnly: search.HouseholdOnly,
+		CategoryIDs:   search.CategoryIDs,
+		IncludeIDs:    search.IncludeIDs,
+		ExcludeIDs:    search.ExcludeIDs,
+		FavoriteIDs:   search.FavoriteIDs,
+		UsedIDs:       search.UsedIDs,
+		ViewedIDs:     search.ViewedIDs,
+		Limit:         search.Limit,
+		Offset:        search.Offset,
+		QueryVector:   vec,
 	}
 	results, err := r.RecipeService.SearchRecipesSemantic(ctx, semantic)
 	if err != nil {
@@ -445,7 +450,7 @@ func parseCategoryIDs(ids *[]graphql.ID) ([]int64, error) {
 
 // CreateRecipe creates a new recipe and its items/steps atomically.
 func (r *Resolver) CreateRecipe(ctx context.Context, args struct{ Input createRecipeInput }) (*recipeResolver, error) {
-	u, err := requireAdmin(ctx)
+	u, err := userFromContext(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -456,21 +461,31 @@ func (r *Resolver) CreateRecipe(ctx context.Context, args struct{ Input createRe
 	if err != nil {
 		return nil, err
 	}
+	if err := r.screenRecipeText(args.Input); err != nil {
+		return nil, err
+	}
 	categoryIDs, err := parseCategoryIDs(args.Input.CategoryIDs)
 	if err != nil {
 		return nil, err
 	}
+	newRecipe := recipe.Recipe{
+		Name:            args.Input.Name,
+		Description:     derefString(args.Input.Description),
+		Servings:        args.Input.Servings,
+		PrepTimeMinutes: args.Input.PrepTimeMinutes,
+		CookTimeMinutes: args.Input.CookTimeMinutes,
+		IsActive:        true,
+	}
+	if !u.IsAdmin {
+		// Members create only into their own household, always private —
+		// the public path is the approval pipeline (LEN-256), never a
+		// create-time flag.
+		newRecipe.HouseholdID = &u.HouseholdID
+	}
 	var rec recipe.Recipe
 	err = r.unitOfWork().InTx(ctx, func(ctx context.Context) error {
 		var err error
-		rec, err = r.RecipeService.CreateRecipeWithChildren(ctx, recipe.Recipe{
-			Name:            args.Input.Name,
-			Description:     derefString(args.Input.Description),
-			Servings:        args.Input.Servings,
-			PrepTimeMinutes: args.Input.PrepTimeMinutes,
-			CookTimeMinutes: args.Input.CookTimeMinutes,
-			IsActive:        true,
-		}, items, steps, u.Email)
+		rec, err = r.RecipeService.CreateRecipeWithChildren(ctx, newRecipe, items, steps, u.Email)
 		if err != nil {
 			return err
 		}
@@ -498,7 +513,7 @@ func (r *Resolver) UpdateRecipe(ctx context.Context, args struct {
 	ID    graphql.ID
 	Input createRecipeInput
 }) (*recipeResolver, error) {
-	u, err := requireAdmin(ctx)
+	u, err := userFromContext(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -510,12 +525,18 @@ func (r *Resolver) UpdateRecipe(ctx context.Context, args struct {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkRecipeWriteAccess(u, existing); err != nil {
+		return nil, err
+	}
 	patch, err := mergeRecipePatch(existing, args.Input)
 	if err != nil {
 		return nil, err
 	}
 	items, steps, err := parseRecipeChildren(ctx, r.InventoryService, args.Input.Items, args.Input.Steps)
 	if err != nil {
+		return nil, err
+	}
+	if err := r.screenRecipeText(args.Input); err != nil {
 		return nil, err
 	}
 	categoryIDs, err := parseCategoryIDs(args.Input.CategoryIDs)
@@ -571,19 +592,76 @@ func mergeRecipePatch(existing recipe.Recipe, in createRecipeInput) (recipe.Reci
 	return patch, nil
 }
 
-// DeleteRecipe removes a recipe.
+// DeleteRecipe removes a recipe. Members may delete only recipes their
+// household owns and only while the recipe is not pending review; admins
+// are unrestricted.
 func (r *Resolver) DeleteRecipe(ctx context.Context, args struct{ ID graphql.ID }) (bool, error) {
-	if _, err := requireAdmin(ctx); err != nil {
+	u, err := userFromContext(ctx)
+	if err != nil {
 		return false, err
 	}
 	id, err := parseID(string(args.ID))
 	if err != nil {
 		return false, err
 	}
+	if !u.IsAdmin {
+		existing, err := r.RecipeService.GetRecipeByID(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if err := checkRecipeWriteAccess(u, existing); err != nil {
+			return false, err
+		}
+	}
 	if err := r.RecipeService.DeleteRecipe(ctx, id); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+// checkRecipeWriteAccess enforces the member write rules for household
+// recipes (LEN-252): admins pass; everyone else may write only recipes
+// their own household owns — cross-household and public rows fail exactly
+// like a nonexistent id — and never while the recipe is pending review,
+// where edits are locked until the admin decides or the submitter rescinds.
+func checkRecipeWriteAccess(u currentuser.User, rec recipe.Recipe) error {
+	if u.IsAdmin {
+		return nil
+	}
+	if rec.HouseholdID == nil || *rec.HouseholdID != u.HouseholdID {
+		return errRecipeInvisible()
+	}
+	if rec.Status == recipe.RecipeStatusPending {
+		return badInputf("recipe is pending review and cannot be edited")
+	}
+	return nil
+}
+
+// screenRecipeText runs the profanity detector over every user-authored
+// free-text field of a recipe write — name, description, step
+// instructions, item notes and sections. A nil checker (tests wiring
+// partial resolvers) screens nothing.
+func (r *Resolver) screenRecipeText(in createRecipeInput) error {
+	if r.ProfanityChecker == nil {
+		return nil
+	}
+	var texts []string
+	texts = append(texts, in.Name, derefString(in.Description))
+	for _, st := range in.Steps {
+		texts = append(texts, st.Instruction)
+	}
+	for _, it := range in.Items {
+		texts = append(texts, derefString(it.Notes), derefString(it.Section))
+	}
+	for _, text := range texts {
+		if text == "" {
+			continue
+		}
+		if matched, _ := r.ProfanityChecker.Check(text); matched {
+			return badInputf("recipe text failed content screening")
+		}
+	}
+	return nil
 }
 
 // SetRecipeFavorite toggles the current user's favorite flag for a recipe.
@@ -841,7 +919,7 @@ func (r *Resolver) categoryAffinityScores(ctx context.Context, householdID int64
 	if len(usage) == 0 {
 		return map[int64]float64{}, nil
 	}
-	recipes, err := r.RecipeService.ListRecipes(ctx, householdID, true, 5000, 0)
+	recipes, err := r.RecipeService.ListRecipes(ctx, householdID, true, 5000, 0, false)
 	if err != nil {
 		return nil, err
 	}

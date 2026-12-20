@@ -143,7 +143,7 @@ type Query {
   # The household's tweak-set audit log for a recipe, newest first
   # (LEN-58). Covers set/clear/acknowledge with before/after snapshots.
   recipeDeltaEvents(recipeId: ID!, limit: Int = 20): [RecipeDeltaEvent!]!
-  recipes(page: Int = 1, pageSize: Int = 25, search: String, categoryIds: [ID!], isFavorite: Boolean, mealType: String, searchMode: RecipeSearchMode = keyword, sort: String, sortDesc: Boolean): RecipePage!
+  recipes(page: Int = 1, pageSize: Int = 25, search: String, categoryIds: [ID!], isFavorite: Boolean, mealType: String, searchMode: RecipeSearchMode = keyword, sort: String, sortDesc: Boolean, householdOnly: Boolean): RecipePage!
   recipeCategoryGroups: [RecipeCategoryGroup!]!
   recommendedRecipes(limit: Int = 10): [RecipeRecommendation!]!
   userItems(page: Int = 1, pageSize: Int = 25, search: String, itemIds: [ID!], inStock: Boolean, isFavorite: Boolean, brandId: ID): UserItemPage!
@@ -395,9 +395,9 @@ type Mutation {
   addFoodFlavor(input: AddFoodFlavorInput!): FoodFlavor!
   removeFoodFlavor(itemId: ID!, flavorId: ID!): Boolean!
 
-  createRecipe(input: CreateRecipeInput!): Recipe! @admin
-  updateRecipe(id: ID!, input: CreateRecipeInput!): Recipe! @admin
-  deleteRecipe(id: ID!): Boolean! @admin
+  createRecipe(input: CreateRecipeInput!): Recipe!
+  updateRecipe(id: ID!, input: CreateRecipeInput!): Recipe!
+  deleteRecipe(id: ID!): Boolean!
   setRecipeFavorite(recipeId: ID!, isFavorite: Boolean!): Boolean!
   rateRecipe(recipeId: ID!, rating: Int!): Recipe!
   # Removes the caller's rating entirely (un-rate); idempotent — clearing

@@ -161,7 +161,7 @@ func wineCellarRows(ctx context.Context, cellar CellarReader, bottles BottleLook
 }
 
 func cocktailRows(ctx context.Context, recipes RecipeCatalog, items ItemNamer, householdID int64, limit int32) ([]CocktailRow, error) {
-	list, err := recipes.ListRecipes(ctx, householdID, true, 200, 0)
+	list, err := recipes.ListRecipes(ctx, householdID, true, 200, 0, false)
 	if err != nil {
 		return nil, fmt.Errorf("list recipes: %w", err)
 	}

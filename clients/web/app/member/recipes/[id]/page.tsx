@@ -245,6 +245,14 @@ export default function RecipeDetailPage() {
   });
 
   const delta = recipeQuery.data?.householdDelta ?? null;
+  // Household-recipes editing model (LEN-252): admins edit anything;
+  // members edit only recipes their household owns, and never while the
+  // recipe is pending review. Household-owned recipes never carry deltas —
+  // the owner edits the recipe directly, so the tweak affordances apply
+  // to public recipes only.
+  const householdOwned = recipeQuery.data?.householdId != null;
+  const canEditRecipe =
+    isAdmin || (householdOwned && recipeQuery.data?.status !== "pending");
 
   // Seed the editor draft from the saved delta — but only when the saved
   // change set actually moves, so unrelated refetches (rating, categories)
@@ -577,6 +585,14 @@ export default function RecipeDetailPage() {
             >
               <Typography variant="h4" gutterBottom>
                 {recipeQuery.data.recipeName}
+                {householdOwned && (
+                  <Chip
+                    size="small"
+                    sx={{ ml: 1, verticalAlign: "middle" }}
+                    color={recipeQuery.data.status === "pending" ? "warning" : "default"}
+                    label={recipeQuery.data.status === "pending" ? "Pending review" : "Private"}
+                  />
+                )}
               </Typography>
               {delta && (
                 <Chip
@@ -877,7 +893,7 @@ export default function RecipeDetailPage() {
           Ingredients
         </Typography>
 
-        {isAdmin && (
+        {canEditRecipe && (
           <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mb: 2 }}>
             <IngredientAutocomplete
               value={selectedIngredient}
@@ -1052,7 +1068,8 @@ export default function RecipeDetailPage() {
                       </TableCell>
                       <TableCell>
                         {(recipeItem.recipeItemID ?? 0) > 0 &&
-                          !!me?.household && (
+                          !!me?.household &&
+                          !householdOwned && (
                             <Button
                               size="small"
                               onClick={() =>
@@ -1066,7 +1083,7 @@ export default function RecipeDetailPage() {
                               Tweak
                             </Button>
                           )}
-                        {isAdmin && (view === "canonical" || !delta) && (
+                        {canEditRecipe && (view === "canonical" || !delta) && (
                           <Button
                             size="small"
                             color="error"
@@ -1126,7 +1143,7 @@ export default function RecipeDetailPage() {
           Steps
         </Typography>
 
-        {isAdmin && (
+        {canEditRecipe && (
           <>
             <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mb: 2 }}>
               <FormControl size="small" sx={{ minWidth: 160 }}>
@@ -1292,7 +1309,7 @@ export default function RecipeDetailPage() {
                   .filter(Boolean)
                   .join(" · ")}
               </Typography>
-              {step.recipeStepID > 0 && !!me?.household && (
+              {step.recipeStepID > 0 && !!me?.household && !householdOwned && (
                 <Button
                   size="small"
                   onClick={() =>
@@ -1306,7 +1323,7 @@ export default function RecipeDetailPage() {
                   Tweak
                 </Button>
               )}
-              {isAdmin && (view === "canonical" || !delta) && (
+              {canEditRecipe && (view === "canonical" || !delta) && (
                 <>
                   <Button size="small" onClick={() => handleEditStep(step)}>
                     Edit

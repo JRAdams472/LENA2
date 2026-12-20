@@ -453,6 +453,12 @@ export interface Vintage extends AuditableEntity {
 
 export interface Recipe extends AuditableEntity {
   recipeID: number;
+  // householdId/status implement the household-recipes visibility model
+  // (LEN-252): null householdId means public canonical; otherwise the row
+  // is private to the caller's own household (cross-household rows are
+  // never visible at all). Status is private/pending/approved/rejected.
+  householdId: number | null;
+  status: string;
   recipeName: string;
   description: string | null;
   servings: number | null;

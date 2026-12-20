@@ -62,6 +62,7 @@ type Resolver struct {
 	OCRClient               OCRClient
 	ShoppingClient          ShoppingLinkClient
 	RecipeEmbedder          RecipeEmbedder
+	ProfanityChecker        ProfanityChecker
 	IdemStore               IdempotencyStore
 	NutritionPhotoMaxBytes  int
 	RecipeScanMaxBytes      int
@@ -116,6 +117,7 @@ type Services struct {
 	OCR            OCRClient
 	Shopping       ShoppingLinkClient
 	RecipeEmbedder RecipeEmbedder
+	Profanity      ProfanityChecker
 }
 
 // Options carries resolver limits and tunables out of the constructor so
@@ -160,6 +162,7 @@ func NewResolver(pool dbtx.Pool, svc Services, opts Options) *Resolver {
 		OCRClient:                      svc.OCR,
 		ShoppingClient:                 svc.Shopping,
 		RecipeEmbedder:                 svc.RecipeEmbedder,
+		ProfanityChecker:               svc.Profanity,
 		NutritionPhotoMaxBytes:         opts.NutritionPhotoMaxBytes,
 		RecipeScanMaxBytes:             opts.RecipeScanMaxBytes,
 		RecipeScanImportEnabled:        opts.RecipeScanImportEnabled,

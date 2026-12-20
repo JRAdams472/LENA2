@@ -66,7 +66,7 @@ func TestIntegrationRecipeCRUD(t *testing.T) {
 	assert.Equal(t, int32(20), *got.CookTimeMinutes)
 
 	// Active/inactive list filtering.
-	actives, err := svc.ListRecipes(ctx, 0, true, 100, 0)
+	actives, err := svc.ListRecipes(ctx, 0, true, 100, 0, false)
 	require.NoError(t, err)
 	var activeFound, inactiveInActive bool
 	for _, r := range actives {
@@ -80,7 +80,7 @@ func TestIntegrationRecipeCRUD(t *testing.T) {
 	assert.True(t, activeFound)
 	assert.False(t, inactiveInActive, "inactive recipe should not appear in active list")
 
-	inactives, err := svc.ListRecipes(ctx, 0, false, 100, 0)
+	inactives, err := svc.ListRecipes(ctx, 0, false, 100, 0, false)
 	require.NoError(t, err)
 	var inactiveFound bool
 	for _, r := range inactives {
@@ -274,7 +274,7 @@ func TestIntegrationCreateRecipeWithChildrenRollback(t *testing.T) {
 		require.Error(t, err)
 
 		// Confirm no recipe was persisted: the unique name query should find none.
-		lists, err := svc.ListRecipes(ctx, 0, true, 100, 0)
+		lists, err := svc.ListRecipes(ctx, 0, true, 100, 0, false)
 		require.NoError(t, err)
 		for _, r := range lists {
 			assert.NotEqual(t, "Bad Children Recipe", r.Name)
@@ -812,19 +812,19 @@ func TestIntegrationRecipeHouseholdVisibility(t *testing.T) {
 
 	t.Run("list visibility", func(t *testing.T) {
 		// Owning household sees its private row alongside the public catalog.
-		own, err := svc.ListRecipes(ctx, householdA, true, 500, 0)
+		own, err := svc.ListRecipes(ctx, householdA, true, 500, 0, false)
 		require.NoError(t, err)
 		assert.True(t, contains(own, privateID), "owning household must see its private recipe")
 		assert.True(t, contains(own, public.RecipeID))
 
 		// Another household does not.
-		foreign, err := svc.ListRecipes(ctx, householdB, true, 500, 0)
+		foreign, err := svc.ListRecipes(ctx, householdB, true, 500, 0, false)
 		require.NoError(t, err)
 		assert.False(t, contains(foreign, privateID), "foreign household must not see the private recipe")
 		assert.True(t, contains(foreign, public.RecipeID), "public rows unchanged for everyone")
 
 		// Household-less callers see public only.
-		anon, err := svc.ListRecipes(ctx, 0, true, 500, 0)
+		anon, err := svc.ListRecipes(ctx, 0, true, 500, 0, false)
 		require.NoError(t, err)
 		assert.False(t, contains(anon, privateID))
 		assert.True(t, contains(anon, public.RecipeID))
@@ -857,6 +857,42 @@ func TestIntegrationRecipeHouseholdVisibility(t *testing.T) {
 		}
 		assert.Equal(t, count(householdB)+1, count(householdA), "the owning household's count exceeds by exactly the one private row")
 		assert.Equal(t, count(0), count(householdB))
+	})
+
+	t.Run("householdOnly narrows to own rows", func(t *testing.T) {
+		// The filter excludes the public catalog — only the household's own
+		// private rows remain (LEN-254 web "Household" switch).
+		only, err := svc.ListRecipes(ctx, householdA, true, 500, 0, true)
+		require.NoError(t, err)
+		assert.True(t, contains(only, privateID))
+		assert.False(t, contains(only, public.RecipeID), "householdOnly must exclude public rows")
+
+		// The same flag threads the keyword search path.
+		got, err := svc.SearchRecipes(ctx, RecipeSearch{
+			Active:        true,
+			HouseholdID:   householdA,
+			HouseholdOnly: true,
+			Search:        "IT ",
+			Limit:         500,
+		})
+		require.NoError(t, err)
+		assert.True(t, contains(got, privateID))
+		assert.False(t, contains(got, public.RecipeID))
+
+		// And the count agrees: exactly the one private row matches.
+		n, err := svc.CountSearchRecipes(ctx, RecipeSearch{
+			Active:        true,
+			HouseholdID:   householdA,
+			HouseholdOnly: true,
+			Search:        "IT ",
+		})
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), n)
+
+		// A foreign household's householdOnly listing is empty of A's rows.
+		foreign, err := svc.ListRecipes(ctx, householdB, true, 500, 0, true)
+		require.NoError(t, err)
+		assert.False(t, contains(foreign, privateID))
 	})
 
 	t.Run("row shape", func(t *testing.T) {
