@@ -73,6 +73,39 @@ void main() {
       expect(r, isA<AnswerReply>());
       expect((r as AnswerReply).text, 'done');
     });
+
+    test('retries the mangled production blob instead of displaying it', () {
+      // Observed in production: the local model hallucinated a structured
+      // document inside an unterminated "answer" string — invalid JSON.
+      const blob =
+          '{"answer":"{"mainMeal":{"name":"Standing Rib Roast",'
+          '"ingredients":{"list":[{"name":"standing-rib-roast",'
+          '"quantity":"1","unit":"pounds","minimum":"0",'
+          '"expirationDate":"2024-12-31T00:00:00.000Z"}]}}}';
+      final r = parseModelReply(blob, const [_tool]);
+      expect(r, isA<MalformedReply>());
+    });
+
+    test('retries truncated JSON output', () {
+      final r = parseModelReply(
+        '{"answer":"You have milk, eggs and',
+        const [_tool],
+      );
+      expect(r, isA<MalformedReply>());
+    });
+
+    test('retries a protocol attempt embedded in prose', () {
+      final r = parseModelReply(
+        'Sure thing! {"answer":"broken json here',
+        const [_tool],
+      );
+      expect(r, isA<MalformedReply>());
+    });
+
+    test('retries unparseable brace junk', () {
+      final r = parseModelReply('{not json at all', const [_tool]);
+      expect(r, isA<MalformedReply>());
+    });
   });
 
   group('buildSystemPrompt', () {
