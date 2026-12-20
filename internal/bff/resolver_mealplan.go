@@ -198,7 +198,7 @@ func (r *Resolver) RecipeNutrition(ctx context.Context, args struct{ RecipeID gr
 	items = recipe.ApplyDelta(items, nil, deltas[recipeID]).Items
 
 	if rec.Servings == nil || *rec.Servings <= 0 {
-		return newNutritionTotalsResolver(nil, []string{"recipe has no serving count; per-serving nutrition unavailable"}, mealplan.NutritionCoverage{}, nil), nil
+		return newNutritionTotalsResolver(nil, []string{"recipe has no serving count; per-serving nutrition unavailable"}, mealplan.NutritionCoverage{}, nil, nil), nil
 	}
 	scale := float64(*rec.Servings)
 	lines := make([]planLine, 0, len(items))
@@ -206,9 +206,24 @@ func (r *Resolver) RecipeNutrition(ctx context.Context, args struct{ RecipeID gr
 		if ri.ItemID == nil && ri.IngredientID == nil {
 			continue
 		}
-		lines = append(lines, planLine{itemID: ri.ItemID, ingredientID: ri.IngredientID, unitID: ri.UnitID, qty: ri.Quantity / scale})
+		riID := ri.RecipeItemID
+		lines = append(lines, planLine{itemID: ri.ItemID, ingredientID: ri.IngredientID, unitID: ri.UnitID, qty: ri.Quantity / scale, recipeItemID: &riID})
 	}
-	return r.nutritionForLines(ctx, u, lines)
+	res, err := r.nutritionForLines(ctx, u, lines)
+	if err != nil {
+		return nil, err
+	}
+	// Line estimates aggregate at the per-serving-scaled quantities like
+	// everything else; rescale them to the whole-recipe line so the column
+	// a client builds sits next to the quantity the recipe is written in.
+	for _, e := range res.lineEstimates {
+		e.quantity *= scale
+		if e.calories != nil {
+			v := *e.calories * scale
+			e.calories = &v
+		}
+	}
+	return res, nil
 }
 
 // MealSlotNutrition returns nutrient totals for one meal-plan slot, after
@@ -326,7 +341,7 @@ func (r *Resolver) nutritionForLines(ctx context.Context, u currentuser.User, li
 		virtualID := -*l.ingredientID
 		if panel := directNutrients[*l.ingredientID]; len(panel) > 0 {
 			virtualIngredients[virtualID] = *l.ingredientID
-			itemLines = append(itemLines, planLine{itemID: &virtualID, unitID: l.unitID, qty: l.qty})
+			itemLines = append(itemLines, planLine{itemID: &virtualID, unitID: l.unitID, qty: l.qty, recipeItemID: l.recipeItemID})
 			continue
 		}
 		if l.itemID != nil {
@@ -347,7 +362,7 @@ func (r *Resolver) nutritionForLines(ctx context.Context, u currentuser.User, li
 			// row with no nutrients. Dropping it here would make a partly
 			// covered recipe look more complete than it is.
 			virtualIngredients[virtualID] = *l.ingredientID
-			itemLines = append(itemLines, planLine{itemID: &virtualID, unitID: l.unitID, qty: l.qty})
+			itemLines = append(itemLines, planLine{itemID: &virtualID, unitID: l.unitID, qty: l.qty, recipeItemID: l.recipeItemID})
 			continue
 		}
 		itemID := rep.ItemID
@@ -369,6 +384,7 @@ func (r *Resolver) nutritionForLines(ctx context.Context, u currentuser.User, li
 				gramUnitID = id
 			}
 		}
+		measureIndex := buildMeasureIndex(unitMeta)
 		for virtualID, ingredientID := range virtualIngredients {
 			for _, n := range directNutrients[ingredientID] {
 				nutrientsByItem[virtualID] = append(nutrientsByItem[virtualID], mealplan.NutrientBasis{
@@ -381,20 +397,52 @@ func (r *Resolver) nutritionForLines(ctx context.Context, u currentuser.User, li
 				})
 			}
 			meta := mealplan.NutritionItem{UnitID: gramUnitID, PortionGrams: map[string]float64{}}
+			var countWeights []float64
 			for _, portion := range directPortions[ingredientID] {
 				if portion.GramWeight == nil || *portion.GramWeight <= 0 {
 					continue
 				}
-				if meta.DefaultPortionGrams == nil {
-					v := *portion.GramWeight
-					meta.DefaultPortionGrams = &v
+				// The per-count fallback must be a count-like portion.
+				// Volume/weight rows — a mass-per-volume conversion —
+				// say nothing about the weight of one piece: eggs priced
+				// at the cup row count 243 g per egg (LEN-250). The
+				// measure hides in either the measure-unit field or the
+				// description text depending on the import generation,
+				// so classify both.
+				resolved, isUnit := matchMeasureUnit(measureIndex, portion.MeasureUnit)
+				if !isUnit {
+					resolved, isUnit = matchMeasureUnit(measureIndex, portion.Description)
+				}
+				if !isUnit || resolved.kind == "count" {
+					countWeights = append(countWeights, *portion.GramWeight)
 				}
 				if portion.MeasureUnit != "" {
-					meta.PortionGrams[strings.ToLower(portion.MeasureUnit)] = *portion.GramWeight
+					key := strings.ToLower(portion.MeasureUnit)
+					if mu, ok := matchMeasureUnit(measureIndex, portion.MeasureUnit); ok {
+						key = mu.canonical
+					}
+					meta.PortionGrams[key] = *portion.GramWeight
 				}
 				if portion.Description != "" {
 					meta.PortionGrams[strings.ToLower(portion.Description)] = *portion.GramWeight
+					// Descriptions like "cup, chopped" carry the measure
+					// in free text — key the canonical unit as well or
+					// volume lines never match these rows.
+					if mu, ok := matchMeasureUnit(measureIndex, portion.Description); ok {
+						if _, exists := meta.PortionGrams[mu.canonical]; !exists {
+							meta.PortionGrams[mu.canonical] = *portion.GramWeight
+						}
+					}
 				}
+			}
+			// The per-each fallback is the median count-portion weight,
+			// robust against garnish-size outliers (slices, skins) and
+			// bulk containers (jars, cans) alike — first-row ordering is
+			// arbitrary and prices eggs at a cup or onions at a slice.
+			if len(countWeights) > 0 {
+				slices.Sort(countWeights)
+				v := countWeights[len(countWeights)/2]
+				meta.DefaultPortionGrams = &v
 			}
 			itemMeta[virtualID] = meta
 		}
@@ -411,12 +459,7 @@ func (r *Resolver) nutritionForLines(ctx context.Context, u currentuser.User, li
 	// Resolve each unmeasurable line back to its display identity: the
 	// ingredient name when the line is ingredient-keyed (virtual negative
 	// IDs map back through virtualIngredients), else the catalog item name.
-	unmeasurable := make([]*unmeasurableLineResolver, 0, len(coverage.Unmeasurable))
-	for _, um := range coverage.Unmeasurable {
-		if um.LineIndex < 0 || um.LineIndex >= len(itemLines) {
-			continue
-		}
-		l := itemLines[um.LineIndex]
+	lineName := func(l planLine) string {
 		name := ""
 		if l.ingredientID != nil {
 			if in, ok := ingredients[*l.ingredientID]; ok {
@@ -437,14 +480,53 @@ func (r *Resolver) nutritionForLines(ctx context.Context, u currentuser.User, li
 		if name == "" {
 			name = "ingredient line"
 		}
+		return name
+	}
+	unmeasurable := make([]*unmeasurableLineResolver, 0, len(coverage.Unmeasurable))
+	for _, um := range coverage.Unmeasurable {
+		if um.LineIndex < 0 || um.LineIndex >= len(itemLines) {
+			continue
+		}
+		l := itemLines[um.LineIndex]
 		unmeasurable = append(unmeasurable, &unmeasurableLineResolver{
-			name:     name,
+			name:     lineName(l),
 			quantity: l.qty,
 			unit:     unitMeta[l.unitID].Name,
 			reason:   um.Reason,
 		})
 	}
-	return newNutritionTotalsResolver(totals, warnings, coverage, unmeasurable), nil
+
+	// Per-line calorie estimates (LEN-251): the same conversion machinery
+	// as the totals, broken down so clients can show which line carries
+	// the calories. Nil calories mean the line resisted conversion or has
+	// no calorie row — the unmeasurable entries explain the former.
+	estimates := make([]*nutritionLineEstimateResolver, 0, len(itemLines))
+	for i, l := range itemLines {
+		nl := nutritionLines[i]
+		var calories *float64
+		sum := 0.0
+		measured := false
+		for _, n := range nutrientsByItem[nl.ItemID] {
+			if !strings.EqualFold(n.Unit, "kcal") {
+				continue
+			}
+			if v, ok := mealplan.LineNutrientAmount(nl, n, itemMeta, unitMeta); ok {
+				sum += v
+				measured = true
+			}
+		}
+		if measured {
+			calories = &sum
+		}
+		estimates = append(estimates, &nutritionLineEstimateResolver{
+			recipeItemID: l.recipeItemID,
+			name:         lineName(l),
+			quantity:     l.qty,
+			unit:         unitMeta[l.unitID].Name,
+			calories:     calories,
+		})
+	}
+	return newNutritionTotalsResolver(totals, warnings, coverage, unmeasurable, estimates), nil
 }
 
 // planRecipes batch-loads the recipes and recipe items referenced by a
@@ -509,6 +591,59 @@ func (r *Resolver) representativeItemForIngredient(ctx context.Context, househol
 	return &items[0], nil
 }
 
+// measureResolution is a catalog unit resolved from free text: its
+// canonical lowercase name and its kind.
+type measureResolution struct {
+	canonical string
+	kind      string
+}
+
+// buildMeasureIndex indexes units by lowercase name AND abbreviation —
+// USDA portion rows key measures either way ("tbsp" vs "tablespoon").
+func buildMeasureIndex(unitMeta map[int64]mealplan.NutritionUnit) map[string]measureResolution {
+	idx := map[string]measureResolution{}
+	for _, un := range unitMeta {
+		res := measureResolution{canonical: strings.ToLower(un.Name), kind: un.Kind}
+		idx[strings.ToLower(un.Name)] = res
+		if un.Abbreviation != "" {
+			idx[strings.ToLower(un.Abbreviation)] = res
+		}
+	}
+	return idx
+}
+
+// matchMeasureUnit resolves a USDA measure string against the unit index:
+// exact match first, then the longest alias the string starts with at a
+// word boundary — descriptions key measures in free text ("cup, chopped",
+// "tbsp chopped", "fl oz").
+func matchMeasureUnit(idx map[string]measureResolution, s string) (measureResolution, bool) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" {
+		return measureResolution{}, false
+	}
+	if res, ok := idx[s]; ok {
+		return res, true
+	}
+	bestLen := 0
+	var bestRes measureResolution
+	for alias, res := range idx {
+		if len(alias) <= bestLen || len(s) <= len(alias) {
+			continue
+		}
+		if strings.HasPrefix(s, alias) {
+			next := s[len(alias)]
+			if next == ' ' || next == ',' || next == '(' {
+				bestLen = len(alias)
+				bestRes = res
+			}
+		}
+	}
+	if bestLen == 0 {
+		return measureResolution{}, false
+	}
+	return bestRes, true
+}
+
 // nutritionInputs batch-loads the nutrient rows, item metadata, and unit
 // factors the aggregation needs for the given expansion lines.
 func (r *Resolver) nutritionInputs(ctx context.Context, lines []planLine) (map[int64][]mealplan.NutrientBasis, map[int64]mealplan.NutritionItem, map[int64]mealplan.NutritionUnit, map[int64]string, error) {
@@ -557,7 +692,7 @@ func (r *Resolver) nutritionInputs(ctx context.Context, lines []planLine) (map[i
 	}
 	unitMeta := make(map[int64]mealplan.NutritionUnit, len(unitList))
 	for _, un := range unitList {
-		unitMeta[un.UnitID] = mealplan.NutritionUnit{Name: un.Name, Kind: un.Kind, ToBaseFactor: un.ToBaseFactor}
+		unitMeta[un.UnitID] = mealplan.NutritionUnit{Name: un.Name, Abbreviation: un.Abbreviation, Kind: un.Kind, ToBaseFactor: un.ToBaseFactor}
 	}
 	return nutrientsByItem, itemMeta, unitMeta, itemNames, nil
 }
@@ -1342,17 +1477,49 @@ func (r *nutritionCompletenessResolver) UnknownMassLineCount() int32 {
 // nutritionTotalsResolver resolves nutrient totals, conversion warnings,
 // and the coverage metadata that keeps partial data honest.
 type nutritionTotalsResolver struct {
-	entries      []*nutritionResolver
-	warnings     []string
-	completeness *nutritionCompletenessResolver
+	entries       []*nutritionResolver
+	warnings      []string
+	completeness  *nutritionCompletenessResolver
+	lineEstimates []*nutritionLineEstimateResolver
 }
 
-func newNutritionTotalsResolver(totals []mealplan.NutrientTotal, warnings []string, coverage mealplan.NutritionCoverage, unmeasurable []*unmeasurableLineResolver) *nutritionTotalsResolver {
+func newNutritionTotalsResolver(totals []mealplan.NutrientTotal, warnings []string, coverage mealplan.NutritionCoverage, unmeasurable []*unmeasurableLineResolver, estimates []*nutritionLineEstimateResolver) *nutritionTotalsResolver {
 	out := make([]*nutritionResolver, 0, len(totals))
 	for _, t := range totals {
 		out = append(out, &nutritionResolver{nutrition: nutrition{Name: t.Name, Unit: t.Unit, Amount: t.Amount}})
 	}
-	return &nutritionTotalsResolver{entries: out, warnings: warnings, completeness: &nutritionCompletenessResolver{coverage: coverage, unmeasurable: unmeasurable}}
+	return &nutritionTotalsResolver{entries: out, warnings: warnings, completeness: &nutritionCompletenessResolver{coverage: coverage, unmeasurable: unmeasurable}, lineEstimates: estimates}
+}
+
+// nutritionLineEstimateResolver resolves one consumed line's estimated
+// caloric contribution — nil calories when the line resisted conversion
+// or carries no calorie row.
+type nutritionLineEstimateResolver struct {
+	recipeItemID *int64
+	name         string
+	quantity     float64
+	unit         string
+	calories     *float64
+}
+
+func (r *nutritionLineEstimateResolver) RecipeItemID() *graphql.ID {
+	if r.recipeItemID == nil {
+		return nil
+	}
+	id := graphql.ID(strconv.FormatInt(*r.recipeItemID, 10))
+	return &id
+}
+
+func (r *nutritionLineEstimateResolver) Name() string       { return r.name }
+func (r *nutritionLineEstimateResolver) Quantity() float64  { return r.quantity }
+func (r *nutritionLineEstimateResolver) Unit() string       { return r.unit }
+func (r *nutritionLineEstimateResolver) Calories() *float64 { return r.calories }
+
+func (r *nutritionTotalsResolver) LineEstimates() []*nutritionLineEstimateResolver {
+	if r.lineEstimates == nil {
+		return []*nutritionLineEstimateResolver{}
+	}
+	return r.lineEstimates
 }
 
 // unmeasurableLineResolver resolves one ingredient line whose mass could

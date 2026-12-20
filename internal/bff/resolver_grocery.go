@@ -383,6 +383,9 @@ type planLine struct {
 	ingredientID *int64
 	unitID       int64
 	qty          float64
+	// recipeItemID joins the line back to its recipe line for per-line
+	// nutrition estimates; only RecipeNutrition populates it.
+	recipeItemID *int64
 }
 
 // lineKey identifies the thing a plan line contributes: the ingredient

@@ -423,10 +423,14 @@ func seedRecipe(t *testing.T, ctx context.Context, pool *pgxpool.Pool, name stri
 		VALUES ($1, $2, true, 'nutrition-test')
 		RETURNING recipe_id`, name, servings).Scan(&recipeID))
 	for i, line := range lines {
+		var itemID any
+		if line.itemID != 0 {
+			itemID = line.itemID
+		}
 		_, err := pool.Exec(ctx, `
 			INSERT INTO recipe.recipe_item (recipe_id, item_id, ingredient_id, quantity, unit_id, display_order)
 			VALUES ($1, $2, $3, $4, $5, $6)`,
-			recipeID, line.itemID, line.ingredientID, line.quantity, unitID(t, ctx, pool, line.unit), i)
+			recipeID, itemID, line.ingredientID, line.quantity, unitID(t, ctx, pool, line.unit), i)
 		require.NoError(t, err)
 	}
 	return recipeID
@@ -599,6 +603,254 @@ func TestRecipeNutritionCountUnitBridging(t *testing.T) {
 	assert.InDelta(t, 150, totalsAmount(res, "Calories"), 0.001)
 	assert.InDelta(t, 100, res.Completeness.CoveredMassGrams, 0.001)
 	assert.InDelta(t, 1, res.Completeness.Fraction, 0.0001)
+}
+
+// TestRecipeNutritionVolumePortionNotCountDefault reproduces LEN-250 bug 1:
+// eggs carry a cup portion (243 g) at seq 0 ahead of the count sizes. A
+// count line must not bridge through a volume portion — the default falls
+// to the first count-like portion row (large, 50 g) instead of pricing
+// each egg at 243 g.
+func TestRecipeNutritionVolumePortionNotCountDefault(t *testing.T) {
+	ctx := context.Background()
+	pool, err := testutil.SharedTestDB(t, ctx)
+	require.NoError(t, err)
+	h := setupNutritionHarness(t)
+
+	var eggsID int64
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT ingredient_id FROM inventory.ingredient WHERE name = 'eggs'`).Scan(&eggsID))
+	gramID := unitID(t, ctx, pool, "gram")
+	calID := nutrientTypeID(t, ctx, pool, "Calories")
+	_, err = pool.Exec(ctx, `
+		INSERT INTO inventory.ingredient_nutrient (ingredient_id, nutrient_id, amount, basis_quantity, basis_unit_id, fdc_id, created_by)
+		VALUES ($1, $2, 143, 100, $3, 900001, 'test')
+		ON CONFLICT (ingredient_id, nutrient_id) DO NOTHING`, eggsID, calID, gramID)
+	require.NoError(t, err)
+	// Production ordering: the cup row sits at seq 0 ahead of the sizes.
+	for _, p := range []struct {
+		seq     int
+		grams   float64
+		measure string
+	}{{0, 243, "cup"}, {1, 50, "large"}} {
+		_, err = pool.Exec(ctx, `
+			INSERT INTO inventory.ingredient_portion (ingredient_id, seq, amount, gram_weight, portion_description, measure_unit, fdc_id, created_by)
+			VALUES ($1, $2, 1, $3, $4, $4, 900001, 'test')
+			ON CONFLICT (ingredient_id, seq) DO NOTHING`, eggsID, p.seq, p.grams, p.measure)
+		require.NoError(t, err)
+	}
+
+	// Two eggs at the large size bridge to exactly the 100 g panel basis.
+	recipeID := seedRecipe(t, ctx, pool, "LEN250 Volume Default Recipe", 1, []seedRecipeLine{
+		{ingredientID: &eggsID, quantity: 2, unit: "each"},
+	})
+
+	res := h.recipeNutrition(t, recipeID)
+	assert.InDelta(t, 143, totalsAmount(res, "Calories"), 0.5,
+		"count lines must bridge through count-like portions, not the cup row")
+}
+
+// TestRecipeNutritionAbbreviatedMeasureUnitMatches reproduces LEN-250 bug 2:
+// USDA portion rows key measures by abbreviation ("tbsp") while recipe
+// lines use the full unit name ("tablespoon") — the rows must still match.
+func TestRecipeNutritionAbbreviatedMeasureUnitMatches(t *testing.T) {
+	ctx := context.Background()
+	pool, err := testutil.SharedTestDB(t, ctx)
+	require.NoError(t, err)
+	h := setupNutritionHarness(t)
+
+	var cinnamonID int64
+	require.NoError(t, pool.QueryRow(ctx, `
+		INSERT INTO inventory.ingredient (name, created_by)
+		VALUES ('ground cinnamon', 'test')
+		ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+		RETURNING ingredient_id`).Scan(&cinnamonID))
+	gramID := unitID(t, ctx, pool, "gram")
+	calID := nutrientTypeID(t, ctx, pool, "Calories")
+	_, err = pool.Exec(ctx, `
+		INSERT INTO inventory.ingredient_nutrient (ingredient_id, nutrient_id, amount, basis_quantity, basis_unit_id, fdc_id, created_by)
+		VALUES ($1, $2, 247, 100, $3, 900001, 'test')
+		ON CONFLICT (ingredient_id, nutrient_id) DO NOTHING`, cinnamonID, calID, gramID)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `
+		INSERT INTO inventory.ingredient_portion (ingredient_id, seq, amount, gram_weight, portion_description, measure_unit, fdc_id, created_by)
+		VALUES ($1, 1, 1, 7.8, 'tbsp', 'tbsp', 900001, 'test')
+		ON CONFLICT (ingredient_id, seq) DO NOTHING`, cinnamonID)
+	require.NoError(t, err)
+
+	// 2 tbsp cinnamon = 15.6 g at 247 kcal/100 g = 38.5 kcal.
+	recipeID := seedRecipe(t, ctx, pool, "LEN250 Tbsp Bridge Recipe", 1, []seedRecipeLine{
+		{ingredientID: &cinnamonID, quantity: 2, unit: "tablespoon"},
+	})
+
+	res := h.recipeNutrition(t, recipeID)
+	assert.InDelta(t, 38.5, totalsAmount(res, "Calories"), 0.5,
+		"abbreviated tbsp portions must match tablespoon lines")
+	assert.InDelta(t, 1, res.Completeness.Fraction, 0.0001,
+		"the line must be measurable, not silently dropped")
+}
+
+// TestRecipeNutritionLineEstimates proves the per-line breakdown
+// (LEN-251): estimates come back at whole-recipe quantities keyed by
+// recipe item id while the totals stay per-serving.
+// TestRecipeNutritionDescriptionKeyedPortions reproduces the deeper cut of
+// LEN-250 found in production data: older import generations key measures
+// in the portion DESCRIPTION with measure_unit empty — onion rows start
+// with "cup, chopped" (160 g). Count lines must skip volume-described
+// rows and land on the median count portion (medium, 110 g), while cup
+// lines must still match through the description's unit prefix.
+func TestRecipeNutritionDescriptionKeyedPortions(t *testing.T) {
+	ctx := context.Background()
+	pool, err := testutil.SharedTestDB(t, ctx)
+	require.NoError(t, err)
+	h := setupNutritionHarness(t)
+
+	var onionID int64
+	require.NoError(t, pool.QueryRow(ctx, `
+		INSERT INTO inventory.ingredient (name, created_by)
+		VALUES ('onion', 'test')
+		ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+		RETURNING ingredient_id`).Scan(&onionID))
+	gramID := unitID(t, ctx, pool, "gram")
+	calID := nutrientTypeID(t, ctx, pool, "Calories")
+	_, err = pool.Exec(ctx, `
+		INSERT INTO inventory.ingredient_nutrient (ingredient_id, nutrient_id, amount, basis_quantity, basis_unit_id, fdc_id, created_by)
+		VALUES ($1, $2, 40, 100, $3, 900001, 'test')
+		ON CONFLICT (ingredient_id, nutrient_id) DO NOTHING`, onionID, calID, gramID)
+	require.NoError(t, err)
+	// Production shapes: empty measure_unit, the measure lives in the
+	// description — volume rows interleaved with count sizes.
+	for _, p := range []struct {
+		seq   int
+		grams float64
+		desc  string
+	}{{0, 160, "cup, chopped"}, {1, 14, `slice, medium (1/8" thick)`}, {2, 110, `medium (2-1/2" dia)`}, {3, 150, "large"}} {
+		_, err = pool.Exec(ctx, `
+			INSERT INTO inventory.ingredient_portion (ingredient_id, seq, amount, gram_weight, portion_description, measure_unit, fdc_id, created_by)
+			VALUES ($1, $2, 1, $3, $4, '', 900001, 'test')
+			ON CONFLICT (ingredient_id, seq) DO NOTHING`, onionID, p.seq, p.grams, p.desc)
+		require.NoError(t, err)
+	}
+
+	// 1 each onion: volume-described rows excluded, median of the count
+	// sizes (14, 110, 150) is 110 g — the medium onion, not the cup and
+	// not the slice. 110 g at 40 kcal/100 g = 44 kcal.
+	eachRecipe := seedRecipe(t, ctx, pool, "LEN250 Each Onion Recipe", 1, []seedRecipeLine{
+		{ingredientID: &onionID, quantity: 1, unit: "each"},
+	})
+	res := h.recipeNutrition(t, eachRecipe)
+	assert.InDelta(t, 44, totalsAmount(res, "Calories"), 0.5,
+		"count lines must fall back to the median count portion, not the cup row")
+
+	// 1 cup onion: the description-prefix key matches the cup unit at the
+	// cup row's own 160 g — 64 kcal.
+	cupRecipe := seedRecipe(t, ctx, pool, "LEN250 Cup Onion Recipe", 1, []seedRecipeLine{
+		{ingredientID: &onionID, quantity: 1, unit: "cup"},
+	})
+	res = h.recipeNutrition(t, cupRecipe)
+	assert.InDelta(t, 64, totalsAmount(res, "Calories"), 0.5,
+		"volume lines must match description-keyed measure rows")
+}
+
+func TestRecipeNutritionLineEstimates(t *testing.T) {
+	ctx := context.Background()
+	pool, err := testutil.SharedTestDB(t, ctx)
+	require.NoError(t, err)
+	h := setupNutritionHarness(t)
+
+	var eggsID, breadID int64
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT ingredient_id FROM inventory.ingredient WHERE name = 'eggs'`).Scan(&eggsID))
+	require.NoError(t, pool.QueryRow(ctx, `
+		INSERT INTO inventory.ingredient (name, created_by)
+		VALUES ('bread', 'test')
+		ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+		RETURNING ingredient_id`).Scan(&breadID))
+	gramID := unitID(t, ctx, pool, "gram")
+	calID := nutrientTypeID(t, ctx, pool, "Calories")
+	for _, row := range []struct {
+		ingredientID int64
+		amount       float64
+	}{{eggsID, 143}, {breadID, 263}} {
+		_, err = pool.Exec(ctx, `
+			INSERT INTO inventory.ingredient_nutrient (ingredient_id, nutrient_id, amount, basis_quantity, basis_unit_id, fdc_id, created_by)
+			VALUES ($1, $2, $3, 100, $4, 900001, 'test')
+			ON CONFLICT (ingredient_id, nutrient_id) DO NOTHING`, row.ingredientID, calID, row.amount, gramID)
+		require.NoError(t, err)
+	}
+	for _, p := range []struct {
+		seq     int
+		grams   float64
+		measure string
+	}{{0, 243, "cup"}, {1, 50, "large"}} {
+		_, err = pool.Exec(ctx, `
+			INSERT INTO inventory.ingredient_portion (ingredient_id, seq, amount, gram_weight, portion_description, measure_unit, fdc_id, created_by)
+			VALUES ($1, $2, 1, $3, $4, $4, 900001, 'test')
+			ON CONFLICT (ingredient_id, seq) DO NOTHING`, eggsID, p.seq, p.grams, p.measure)
+		require.NoError(t, err)
+	}
+
+	// Eight servings of french toast casserole: 1 lb bread + 9 eggs.
+	recipeID := seedRecipe(t, ctx, pool, "LEN251 Line Estimate Casserole", 8, []seedRecipeLine{
+		{ingredientID: &breadID, quantity: 1, unit: "pound"},
+		{ingredientID: &eggsID, quantity: 9, unit: "each"},
+	})
+
+	status, gr := doGraphQL(t, h.srv, h.tok,
+		`query RecipeNutrition($id: ID!) { recipeNutrition(recipeId: $id) {
+			entries { name unit amount }
+			lineEstimates { recipeItemId name quantity unit calories }
+		} }`,
+		map[string]any{"id": strconv.FormatInt(recipeID, 10)})
+	require.Equal(t, http.StatusOK, status)
+	require.Empty(t, gr.Errors, "recipe nutrition query errors")
+	var out struct {
+		RecipeNutrition struct {
+			Entries []struct {
+				Name   string  `json:"name"`
+				Amount float64 `json:"amount"`
+			} `json:"entries"`
+			LineEstimates []struct {
+				RecipeItemID *string  `json:"recipeItemId"`
+				Name         string   `json:"name"`
+				Quantity     float64  `json:"quantity"`
+				Unit         string   `json:"unit"`
+				Calories     *float64 `json:"calories"`
+			} `json:"lineEstimates"`
+		} `json:"recipeNutrition"`
+	}
+	decodeData(t, gr.Data, &out)
+
+	require.Len(t, out.RecipeNutrition.LineEstimates, 2)
+	byName := map[string]struct {
+		RecipeItemID *string  `json:"recipeItemId"`
+		Name         string   `json:"name"`
+		Quantity     float64  `json:"quantity"`
+		Unit         string   `json:"unit"`
+		Calories     *float64 `json:"calories"`
+	}{}
+	for _, e := range out.RecipeNutrition.LineEstimates {
+		byName[e.Name] = e
+	}
+	bread, ok := byName["bread"]
+	require.True(t, ok, "bread estimate present")
+	require.NotNil(t, bread.Calories)
+	assert.InDelta(t, 1193, *bread.Calories, 2, "whole-line bread: 453.6 g at 263/100g")
+	assert.InDelta(t, 1, bread.Quantity, 0.0001, "estimate quantity is whole-line, not per-serving")
+	assert.Equal(t, "pound", bread.Unit)
+	require.NotNil(t, bread.RecipeItemID, "estimates join back to recipe lines")
+
+	eggs, ok := byName["eggs"]
+	require.True(t, ok, "eggs estimate present")
+	require.NotNil(t, eggs.Calories)
+	assert.InDelta(t, 643.5, *eggs.Calories, 1, "9 large eggs at 50 g each, not the cup row")
+	assert.InDelta(t, 9, eggs.Quantity, 0.0001)
+
+	// Totals stay per-serving: (1192.9 + 643.5) / 8 = 229.6.
+	for _, e := range out.RecipeNutrition.Entries {
+		if e.Name == "Calories" {
+			assert.InDelta(t, 229.6, e.Amount, 1, "totals remain per-serving")
+		}
+	}
 }
 
 func TestRecipeNutritionIngredientPanelWinsOverPreferredItem(t *testing.T) {

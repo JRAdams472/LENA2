@@ -734,6 +734,7 @@ export default function ItemsPage() {
               unmeasurableLines: [],
             },
             warnings: [],
+            lineEstimates: [],
           }
         }
         isLoading={nutritionItem !== null && itemNutritionQuery.isLoading}

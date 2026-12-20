@@ -563,11 +563,6 @@ describe("recipe detail page", () => {
     renderPage(<RecipeDetailPage />);
     await waitFor(() => expect(screen.getByText("Pasta")).toBeInTheDocument());
 
-    // No nutrition fetch until the dialog is opened.
-    expect(getBodies().some((b) => b.query.includes("recipeNutrition"))).toBe(
-      false,
-    );
-
     fireEvent.click(screen.getByRole("button", { name: /nutrition/i }));
     await waitFor(() =>
       expect(screen.getByTestId("nutrition-panel-calories")).toHaveTextContent(
@@ -581,6 +576,71 @@ describe("recipe detail page", () => {
           b.query.includes("recipeNutrition") && b.variables.recipeId === "1",
       ),
     ).toBe(true);
+  });
+
+  it("shows per-line calorie estimates in the ingredients table", async () => {
+    const withItems = {
+      ...recipe,
+      items: [
+        {
+          id: "101",
+          item: null,
+          ingredient: { id: "11", name: "eggs" },
+          quantity: 9,
+          unit: "each",
+          section: null,
+          displayOrder: 0,
+          notes: null,
+          isOptional: false,
+          deltaKind: null,
+        },
+        {
+          id: "102",
+          item: null,
+          ingredient: { id: "12", name: "mystery powder" },
+          quantity: 2,
+          unit: "cup",
+          section: null,
+          displayOrder: 1,
+          notes: null,
+          isOptional: false,
+          deltaKind: null,
+        },
+      ],
+    };
+    mockFetch.mockImplementation((_, init) => {
+      const body = JSON.parse((init as RequestInit).body as string);
+      if (body.query.includes("recipeNutrition")) {
+        return Promise.resolve(
+          gql({
+            recipeNutrition: {
+              ...recipeNutrition,
+              lineEstimates: [
+                {
+                  recipeItemId: "101",
+                  name: "eggs",
+                  quantity: 9,
+                  unit: "each",
+                  calories: 648,
+                },
+              ],
+            },
+          }),
+        );
+      }
+      if (body.query.includes("recipeCategoryGroups")) {
+        return Promise.resolve(gql(categoryGroups));
+      }
+      return Promise.resolve(gql({ recipe: withItems }));
+    });
+    renderPage(<RecipeDetailPage />);
+    await waitFor(() => expect(screen.getByText("eggs")).toBeInTheDocument());
+    expect(screen.getByText("Est. kcal")).toBeInTheDocument();
+    // The eggs line carries its estimate; the unmeasured line shows a dash.
+    const eggRow = screen.getByText("eggs").closest("tr")!;
+    expect(within(eggRow).getByText("648")).toBeInTheDocument();
+    const mysteryRow = screen.getByText("mystery powder").closest("tr")!;
+    expect(within(mysteryRow).getByText("—")).toBeInTheDocument();
   });
 
   it("adds a step at the end by default", async () => {
