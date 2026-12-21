@@ -36,7 +36,7 @@ services:
         condition: service_started
 
   seq:
-    image: datalust/seq:2026.2.17886@sha256:64ade58f3f5e4100f6ee6b0b7374460985193204a132c24063a3d00a99fa980e
+    image: datalust/seq:2026.2.17959@sha256:5203348922f57af4b7e69a32b72dc6b3e154a3d6865eff81439abaab3bbe1a62
     # Observability net only — Seq cannot reach the database tier.
     networks:
       - observability
