@@ -367,6 +367,8 @@ describe("api client: recipes", () => {
             ingredientId: null,
             quantity: 2,
             unit: "cup",
+            section: null,
+            displayOrder: 1,
             notes: "sifted",
             isOptional: false,
           },
@@ -460,6 +462,8 @@ describe("api client: recipes", () => {
       ingredientId: null,
       quantity: 1,
       unit: "ea",
+      section: null,
+      displayOrder: 2,
       notes: null,
       isOptional: true,
     });

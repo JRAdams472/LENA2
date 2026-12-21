@@ -370,6 +370,16 @@ type RecipeWriter interface {
 	RejectRecipe(ctx context.Context, recipeID, adminUserID int64, reason, by string) error
 	ListPendingRecipes(ctx context.Context, limit, offset int32) ([]recipe.Recipe, error)
 	CountPendingRecipes(ctx context.Context) (int64, error)
+	// Edit proposals (LEN-258): members propose upstream fixes to public
+	// recipes; approval applies the payload to the canonical recipe.
+	CreateEditProposal(ctx context.Context, recipeID, householdID, userID int64, note string, payload recipe.EditProposalPayload) (recipe.EditProposal, error)
+	GetEditProposalByID(ctx context.Context, proposalID int64) (recipe.EditProposal, error)
+	ListPendingEditProposals(ctx context.Context) ([]recipe.EditProposal, error)
+	ListEditProposalsByUser(ctx context.Context, userID int64) ([]recipe.EditProposal, error)
+	ListPendingEditProposalsForRecipe(ctx context.Context, recipeID int64) ([]recipe.EditProposal, error)
+	RescindEditProposal(ctx context.Context, proposalID, userID int64) error
+	ApproveEditProposal(ctx context.Context, proposalID, adminUserID int64) error
+	RejectEditProposal(ctx context.Context, proposalID, adminUserID int64, reason string) error
 	SetRecipeCategories(ctx context.Context, recipeID int64, categoryIDs []int64, by string) error
 	CreateCategoryGroup(ctx context.Context, arg recipe.CategoryGroup, by string) (recipe.CategoryGroup, error)
 	UpdateCategoryGroup(ctx context.Context, groupID int64, arg recipe.CategoryGroup, by string) (recipe.CategoryGroup, error)

@@ -151,6 +151,9 @@ func TestBFF_Integration(t *testing.T) {
 	t.Run("recipe submission pipeline", func(t *testing.T) {
 		runRecipeSubmissionTests(t, srv, issuer)
 	})
+	t.Run("recipe edit proposals", func(t *testing.T) {
+		runEditProposalTests(t, srv, issuer)
+	})
 	t.Run("disclaimer gate", func(t *testing.T) {
 		runDisclaimerTests(t, srv, issuer, pool)
 	})

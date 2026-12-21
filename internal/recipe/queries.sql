@@ -576,3 +576,70 @@ FROM recipe.recipe_delta_event
 WHERE recipe_id = $1 AND household_id = $2
 ORDER BY created_at DESC, recipe_delta_event_id DESC
 LIMIT $3;
+
+-- name: CreateEditProposal :one
+-- A member's proposed upstream fix for a public recipe (LEN-258). The
+-- payload snapshots the full proposed content as JSONB, validated at
+-- proposal time and applied verbatim on approval.
+INSERT INTO recipe.edit_proposal (recipe_id, household_id, proposed_by_user_id, note, payload)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING *;
+
+-- name: GetEditProposalByID :one
+SELECT *
+FROM recipe.edit_proposal
+WHERE proposal_id = $1;
+
+-- name: ListPendingEditProposals :many
+-- The admin review queue, oldest first.
+SELECT *
+FROM recipe.edit_proposal
+WHERE status = 'pending'
+ORDER BY created_at ASC, proposal_id ASC;
+
+-- name: ListEditProposalsByUser :many
+-- A member's own proposal history, newest first.
+SELECT *
+FROM recipe.edit_proposal
+WHERE proposed_by_user_id = $1
+ORDER BY created_at DESC, proposal_id DESC;
+
+-- name: ListPendingEditProposalsForRecipe :many
+-- Proposals awaiting review on one canonical recipe — surfaced on the
+-- recipe's detail page for admins.
+SELECT *
+FROM recipe.edit_proposal
+WHERE recipe_id = $1
+  AND status = 'pending'
+ORDER BY created_at ASC, proposal_id ASC;
+
+-- name: RescindEditProposal :execrows
+-- The proposer pulls their proposal back before an admin decides. Scoped
+-- to the proposer so one member can never rescind another's.
+UPDATE recipe.edit_proposal
+SET status = 'rescinded',
+    updated_at = now()
+WHERE proposal_id = sqlc.arg(proposal_id)
+  AND proposed_by_user_id = sqlc.arg(proposed_by_user_id)
+  AND status = 'pending';
+
+-- name: ApproveEditProposal :execrows
+-- Marks the proposal approved; applying the payload to the canonical
+-- recipe happens in the same transaction through the service layer.
+UPDATE recipe.edit_proposal
+SET status = 'approved',
+    reviewed_by_user_id = sqlc.arg(reviewed_by_user_id),
+    reviewed_at = now(),
+    updated_at = now()
+WHERE proposal_id = sqlc.arg(proposal_id)
+  AND status = 'pending';
+
+-- name: RejectEditProposal :execrows
+UPDATE recipe.edit_proposal
+SET status = 'rejected',
+    rejection_reason = sqlc.arg(rejection_reason),
+    reviewed_by_user_id = sqlc.arg(reviewed_by_user_id),
+    reviewed_at = now(),
+    updated_at = now()
+WHERE proposal_id = sqlc.arg(proposal_id)
+  AND status = 'pending';

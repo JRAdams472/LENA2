@@ -17,6 +17,9 @@ type Querier interface {
 	AddRecipeCategories(ctx context.Context, arg AddRecipeCategoriesParams) error
 	AddRecipeItem(ctx context.Context, arg AddRecipeItemParams) error
 	AddRecipeStep(ctx context.Context, arg AddRecipeStepParams) (RecipeRecipeStep, error)
+	// Marks the proposal approved; applying the payload to the canonical
+	// recipe happens in the same transaction through the service layer.
+	ApproveEditProposal(ctx context.Context, arg ApproveEditProposalParams) (int64, error)
 	// In-place conversion: the row keeps its identity (and therefore every meal
 	// slot, event copy, and grocery reference) while becoming public canonical.
 	// The public-name unique index rejects collisions — the admin renames first.
@@ -35,6 +38,10 @@ type Querier interface {
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (RecipeCategory, error)
 	// ---------- recipe categories (0035) ----------
 	CreateCategoryGroup(ctx context.Context, arg CreateCategoryGroupParams) (RecipeCategoryGroup, error)
+	// A member's proposed upstream fix for a public recipe (LEN-258). The
+	// payload snapshots the full proposed content as JSONB, validated at
+	// proposal time and applied verbatim on approval.
+	CreateEditProposal(ctx context.Context, arg CreateEditProposalParams) (RecipeEditProposal, error)
 	CreateRecipe(ctx context.Context, arg CreateRecipeParams) (RecipeRecipe, error)
 	DeleteCategory(ctx context.Context, categoryID int64) (int64, error)
 	DeleteCategoryGroup(ctx context.Context, categoryGroupID int64) (int64, error)
@@ -48,6 +55,7 @@ type Querier interface {
 	DeleteRecipeSteps(ctx context.Context, recipeID int64) error
 	GetCategoryByID(ctx context.Context, categoryID int64) (RecipeCategory, error)
 	GetCategoryGroupByID(ctx context.Context, categoryGroupID int64) (RecipeCategoryGroup, error)
+	GetEditProposalByID(ctx context.Context, proposalID int64) (RecipeEditProposal, error)
 	GetRecipeByID(ctx context.Context, recipeID int64) (RecipeRecipe, error)
 	// The household's delta for a recipe, or no row.
 	GetRecipeDelta(ctx context.Context, arg GetRecipeDeltaParams) (RecipeRecipeDeltum, error)
@@ -68,9 +76,16 @@ type Querier interface {
 	ListDeltaEvents(ctx context.Context, arg ListDeltaEventsParams) ([]RecipeRecipeDeltaEvent, error)
 	ListDeltaItemsByDeltas(ctx context.Context, dollar_1 []int64) ([]RecipeRecipeDeltaItem, error)
 	ListDeltaStepsByDeltas(ctx context.Context, dollar_1 []int64) ([]RecipeRecipeDeltaStep, error)
+	// A member's own proposal history, newest first.
+	ListEditProposalsByUser(ctx context.Context, proposedByUserID int64) ([]RecipeEditProposal, error)
 	// Active recipes whose embedding is missing or was built by another model —
 	// the backfill sweep's work set.
 	ListEmbeddingCandidates(ctx context.Context, arg ListEmbeddingCandidatesParams) ([]int64, error)
+	// The admin review queue, oldest first.
+	ListPendingEditProposals(ctx context.Context) ([]RecipeEditProposal, error)
+	// Proposals awaiting review on one canonical recipe — surfaced on the
+	// recipe's detail page for admins.
+	ListPendingEditProposalsForRecipe(ctx context.Context, recipeID int64) ([]RecipeEditProposal, error)
 	// The admin review queue: oldest submissions first.
 	ListPendingRecipes(ctx context.Context, arg ListPendingRecipesParams) ([]RecipeRecipe, error)
 	// The household's deltas across a set of recipes — the batch load behind
@@ -89,6 +104,7 @@ type Querier interface {
 	// household's rows. A zero household id never matches a real household,
 	// so callers without one see public only.
 	ListRecipes(ctx context.Context, arg ListRecipesParams) ([]RecipeRecipe, error)
+	RejectEditProposal(ctx context.Context, arg RejectEditProposalParams) (int64, error)
 	// Rejection returns the recipe to the household with a reason; the row stays
 	// household-visible and editable so the member can fix and resubmit.
 	RejectRecipe(ctx context.Context, arg RejectRecipeParams) (int64, error)
@@ -97,6 +113,9 @@ type Querier interface {
 	// re-inserts the desired set in the same transaction.
 	ReplaceDeltaItems(ctx context.Context, recipeDeltaID int64) error
 	ReplaceDeltaSteps(ctx context.Context, recipeDeltaID int64) error
+	// The proposer pulls their proposal back before an admin decides. Scoped
+	// to the proposer so one member can never rescind another's.
+	RescindEditProposal(ctx context.Context, arg RescindEditProposalParams) (int64, error)
 	// The owning household pulls its submission back out of the queue before an
 	// admin decides; the recipe returns to plain private.
 	RescindRecipeSubmission(ctx context.Context, arg RescindRecipeSubmissionParams) (int64, error)

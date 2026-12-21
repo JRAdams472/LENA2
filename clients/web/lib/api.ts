@@ -21,6 +21,7 @@ import {
   NutritionEntry,
   NutritionTotals,
   Recipe,
+  RecipeEditProposal,
   RecipeItem,
   RecipeStep,
   RecipeDelta,
@@ -4750,6 +4751,56 @@ export const api = {
     return toRecipe(data.rejectRecipe);
   },
 
+  // Edit proposals (LEN-258): members propose upstream fixes to public
+  // recipes; the payload carries the full intended content.
+  proposeRecipeEdit: async (
+    recipeId: number,
+    recipe: Partial<Recipe>,
+    note: string,
+  ): Promise<RecipeEditProposal> => {
+    const data = await request<{ proposeRecipeEdit: GqlEditProposal }>(
+      `mutation ($recipeId: ID!, $input: CreateRecipeInput!, $note: String) { proposeRecipeEdit(recipeId: $recipeId, input: $input, note: $note) { ${EDIT_PROPOSAL_FIELDS} } }`,
+      { recipeId: String(recipeId), input: toRecipeInput(recipe), note },
+    );
+    return toEditProposal(data.proposeRecipeEdit);
+  },
+  rescindRecipeEditProposal: async (id: number): Promise<RecipeEditProposal> => {
+    const data = await request<{ rescindRecipeEditProposal: GqlEditProposal }>(
+      `mutation ($id: ID!) { rescindRecipeEditProposal(id: $id) { ${EDIT_PROPOSAL_FIELDS} } }`,
+      { id: String(id) });
+    return toEditProposal(data.rescindRecipeEditProposal);
+  },
+  approveRecipeEditProposal: async (id: number): Promise<RecipeEditProposal> => {
+    const data = await request<{ approveRecipeEditProposal: GqlEditProposal }>(
+      `mutation ($id: ID!) { approveRecipeEditProposal(id: $id) { ${EDIT_PROPOSAL_FIELDS} } }`,
+      { id: String(id) });
+    return toEditProposal(data.approveRecipeEditProposal);
+  },
+  rejectRecipeEditProposal: async (id: number, reason: string): Promise<RecipeEditProposal> => {
+    const data = await request<{ rejectRecipeEditProposal: GqlEditProposal }>(
+      `mutation ($id: ID!, $reason: String!) { rejectRecipeEditProposal(id: $id, reason: $reason) { ${EDIT_PROPOSAL_FIELDS} } }`,
+      { id: String(id), reason });
+    return toEditProposal(data.rejectRecipeEditProposal);
+  },
+  getPendingRecipeEditProposals: async (): Promise<RecipeEditProposal[]> => {
+    const data = await request<{ pendingRecipeEditProposals: GqlEditProposal[] }>(
+      `query { pendingRecipeEditProposals { ${EDIT_PROPOSAL_FIELDS} } }`,
+    );
+    return (data.pendingRecipeEditProposals ?? []).map(toEditProposal);
+  },
+  getMyRecipeEditProposals: async (): Promise<RecipeEditProposal[]> => {
+    const data = await request<{ myRecipeEditProposals: GqlEditProposal[] }>(
+      `query { myRecipeEditProposals { ${EDIT_PROPOSAL_FIELDS} } }`,
+    );
+    return (data.myRecipeEditProposals ?? []).map(toEditProposal);
+  },
+  getRecipeEditProposalsForRecipe: async (recipeId: number): Promise<RecipeEditProposal[]> => {
+    const data = await request<{ recipeEditProposalsForRecipe: GqlEditProposal[] }>(
+      `query ($recipeId: ID!) { recipeEditProposalsForRecipe(recipeId: $recipeId) { ${EDIT_PROPOSAL_FIELDS} } }`,
+      { recipeId: String(recipeId) });
+    return (data.recipeEditProposalsForRecipe ?? []).map(toEditProposal);
+  },
+
 
   rejectRecipeImport: async (id: number): Promise<RecipeImport> => {
     const data = await request<{ rejectRecipeImport: GqlRecipeImport }>(
@@ -6054,6 +6105,8 @@ interface RecipeInputShape {
     ingredientId: string | null;
     quantity: number;
     unit: string;
+    section?: string | null;
+    displayOrder?: number;
     notes: string | null;
     isOptional: boolean;
   }[];
@@ -6085,6 +6138,87 @@ function toStepInput(
   };
 }
 
+const EDIT_PROPOSAL_FIELDS = `
+  id status note proposedByUserId createdAt rejectionReason
+  name description servings prepTimeMinutes cookTimeMinutes
+  recipe { id name }
+  items { itemId ingredientId displayName quantity unitName section displayOrder notes isOptional }
+  steps { stepNumber instruction durationMinutes stepType isPassive dependsOnStepNumber appliance }
+`;
+
+interface GqlEditProposal {
+  id: string;
+  status: string;
+  note: string;
+  proposedByUserId: string;
+  createdAt: string;
+  rejectionReason: string | null;
+  name: string;
+  description: string | null;
+  servings: number | null;
+  prepTimeMinutes: number | null;
+  cookTimeMinutes: number | null;
+  recipe: { id: string; name: string };
+  items: {
+    itemId: string | null;
+    ingredientId: string | null;
+    displayName: string;
+    quantity: number;
+    unitName: string;
+    section: string | null;
+    displayOrder: number;
+    notes: string | null;
+    isOptional: boolean;
+  }[];
+  steps: {
+    stepNumber: number;
+    instruction: string;
+    durationMinutes: number | null;
+    stepType: string | null;
+    isPassive: boolean;
+    dependsOnStepNumber: number | null;
+    appliance: string | null;
+  }[];
+}
+
+function toEditProposal(g: GqlEditProposal): RecipeEditProposal {
+  return {
+    id: Number(g.id),
+    recipeId: Number(g.recipe.id),
+    recipeName: g.recipe.name,
+    status: g.status,
+    note: g.note,
+    proposedByUserId: Number(g.proposedByUserId),
+    createdAt: g.createdAt,
+    rejectionReason: g.rejectionReason,
+    name: g.name,
+    description: g.description,
+    servings: g.servings,
+    prepTimeMinutes: g.prepTimeMinutes,
+    cookTimeMinutes: g.cookTimeMinutes,
+    items: (g.items ?? []).map((i) => ({
+      itemId: i.itemId != null ? Number(i.itemId) : null,
+      ingredientId: i.ingredientId != null ? Number(i.ingredientId) : null,
+      displayName: i.displayName,
+      quantity: i.quantity,
+      unitName: i.unitName,
+      section: i.section,
+      displayOrder: i.displayOrder,
+      notes: i.notes,
+      isOptional: i.isOptional,
+    })),
+    steps: (g.steps ?? []).map((st) => ({
+      stepNumber: st.stepNumber,
+      instruction: st.instruction,
+      durationMinutes: st.durationMinutes,
+      stepType: st.stepType,
+      isPassive: st.isPassive,
+      dependsOnStepNumber: st.dependsOnStepNumber,
+      appliance: st.appliance,
+    })),
+  };
+}
+
 function toRecipeInput(recipe: Partial<Recipe>): RecipeInputShape {
   return {
     name: recipe.recipeName ?? "",
@@ -6095,11 +6229,13 @@ function toRecipeInput(recipe: Partial<Recipe>): RecipeInputShape {
     categoryIds: recipe.categories
       ? recipe.categories.map((c) => String(c.categoryID))
       : null,
-    items: (recipe.recipeItems ?? []).map((i) => ({
+    items: (recipe.recipeItems ?? []).map((i, idx) => ({
       itemId: i.itemID != null ? String(i.itemID) : null,
       ingredientId: i.ingredientID != null ? String(i.ingredientID) : null,
       quantity: i.quantity,
       unit: i.unitOfMeasure ?? "",
+      section: i.section ?? null,
+      displayOrder: i.displayOrder ?? idx + 1,
       notes: i.notes ?? null,
       isOptional: i.isOptional,
     })),

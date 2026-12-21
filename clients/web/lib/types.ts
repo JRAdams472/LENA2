@@ -504,6 +504,49 @@ export interface RecipeCategoryGroup {
   categories: RecipeCategory[];
 }
 
+// Member edit proposals on public recipes (LEN-258). The payload fields
+// carry the full intended post-approval content; display names are
+// denormalized snapshots for review rendering.
+export interface RecipeEditProposalItem {
+  itemId: number | null;
+  ingredientId: number | null;
+  displayName: string;
+  quantity: number;
+  unitName: string;
+  section: string | null;
+  displayOrder: number;
+  notes: string | null;
+  isOptional: boolean;
+}
+
+export interface RecipeEditProposalStep {
+  stepNumber: number;
+  instruction: string;
+  durationMinutes: number | null;
+  stepType: string | null;
+  isPassive: boolean;
+  dependsOnStepNumber: number | null;
+  appliance: string | null;
+}
+
+export interface RecipeEditProposal {
+  id: number;
+  recipeId: number;
+  recipeName: string;
+  status: string;
+  note: string;
+  proposedByUserId: number;
+  createdAt: string;
+  rejectionReason: string | null;
+  name: string;
+  description: string | null;
+  servings: number | null;
+  prepTimeMinutes: number | null;
+  cookTimeMinutes: number | null;
+  items: RecipeEditProposalItem[];
+  steps: RecipeEditProposalStep[];
+}
+
 export interface RecipeItem {
   recipeID: number;
   // Canonical recipe_item identity — household delta rows anchor on it.

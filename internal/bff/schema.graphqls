@@ -117,6 +117,14 @@ type Query {
   # The admin review queue for member-submitted recipes (LEN-256): household
   # recipes in pending status, oldest submissions first.
   pendingRecipes(page: Int = 1, pageSize: Int = 25): RecipePage! @admin
+  # Admin review queue for member edit proposals on public recipes
+  # (LEN-258), oldest first.
+  pendingRecipeEditProposals: [RecipeEditProposal!]! @admin
+  # The caller's own edit-proposal history, newest first.
+  myRecipeEditProposals: [RecipeEditProposal!]!
+  # Pending proposals targeting one canonical recipe — the review section
+  # on the recipe's detail page. Admin-only.
+  recipeEditProposalsForRecipe(recipeId: ID!): [RecipeEditProposal!]! @admin
   frequentItems(limit: Int = 10): [Item!]!
   # Import-on-pick (LEN-199): unactivated FDC staging rows offered in
   # pickers with composed display names. Picking one materializes the
@@ -410,6 +418,15 @@ type Mutation {
   rescindRecipeSubmission(id: ID!): Recipe!
   approveRecipe(id: ID!): Recipe! @admin
   rejectRecipe(id: ID!, reason: String!): Recipe! @admin
+  # Edit proposals (LEN-258): any member can propose an upstream fix to a
+  # public recipe — the proposal snapshots the full intended content and
+  # waits in the admin review queue. Approval applies the payload to the
+  # canonical recipe in place; rejection returns it with feedback. The
+  # proposer can rescind while pending.
+  proposeRecipeEdit(recipeId: ID!, input: CreateRecipeInput!, note: String): RecipeEditProposal!
+  rescindRecipeEditProposal(id: ID!): RecipeEditProposal!
+  approveRecipeEditProposal(id: ID!): RecipeEditProposal! @admin
+  rejectRecipeEditProposal(id: ID!, reason: String!): RecipeEditProposal! @admin
   setRecipeFavorite(recipeId: ID!, isFavorite: Boolean!): Boolean!
   rateRecipe(recipeId: ID!, rating: Int!): Recipe!
   # Removes the caller's rating entirely (un-rate); idempotent — clearing
@@ -694,6 +711,8 @@ enum NotificationKind {
   ACCESS_REQUESTED
   RECIPE_APPROVED
   RECIPE_REJECTED
+  RECIPE_PROPOSAL_APPROVED
+  RECIPE_PROPOSAL_REJECTED
 }
 
 # Restricted user projection for household flows — intentionally omits
@@ -1056,6 +1075,58 @@ type RecipeRecommendation {
   recipe: Recipe!
   reason: RecommendationReason!
   score: Float!
+}
+
+
+# Where a member's edit proposal sits in the review lifecycle (LEN-258).
+enum RecipeEditProposalStatus {
+  pending
+  approved
+  rejected
+  rescinded
+}
+
+# One proposed ingredient line — ids are authoritative for the apply;
+# displayName/unitName are denormalized snapshots for review rendering.
+type RecipeEditProposalItem {
+  itemId: ID
+  ingredientId: ID
+  displayName: String!
+  quantity: Float!
+  unitName: String!
+  section: String
+  displayOrder: Int!
+  notes: String
+  isOptional: Boolean!
+}
+
+type RecipeEditProposalStep {
+  stepNumber: Int!
+  instruction: String!
+  durationMinutes: Int
+  stepType: String
+  isPassive: Boolean!
+  dependsOnStepNumber: Int
+  appliance: String
+}
+
+# A member's proposed upstream fix for a public recipe (LEN-258). The
+# payload fields carry the full intended post-approval content.
+type RecipeEditProposal {
+  id: ID!
+  recipe: Recipe!
+  status: RecipeEditProposalStatus!
+  note: String!
+  proposedByUserId: ID!
+  createdAt: Time!
+  rejectionReason: String
+  name: String!
+  description: String
+  servings: Int
+  prepTimeMinutes: Int
+  cookTimeMinutes: Int
+  items: [RecipeEditProposalItem!]!
+  steps: [RecipeEditProposalStep!]!
 }
 
 type RecipeItem {
