@@ -44,7 +44,6 @@ void main() {
     debugPrint('shot: $name');
   }
 
-  bool exists(Finder f) => f.evaluate().isNotEmpty;
 
   /// Resolves the seeded pending recipe's id straight from the API so
   /// the walk survives re-seeding.
