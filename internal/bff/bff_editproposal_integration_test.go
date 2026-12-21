@@ -142,9 +142,17 @@ func runEditProposalTests(t *testing.T, srv *httptest.Server, issuer *testutil.T
 	}
 	assert.True(t, found, "proposal must appear in the admin review queue")
 
+	// --- one open proposal per (recipe, household): a second pending
+	// proposal from the same household on the same recipe conflicts ---
+	status, grErr := doGraphQLExpectErrors(t, srv, tokM, `mutation ProposeAgain($recipeId: ID!, $input: CreateRecipeInput!) {
+		proposeRecipeEdit(recipeId: $recipeId, input: $input) { id }
+	}`, map[string]any{"recipeId": recipeID, "input": proposalInput})
+	require.Equal(t, http.StatusOK, status)
+	require.NotEmpty(t, grErr.Errors, "duplicate pending proposal must conflict")
+
 	// --- permission probes ---
 	// Members cannot read the admin queue.
-	status, grErr := doGraphQLExpectErrors(t, srv, tokM, `{ pendingRecipeEditProposals { id } }`, nil)
+	status, grErr = doGraphQLExpectErrors(t, srv, tokM, `{ pendingRecipeEditProposals { id } }`, nil)
 	require.Equal(t, http.StatusOK, status)
 	require.NotEmpty(t, grErr.Errors, "admin queue must reject members")
 

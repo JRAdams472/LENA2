@@ -28,6 +28,13 @@ CREATE INDEX idx_edit_proposal_pending ON recipe.edit_proposal (created_at) WHER
 CREATE INDEX idx_edit_proposal_proposer ON recipe.edit_proposal (proposed_by_user_id, created_at DESC);
 CREATE INDEX idx_edit_proposal_recipe ON recipe.edit_proposal (recipe_id) WHERE status = 'pending';
 
+-- One open proposal per recipe per household: a household's upstream fix
+-- is a single conversation, not a pile of duplicates. The proposer can
+-- rescind and re-propose to revise. Partial unique indexes can't be
+-- expressed as table constraints, hence a separate statement.
+CREATE UNIQUE INDEX idx_edit_proposal_one_open
+    ON recipe.edit_proposal (recipe_id, household_id) WHERE status = 'pending';
+
 -- Decision notices mirror the submission pipeline's: user-directed kinds
 -- so active-household feed scoping can never hide them.
 INSERT INTO household.notification_type (kind, category, label, description) VALUES
