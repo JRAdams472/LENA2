@@ -36,7 +36,7 @@ func (r *editProposalResolver) ID() graphql.ID {
 	return graphql.ID(fmt.Sprintf("%d", r.proposal.ProposalID))
 }
 
-func (r *editProposalResolver) Recipe(ctx context.Context) (*recipeResolver, error) {
+func (r *editProposalResolver) Recipe(_ context.Context) (*recipeResolver, error) {
 	return &recipeResolver{inv: r.inv, rec: r.rec, up: r.up, user: r.user, recipe: r.recipe, as: r.as}, nil
 }
 
