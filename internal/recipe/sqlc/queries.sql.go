@@ -256,6 +256,31 @@ func (q *Queries) AddRecipeStep(ctx context.Context, arg AddRecipeStepParams) (R
 	return i, err
 }
 
+const approveEditProposal = `-- name: ApproveEditProposal :execrows
+UPDATE recipe.edit_proposal
+SET status = 'approved',
+    reviewed_by_user_id = $1,
+    reviewed_at = now(),
+    updated_at = now()
+WHERE proposal_id = $2
+  AND status = 'pending'
+`
+
+type ApproveEditProposalParams struct {
+	ReviewedByUserID pgtype.Int8 `json:"reviewed_by_user_id"`
+	ProposalID       int64       `json:"proposal_id"`
+}
+
+// Marks the proposal approved; applying the payload to the canonical
+// recipe happens in the same transaction through the service layer.
+func (q *Queries) ApproveEditProposal(ctx context.Context, arg ApproveEditProposalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, approveEditProposal, arg.ReviewedByUserID, arg.ProposalID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const approveRecipe = `-- name: ApproveRecipe :execrows
 UPDATE recipe.recipe
 SET status = 'approved',
@@ -528,6 +553,49 @@ func (q *Queries) CreateCategoryGroup(ctx context.Context, arg CreateCategoryGro
 	return i, err
 }
 
+const createEditProposal = `-- name: CreateEditProposal :one
+INSERT INTO recipe.edit_proposal (recipe_id, household_id, proposed_by_user_id, note, payload)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING proposal_id, recipe_id, household_id, proposed_by_user_id, status, note, payload, rejection_reason, reviewed_by_user_id, reviewed_at, created_at, updated_at
+`
+
+type CreateEditProposalParams struct {
+	RecipeID         int64  `json:"recipe_id"`
+	HouseholdID      int64  `json:"household_id"`
+	ProposedByUserID int64  `json:"proposed_by_user_id"`
+	Note             string `json:"note"`
+	Payload          []byte `json:"payload"`
+}
+
+// A member's proposed upstream fix for a public recipe (LEN-258). The
+// payload snapshots the full proposed content as JSONB, validated at
+// proposal time and applied verbatim on approval.
+func (q *Queries) CreateEditProposal(ctx context.Context, arg CreateEditProposalParams) (RecipeEditProposal, error) {
+	row := q.db.QueryRow(ctx, createEditProposal,
+		arg.RecipeID,
+		arg.HouseholdID,
+		arg.ProposedByUserID,
+		arg.Note,
+		arg.Payload,
+	)
+	var i RecipeEditProposal
+	err := row.Scan(
+		&i.ProposalID,
+		&i.RecipeID,
+		&i.HouseholdID,
+		&i.ProposedByUserID,
+		&i.Status,
+		&i.Note,
+		&i.Payload,
+		&i.RejectionReason,
+		&i.ReviewedByUserID,
+		&i.ReviewedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createRecipe = `-- name: CreateRecipe :one
 INSERT INTO recipe.recipe (name, description, servings, prep_time_minutes, cook_time_minutes, is_active, created_by, updated_by, household_id, status, submitted_by_user_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
@@ -734,6 +802,32 @@ func (q *Queries) GetCategoryGroupByID(ctx context.Context, categoryGroupID int6
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getEditProposalByID = `-- name: GetEditProposalByID :one
+SELECT proposal_id, recipe_id, household_id, proposed_by_user_id, status, note, payload, rejection_reason, reviewed_by_user_id, reviewed_at, created_at, updated_at
+FROM recipe.edit_proposal
+WHERE proposal_id = $1
+`
+
+func (q *Queries) GetEditProposalByID(ctx context.Context, proposalID int64) (RecipeEditProposal, error) {
+	row := q.db.QueryRow(ctx, getEditProposalByID, proposalID)
+	var i RecipeEditProposal
+	err := row.Scan(
+		&i.ProposalID,
+		&i.RecipeID,
+		&i.HouseholdID,
+		&i.ProposedByUserID,
+		&i.Status,
+		&i.Note,
+		&i.Payload,
+		&i.RejectionReason,
+		&i.ReviewedByUserID,
+		&i.ReviewedAt,
+		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -1209,6 +1303,47 @@ func (q *Queries) ListDeltaStepsByDeltas(ctx context.Context, dollar_1 []int64) 
 	return items, nil
 }
 
+const listEditProposalsByUser = `-- name: ListEditProposalsByUser :many
+SELECT proposal_id, recipe_id, household_id, proposed_by_user_id, status, note, payload, rejection_reason, reviewed_by_user_id, reviewed_at, created_at, updated_at
+FROM recipe.edit_proposal
+WHERE proposed_by_user_id = $1
+ORDER BY created_at DESC, proposal_id DESC
+`
+
+// A member's own proposal history, newest first.
+func (q *Queries) ListEditProposalsByUser(ctx context.Context, proposedByUserID int64) ([]RecipeEditProposal, error) {
+	rows, err := q.db.Query(ctx, listEditProposalsByUser, proposedByUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecipeEditProposal{}
+	for rows.Next() {
+		var i RecipeEditProposal
+		if err := rows.Scan(
+			&i.ProposalID,
+			&i.RecipeID,
+			&i.HouseholdID,
+			&i.ProposedByUserID,
+			&i.Status,
+			&i.Note,
+			&i.Payload,
+			&i.RejectionReason,
+			&i.ReviewedByUserID,
+			&i.ReviewedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEmbeddingCandidates = `-- name: ListEmbeddingCandidates :many
 SELECT recipe_id
 FROM recipe.recipe
@@ -1238,6 +1373,90 @@ func (q *Queries) ListEmbeddingCandidates(ctx context.Context, arg ListEmbedding
 			return nil, err
 		}
 		items = append(items, recipe_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingEditProposals = `-- name: ListPendingEditProposals :many
+SELECT proposal_id, recipe_id, household_id, proposed_by_user_id, status, note, payload, rejection_reason, reviewed_by_user_id, reviewed_at, created_at, updated_at
+FROM recipe.edit_proposal
+WHERE status = 'pending'
+ORDER BY created_at ASC, proposal_id ASC
+`
+
+// The admin review queue, oldest first.
+func (q *Queries) ListPendingEditProposals(ctx context.Context) ([]RecipeEditProposal, error) {
+	rows, err := q.db.Query(ctx, listPendingEditProposals)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecipeEditProposal{}
+	for rows.Next() {
+		var i RecipeEditProposal
+		if err := rows.Scan(
+			&i.ProposalID,
+			&i.RecipeID,
+			&i.HouseholdID,
+			&i.ProposedByUserID,
+			&i.Status,
+			&i.Note,
+			&i.Payload,
+			&i.RejectionReason,
+			&i.ReviewedByUserID,
+			&i.ReviewedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingEditProposalsForRecipe = `-- name: ListPendingEditProposalsForRecipe :many
+SELECT proposal_id, recipe_id, household_id, proposed_by_user_id, status, note, payload, rejection_reason, reviewed_by_user_id, reviewed_at, created_at, updated_at
+FROM recipe.edit_proposal
+WHERE recipe_id = $1
+  AND status = 'pending'
+ORDER BY created_at ASC, proposal_id ASC
+`
+
+// Proposals awaiting review on one canonical recipe — surfaced on the
+// recipe's detail page for admins.
+func (q *Queries) ListPendingEditProposalsForRecipe(ctx context.Context, recipeID int64) ([]RecipeEditProposal, error) {
+	rows, err := q.db.Query(ctx, listPendingEditProposalsForRecipe, recipeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecipeEditProposal{}
+	for rows.Next() {
+		var i RecipeEditProposal
+		if err := rows.Scan(
+			&i.ProposalID,
+			&i.RecipeID,
+			&i.HouseholdID,
+			&i.ProposedByUserID,
+			&i.Status,
+			&i.Note,
+			&i.Payload,
+			&i.RejectionReason,
+			&i.ReviewedByUserID,
+			&i.ReviewedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1681,6 +1900,31 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Rec
 	return items, nil
 }
 
+const rejectEditProposal = `-- name: RejectEditProposal :execrows
+UPDATE recipe.edit_proposal
+SET status = 'rejected',
+    rejection_reason = $1,
+    reviewed_by_user_id = $2,
+    reviewed_at = now(),
+    updated_at = now()
+WHERE proposal_id = $3
+  AND status = 'pending'
+`
+
+type RejectEditProposalParams struct {
+	RejectionReason  pgtype.Text `json:"rejection_reason"`
+	ReviewedByUserID pgtype.Int8 `json:"reviewed_by_user_id"`
+	ProposalID       int64       `json:"proposal_id"`
+}
+
+func (q *Queries) RejectEditProposal(ctx context.Context, arg RejectEditProposalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rejectEditProposal, arg.RejectionReason, arg.ReviewedByUserID, arg.ProposalID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const rejectRecipe = `-- name: RejectRecipe :execrows
 UPDATE recipe.recipe
 SET status = 'rejected',
@@ -1744,6 +1988,30 @@ WHERE recipe_delta_id = $1
 func (q *Queries) ReplaceDeltaSteps(ctx context.Context, recipeDeltaID int64) error {
 	_, err := q.db.Exec(ctx, replaceDeltaSteps, recipeDeltaID)
 	return err
+}
+
+const rescindEditProposal = `-- name: RescindEditProposal :execrows
+UPDATE recipe.edit_proposal
+SET status = 'rescinded',
+    updated_at = now()
+WHERE proposal_id = $1
+  AND proposed_by_user_id = $2
+  AND status = 'pending'
+`
+
+type RescindEditProposalParams struct {
+	ProposalID       int64 `json:"proposal_id"`
+	ProposedByUserID int64 `json:"proposed_by_user_id"`
+}
+
+// The proposer pulls their proposal back before an admin decides. Scoped
+// to the proposer so one member can never rescind another's.
+func (q *Queries) RescindEditProposal(ctx context.Context, arg RescindEditProposalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rescindEditProposal, arg.ProposalID, arg.ProposedByUserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const rescindRecipeSubmission = `-- name: RescindRecipeSubmission :execrows

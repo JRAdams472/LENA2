@@ -51,7 +51,8 @@ type NotificationKind string
 // scoping (LEN-26) can never hide a notice addressed to the user.
 func (k NotificationKind) UserDirected() bool {
 	switch k {
-	case KindInviteReceived, KindInviteCancelled, KindMemberRemoved, KindRecipeApproved, KindRecipeRejected:
+	case KindInviteReceived, KindInviteCancelled, KindMemberRemoved, KindRecipeApproved, KindRecipeRejected,
+		KindRecipeProposalApproved, KindRecipeProposalRejected:
 		return true
 	default:
 		return false
@@ -79,6 +80,10 @@ const (
 	// the admin review of their recipe ended (LEN-256).
 	KindRecipeApproved NotificationKind = "recipe_approved"
 	KindRecipeRejected NotificationKind = "recipe_rejected"
+	// KindRecipeProposalApproved/KindRecipeProposalRejected tell an edit
+	// proposal's author how the admin review ended (LEN-258).
+	KindRecipeProposalApproved NotificationKind = "recipe_proposal_approved"
+	KindRecipeProposalRejected NotificationKind = "recipe_proposal_rejected"
 )
 
 // Notification is an in-app household event surfaced to a user via the

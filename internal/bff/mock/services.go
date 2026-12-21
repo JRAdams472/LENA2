@@ -6021,6 +6021,20 @@ func (m *MockRecipeWriter) EXPECT() *MockRecipeWriterMockRecorder {
 	return m.recorder
 }
 
+// ApproveEditProposal mocks base method.
+func (m *MockRecipeWriter) ApproveEditProposal(ctx context.Context, proposalID, adminUserID int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ApproveEditProposal", ctx, proposalID, adminUserID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ApproveEditProposal indicates an expected call of ApproveEditProposal.
+func (mr *MockRecipeWriterMockRecorder) ApproveEditProposal(ctx, proposalID, adminUserID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApproveEditProposal", reflect.TypeOf((*MockRecipeWriter)(nil).ApproveEditProposal), ctx, proposalID, adminUserID)
+}
+
 // ApproveRecipe mocks base method.
 func (m *MockRecipeWriter) ApproveRecipe(ctx context.Context, recipeID, adminUserID int64, by string) error {
 	m.ctrl.T.Helper()
@@ -6080,6 +6094,21 @@ func (mr *MockRecipeWriterMockRecorder) CreateCategoryGroup(ctx, arg, by any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateCategoryGroup", reflect.TypeOf((*MockRecipeWriter)(nil).CreateCategoryGroup), ctx, arg, by)
 }
 
+// CreateEditProposal mocks base method.
+func (m *MockRecipeWriter) CreateEditProposal(ctx context.Context, recipeID, householdID, userID int64, note string, payload recipe.EditProposalPayload) (recipe.EditProposal, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateEditProposal", ctx, recipeID, householdID, userID, note, payload)
+	ret0, _ := ret[0].(recipe.EditProposal)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateEditProposal indicates an expected call of CreateEditProposal.
+func (mr *MockRecipeWriterMockRecorder) CreateEditProposal(ctx, recipeID, householdID, userID, note, payload any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateEditProposal", reflect.TypeOf((*MockRecipeWriter)(nil).CreateEditProposal), ctx, recipeID, householdID, userID, note, payload)
+}
+
 // CreateRecipeWithChildren mocks base method.
 func (m *MockRecipeWriter) CreateRecipeWithChildren(ctx context.Context, arg recipe.Recipe, items []recipe.RecipeItem, steps []recipe.RecipeStep, by string) (recipe.Recipe, error) {
 	m.ctrl.T.Helper()
@@ -6137,6 +6166,66 @@ func (mr *MockRecipeWriterMockRecorder) DeleteRecipe(ctx, recipeID any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteRecipe", reflect.TypeOf((*MockRecipeWriter)(nil).DeleteRecipe), ctx, recipeID)
 }
 
+// GetEditProposalByID mocks base method.
+func (m *MockRecipeWriter) GetEditProposalByID(ctx context.Context, proposalID int64) (recipe.EditProposal, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEditProposalByID", ctx, proposalID)
+	ret0, _ := ret[0].(recipe.EditProposal)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEditProposalByID indicates an expected call of GetEditProposalByID.
+func (mr *MockRecipeWriterMockRecorder) GetEditProposalByID(ctx, proposalID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEditProposalByID", reflect.TypeOf((*MockRecipeWriter)(nil).GetEditProposalByID), ctx, proposalID)
+}
+
+// ListEditProposalsByUser mocks base method.
+func (m *MockRecipeWriter) ListEditProposalsByUser(ctx context.Context, userID int64) ([]recipe.EditProposal, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEditProposalsByUser", ctx, userID)
+	ret0, _ := ret[0].([]recipe.EditProposal)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEditProposalsByUser indicates an expected call of ListEditProposalsByUser.
+func (mr *MockRecipeWriterMockRecorder) ListEditProposalsByUser(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEditProposalsByUser", reflect.TypeOf((*MockRecipeWriter)(nil).ListEditProposalsByUser), ctx, userID)
+}
+
+// ListPendingEditProposals mocks base method.
+func (m *MockRecipeWriter) ListPendingEditProposals(ctx context.Context) ([]recipe.EditProposal, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPendingEditProposals", ctx)
+	ret0, _ := ret[0].([]recipe.EditProposal)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPendingEditProposals indicates an expected call of ListPendingEditProposals.
+func (mr *MockRecipeWriterMockRecorder) ListPendingEditProposals(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPendingEditProposals", reflect.TypeOf((*MockRecipeWriter)(nil).ListPendingEditProposals), ctx)
+}
+
+// ListPendingEditProposalsForRecipe mocks base method.
+func (m *MockRecipeWriter) ListPendingEditProposalsForRecipe(ctx context.Context, recipeID int64) ([]recipe.EditProposal, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPendingEditProposalsForRecipe", ctx, recipeID)
+	ret0, _ := ret[0].([]recipe.EditProposal)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPendingEditProposalsForRecipe indicates an expected call of ListPendingEditProposalsForRecipe.
+func (mr *MockRecipeWriterMockRecorder) ListPendingEditProposalsForRecipe(ctx, recipeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPendingEditProposalsForRecipe", reflect.TypeOf((*MockRecipeWriter)(nil).ListPendingEditProposalsForRecipe), ctx, recipeID)
+}
+
 // ListPendingRecipes mocks base method.
 func (m *MockRecipeWriter) ListPendingRecipes(ctx context.Context, limit, offset int32) ([]recipe.Recipe, error) {
 	m.ctrl.T.Helper()
@@ -6152,6 +6241,20 @@ func (mr *MockRecipeWriterMockRecorder) ListPendingRecipes(ctx, limit, offset an
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPendingRecipes", reflect.TypeOf((*MockRecipeWriter)(nil).ListPendingRecipes), ctx, limit, offset)
 }
 
+// RejectEditProposal mocks base method.
+func (m *MockRecipeWriter) RejectEditProposal(ctx context.Context, proposalID, adminUserID int64, reason string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RejectEditProposal", ctx, proposalID, adminUserID, reason)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RejectEditProposal indicates an expected call of RejectEditProposal.
+func (mr *MockRecipeWriterMockRecorder) RejectEditProposal(ctx, proposalID, adminUserID, reason any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RejectEditProposal", reflect.TypeOf((*MockRecipeWriter)(nil).RejectEditProposal), ctx, proposalID, adminUserID, reason)
+}
+
 // RejectRecipe mocks base method.
 func (m *MockRecipeWriter) RejectRecipe(ctx context.Context, recipeID, adminUserID int64, reason, by string) error {
 	m.ctrl.T.Helper()
@@ -6164,6 +6267,20 @@ func (m *MockRecipeWriter) RejectRecipe(ctx context.Context, recipeID, adminUser
 func (mr *MockRecipeWriterMockRecorder) RejectRecipe(ctx, recipeID, adminUserID, reason, by any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RejectRecipe", reflect.TypeOf((*MockRecipeWriter)(nil).RejectRecipe), ctx, recipeID, adminUserID, reason, by)
+}
+
+// RescindEditProposal mocks base method.
+func (m *MockRecipeWriter) RescindEditProposal(ctx context.Context, proposalID, userID int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RescindEditProposal", ctx, proposalID, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RescindEditProposal indicates an expected call of RescindEditProposal.
+func (mr *MockRecipeWriterMockRecorder) RescindEditProposal(ctx, proposalID, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RescindEditProposal", reflect.TypeOf((*MockRecipeWriter)(nil).RescindEditProposal), ctx, proposalID, userID)
 }
 
 // RescindRecipeSubmission mocks base method.
@@ -6515,6 +6632,20 @@ func (mr *MockRecipeServiceMockRecorder) AcknowledgeRecipeDelta(ctx, recipeID, h
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AcknowledgeRecipeDelta", reflect.TypeOf((*MockRecipeService)(nil).AcknowledgeRecipeDelta), ctx, recipeID, householdID, by)
 }
 
+// ApproveEditProposal mocks base method.
+func (m *MockRecipeService) ApproveEditProposal(ctx context.Context, proposalID, adminUserID int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ApproveEditProposal", ctx, proposalID, adminUserID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ApproveEditProposal indicates an expected call of ApproveEditProposal.
+func (mr *MockRecipeServiceMockRecorder) ApproveEditProposal(ctx, proposalID, adminUserID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApproveEditProposal", reflect.TypeOf((*MockRecipeService)(nil).ApproveEditProposal), ctx, proposalID, adminUserID)
+}
+
 // ApproveRecipe mocks base method.
 func (m *MockRecipeService) ApproveRecipe(ctx context.Context, recipeID, adminUserID int64, by string) error {
 	m.ctrl.T.Helper()
@@ -6647,6 +6778,21 @@ func (mr *MockRecipeServiceMockRecorder) CreateCategoryGroup(ctx, arg, by any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateCategoryGroup", reflect.TypeOf((*MockRecipeService)(nil).CreateCategoryGroup), ctx, arg, by)
 }
 
+// CreateEditProposal mocks base method.
+func (m *MockRecipeService) CreateEditProposal(ctx context.Context, recipeID, householdID, userID int64, note string, payload recipe.EditProposalPayload) (recipe.EditProposal, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateEditProposal", ctx, recipeID, householdID, userID, note, payload)
+	ret0, _ := ret[0].(recipe.EditProposal)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateEditProposal indicates an expected call of CreateEditProposal.
+func (mr *MockRecipeServiceMockRecorder) CreateEditProposal(ctx, recipeID, householdID, userID, note, payload any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateEditProposal", reflect.TypeOf((*MockRecipeService)(nil).CreateEditProposal), ctx, recipeID, householdID, userID, note, payload)
+}
+
 // CreateRecipeWithChildren mocks base method.
 func (m *MockRecipeService) CreateRecipeWithChildren(ctx context.Context, arg recipe.Recipe, items []recipe.RecipeItem, steps []recipe.RecipeStep, by string) (recipe.Recipe, error) {
 	m.ctrl.T.Helper()
@@ -6702,6 +6848,21 @@ func (m *MockRecipeService) DeleteRecipe(ctx context.Context, recipeID int64) er
 func (mr *MockRecipeServiceMockRecorder) DeleteRecipe(ctx, recipeID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteRecipe", reflect.TypeOf((*MockRecipeService)(nil).DeleteRecipe), ctx, recipeID)
+}
+
+// GetEditProposalByID mocks base method.
+func (m *MockRecipeService) GetEditProposalByID(ctx context.Context, proposalID int64) (recipe.EditProposal, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEditProposalByID", ctx, proposalID)
+	ret0, _ := ret[0].(recipe.EditProposal)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEditProposalByID indicates an expected call of GetEditProposalByID.
+func (mr *MockRecipeServiceMockRecorder) GetEditProposalByID(ctx, proposalID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEditProposalByID", reflect.TypeOf((*MockRecipeService)(nil).GetEditProposalByID), ctx, proposalID)
 }
 
 // GetRecipeByID mocks base method.
@@ -6807,6 +6968,51 @@ func (m *MockRecipeService) ListCategoryGroups(ctx context.Context) ([]recipe.Ca
 func (mr *MockRecipeServiceMockRecorder) ListCategoryGroups(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListCategoryGroups", reflect.TypeOf((*MockRecipeService)(nil).ListCategoryGroups), ctx)
+}
+
+// ListEditProposalsByUser mocks base method.
+func (m *MockRecipeService) ListEditProposalsByUser(ctx context.Context, userID int64) ([]recipe.EditProposal, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEditProposalsByUser", ctx, userID)
+	ret0, _ := ret[0].([]recipe.EditProposal)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEditProposalsByUser indicates an expected call of ListEditProposalsByUser.
+func (mr *MockRecipeServiceMockRecorder) ListEditProposalsByUser(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEditProposalsByUser", reflect.TypeOf((*MockRecipeService)(nil).ListEditProposalsByUser), ctx, userID)
+}
+
+// ListPendingEditProposals mocks base method.
+func (m *MockRecipeService) ListPendingEditProposals(ctx context.Context) ([]recipe.EditProposal, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPendingEditProposals", ctx)
+	ret0, _ := ret[0].([]recipe.EditProposal)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPendingEditProposals indicates an expected call of ListPendingEditProposals.
+func (mr *MockRecipeServiceMockRecorder) ListPendingEditProposals(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPendingEditProposals", reflect.TypeOf((*MockRecipeService)(nil).ListPendingEditProposals), ctx)
+}
+
+// ListPendingEditProposalsForRecipe mocks base method.
+func (m *MockRecipeService) ListPendingEditProposalsForRecipe(ctx context.Context, recipeID int64) ([]recipe.EditProposal, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPendingEditProposalsForRecipe", ctx, recipeID)
+	ret0, _ := ret[0].([]recipe.EditProposal)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPendingEditProposalsForRecipe indicates an expected call of ListPendingEditProposalsForRecipe.
+func (mr *MockRecipeServiceMockRecorder) ListPendingEditProposalsForRecipe(ctx, recipeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPendingEditProposalsForRecipe", reflect.TypeOf((*MockRecipeService)(nil).ListPendingEditProposalsForRecipe), ctx, recipeID)
 }
 
 // ListPendingRecipes mocks base method.
@@ -6974,6 +7180,20 @@ func (mr *MockRecipeServiceMockRecorder) ListRecipes(ctx, householdID, active, l
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecipes", reflect.TypeOf((*MockRecipeService)(nil).ListRecipes), ctx, householdID, active, limit, offset, householdOnly)
 }
 
+// RejectEditProposal mocks base method.
+func (m *MockRecipeService) RejectEditProposal(ctx context.Context, proposalID, adminUserID int64, reason string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RejectEditProposal", ctx, proposalID, adminUserID, reason)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RejectEditProposal indicates an expected call of RejectEditProposal.
+func (mr *MockRecipeServiceMockRecorder) RejectEditProposal(ctx, proposalID, adminUserID, reason any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RejectEditProposal", reflect.TypeOf((*MockRecipeService)(nil).RejectEditProposal), ctx, proposalID, adminUserID, reason)
+}
+
 // RejectRecipe mocks base method.
 func (m *MockRecipeService) RejectRecipe(ctx context.Context, recipeID, adminUserID int64, reason, by string) error {
 	m.ctrl.T.Helper()
@@ -6986,6 +7206,20 @@ func (m *MockRecipeService) RejectRecipe(ctx context.Context, recipeID, adminUse
 func (mr *MockRecipeServiceMockRecorder) RejectRecipe(ctx, recipeID, adminUserID, reason, by any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RejectRecipe", reflect.TypeOf((*MockRecipeService)(nil).RejectRecipe), ctx, recipeID, adminUserID, reason, by)
+}
+
+// RescindEditProposal mocks base method.
+func (m *MockRecipeService) RescindEditProposal(ctx context.Context, proposalID, userID int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RescindEditProposal", ctx, proposalID, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RescindEditProposal indicates an expected call of RescindEditProposal.
+func (mr *MockRecipeServiceMockRecorder) RescindEditProposal(ctx, proposalID, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RescindEditProposal", reflect.TypeOf((*MockRecipeService)(nil).RescindEditProposal), ctx, proposalID, userID)
 }
 
 // RescindRecipeSubmission mocks base method.

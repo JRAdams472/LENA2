@@ -714,6 +714,21 @@ type RecipeCategoryGroup struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type RecipeEditProposal struct {
+	ProposalID       int64              `json:"proposal_id"`
+	RecipeID         int64              `json:"recipe_id"`
+	HouseholdID      int64              `json:"household_id"`
+	ProposedByUserID int64              `json:"proposed_by_user_id"`
+	Status           string             `json:"status"`
+	Note             string             `json:"note"`
+	Payload          []byte             `json:"payload"`
+	RejectionReason  pgtype.Text        `json:"rejection_reason"`
+	ReviewedByUserID pgtype.Int8        `json:"reviewed_by_user_id"`
+	ReviewedAt       pgtype.Timestamptz `json:"reviewed_at"`
+	CreatedAt        time.Time          `json:"created_at"`
+	UpdatedAt        time.Time          `json:"updated_at"`
+}
+
 type RecipeRecipe struct {
 	RecipeID          int64              `json:"recipe_id"`
 	Name              string             `json:"name"`

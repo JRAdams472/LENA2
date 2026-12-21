@@ -17,6 +17,10 @@ import MenuItem from "@mui/material/MenuItem";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Select from "@mui/material/Select";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
 import Paper from "@mui/material/Paper";
 import Autocomplete from "@mui/material/Autocomplete";
@@ -52,6 +56,7 @@ import {
 } from "@/lib/types";
 import IngredientAutocomplete from "@/app/components/IngredientAutocomplete";
 import NutritionTotalsDialog from "@/app/components/NutritionTotalsDialog";
+import ProposalReviewSection from "./ProposalReviewSection";
 import {
   brandedName,
   brandSuffix,
@@ -98,6 +103,12 @@ export default function RecipeDetailPage() {
     useState<Ingredient | null>(null);
   const [rejectingSubmission, setRejectingSubmission] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  // Edit proposals (LEN-258): members upstream their household tweaks to
+  // the canonical recipe — dialog state plus the review mutations.
+  const [proposeOpen, setProposeOpen] = useState(false);
+  const [proposalNote, setProposalNote] = useState("");
+  const [rejectingProposalId, setRejectingProposalId] = useState<number | null>(null);
+  const [proposalRejectReason, setProposalRejectReason] = useState("");
   const [deleteStepTarget, setDeleteStepTarget] = useState<RecipeStep | null>(
     null,
   );
@@ -436,6 +447,72 @@ export default function RecipeDetailPage() {
       submissionInvalidation();
     },
   });
+
+  // Edit proposals (LEN-258). Members propose upstream fixes built from
+  // the delta-applied effective view — the tweak set IS the diff. Admins
+  // review pending proposals on the canonical recipe right here.
+  const myProposalsQuery = useQuery({
+    queryKey: ["my-recipe-edit-proposals"],
+    queryFn: api.getMyRecipeEditProposals,
+    enabled: !isAdmin,
+  });
+  const reviewProposalsQuery = useQuery({
+    queryKey: ["recipe-edit-proposals", recipeId],
+    queryFn: () => api.getRecipeEditProposalsForRecipe(recipeId),
+    enabled: isAdmin && !Number.isNaN(recipeId),
+  });
+  const pendingProposal = (myProposalsQuery.data ?? []).find(
+    (p) => p.recipeId === recipeId && p.status === "pending",
+  );
+  const proposalInvalidation = () => {
+    queryClient.invalidateQueries({ queryKey: ["my-recipe-edit-proposals"] });
+    queryClient.invalidateQueries({ queryKey: ["recipe-edit-proposals", recipeId] });
+    queryClient.invalidateQueries({ queryKey: ["pending-recipe-edit-proposals"] });
+    queryClient.invalidateQueries({ queryKey: ["recipe", recipeId] });
+  };
+  const proposeMutation = useMutation({
+    mutationFn: async (note: string) => {
+      // The payload is the effective view — canonical plus the household's
+      // tweaks — fetched fresh so concurrent edits can't sneak in stale rows.
+      const [items, steps] = await Promise.all([
+        api.getRecipeItems(recipeId, "effective"),
+        api.getRecipeSteps(recipeId, "effective"),
+      ]);
+      const current = recipeQuery.data;
+      return api.proposeRecipeEdit(recipeId, {
+        recipeName: current?.recipeName,
+        description: current?.description,
+        servings: current?.servings,
+        prepTimeMinutes: current?.prepTimeMinutes,
+        cookTimeMinutes: current?.cookTimeMinutes,
+        categories: current?.categories,
+        recipeItems: items,
+        recipeSteps: steps,
+      }, note);
+    },
+    onSuccess: () => {
+      setProposeOpen(false);
+      setProposalNote("");
+      proposalInvalidation();
+    },
+  });
+  const rescindProposalMutation = useMutation({
+    mutationFn: (id: number) => api.rescindRecipeEditProposal(id),
+    onSuccess: proposalInvalidation,
+  });
+  const approveProposalMutation = useMutation({
+    mutationFn: (id: number) => api.approveRecipeEditProposal(id),
+    onSuccess: proposalInvalidation,
+  });
+  const rejectProposalMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
+      api.rejectRecipeEditProposal(id, reason),
+    onSuccess: () => {
+      setRejectingProposalId(null);
+      setProposalRejectReason("");
+      proposalInvalidation();
+    },
+  });
   const resetStepForm = () => {
     setEditingStepId(null);
     setStepPosition("end");
@@ -687,12 +764,42 @@ export default function RecipeDetailPage() {
                     Rescind submission
                   </Button>
                 )}
-              {isAdmin && recipeQuery.data.status === "pending" && (
+              {!isAdmin && !householdOwned && (
                 <>
-                  <Button
-                    size="small"
-                    variant="contained"
-                    color="success"
+                  {pendingProposal ? (
+                    <>
+                      <Chip
+                        size="small"
+                        color="info"
+                        label="Your proposed changes are awaiting admin review"
+                      />
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="warning"
+                        onClick={() => rescindProposalMutation.mutate(pendingProposal.id)}
+                        disabled={rescindProposalMutation.isPending}
+                      >
+                        Rescind proposal
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => setProposeOpen(true)}
+                    >
+                      Propose changes upstream
+                    </Button>
+                  )}
+                </>
+              )}
+              {isAdmin && recipeQuery.data.status === "pending" && (
+                <>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="success"
                     onClick={() => approveRecipeMutation.mutate()}
                     disabled={approveRecipeMutation.isPending}
                   >
@@ -1502,7 +1609,19 @@ export default function RecipeDetailPage() {
         ))}
       </Paper>
 
-      <NutritionTotalsDialog
+      {isAdmin && canonicalQuery.data && (
+        <ProposalReviewSection
+          proposals={reviewProposalsQuery.data ?? []}
+          canonical={canonicalQuery.data}
+          onApprove={(id) => approveProposalMutation.mutate(id)}
+          onReject={(id, reason) => rejectProposalMutation.mutate({ id, reason })}
+          approving={approveProposalMutation.isPending}
+          rejecting={rejectProposalMutation.isPending}
+          error={(approveProposalMutation.error ?? rejectProposalMutation.error) as Error | null}
+        />
+      )}
+
+      <NutritionTotalsDialog
         open={nutritionOpen}
         onClose={() => setNutritionOpen(false)}
         title={recipeQuery.data?.recipeName ?? ""}
@@ -1514,8 +1633,56 @@ export default function RecipeDetailPage() {
         error={nutritionOpen ? (nutritionQuery.error as Error | null) : null}
       />
 
-      <ConfirmDialog
-        open={deleteStepTarget !== null}
+      <Dialog
+        open={proposeOpen}
+        onClose={() => setProposeOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Propose changes upstream</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 2 }}>
+            Your household tweaks become a proposal to fix the public
+            recipe for everyone. An admin reviews the changes; if
+            approved, they replace the canonical recipe in place.
+          </Typography>
+          {!delta && (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              You haven&apos;t tweaked this recipe yet — the proposal
+              would match the current recipe exactly. Adjust quantities,
+              swap ingredients, or fix steps with the tweak editors first,
+              then propose them here.
+            </Alert>
+          )}
+          <TextField
+            fullWidth
+            multiline
+            minRows={2}
+            label="Note for the reviewer"
+            placeholder="What are you fixing? (e.g. step 3 missing oven temperature)"
+            value={proposalNote}
+            onChange={(e) => setProposalNote(e.target.value)}
+          />
+          {proposeMutation.error && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              {(proposeMutation.error as Error).message}
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setProposeOpen(false)}>Cancel</Button>
+          <Button
+            variant="contained"
+            disabled={!delta || proposeMutation.isPending}
+            onClick={() => proposeMutation.mutate(proposalNote.trim())}
+          >
+            Submit proposal
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <ConfirmDialog
+        open={deleteStepTarget !== null}
         title="Delete Step"
         message="Delete this step? This cannot be undone."
         confirmLabel="Delete"

@@ -58,6 +58,13 @@ export default function PendingRecipesPage() {
     enabled: isAdmin,
   });
 
+  const proposals = useQuery({
+    queryKey: ["pending-recipe-edit-proposals"],
+    queryFn: api.getPendingRecipeEditProposals,
+    enabled: isAdmin,
+    refetchInterval: 5000,
+  });
+
   if (meLoading) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
@@ -131,7 +138,50 @@ export default function PendingRecipesPage() {
       </TableContainer>
 
       <Typography variant="h6" sx={{ mb: 1 }}>
-        Scan imports
+        Edit proposals
+      </Typography>
+      <TableContainer sx={{ mb: 4 }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>Recipe</TableCell>
+              <TableCell>Note</TableCell>
+              <TableCell>Proposed</TableCell>
+              <TableCell align="right">Actions</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {(proposals.data ?? []).map((p) => (
+              <TableRow key={p.id}>
+                <TableCell>{p.recipeName}</TableCell>
+                <TableCell>{p.note || "—"}</TableCell>
+                <TableCell>{new Date(p.createdAt).toLocaleString()}</TableCell>
+                <TableCell align="right">
+                  <Button
+                    size="small"
+                    component={Link}
+                    href={`/member/recipes/${p.recipeId}`}
+                  >
+                    Review
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+            {(proposals.data?.length ?? 0) === 0 && !proposals.isLoading && (
+              <TableRow>
+                <TableCell colSpan={4}>
+                  <Typography color="text.secondary" variant="body2">
+                    No edit proposals waiting.
+                  </Typography>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
+
+      <Typography variant="h6" sx={{ mb: 1 }}>
+        Scan imports
       </Typography>
       <TableContainer>
         <Table size="small">
