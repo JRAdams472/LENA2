@@ -144,6 +144,7 @@ const String recipeQuery = r'''
     }
     me {
       id
+      role
       household {
         id
         myRole
@@ -275,6 +276,10 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
   Map<String, String> _itemBaseLabels = {};
   Map<String, int> _stepBaseNumbers = {};
   bool _canTweak = false;
+  // LEN-259: a pending household recipe is edit-locked for
+  // non-admins — deep links and stale navigation must not open
+  // the editable form.
+  bool _pendingLocked = false;
   bool _isSavingDelta = false;
 
   bool get _deltaDirty =>
@@ -427,6 +432,10 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
         _canTweak = me?['household'] != null &&
             (data['recipe'] as Map<String, dynamic>?)?['householdId'] ==
                 null;
+        final recipeData = data['recipe'] as Map<String, dynamic>?;
+        _pendingLocked = me?['role'] != 'admin' &&
+            recipeData?['householdId'] != null &&
+            recipeData?['status'] == 'pending';
         _applyRecipe(data);
         final delta =
             (data['recipe'] as Map<String, dynamic>?)?['householdDelta'];
@@ -915,6 +924,35 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
       return Scaffold(
         appBar: AppBar(title: Text(title)),
         body: const SkeletonForm(),
+      );
+    }
+
+    if (_pendingLocked) {
+      return Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lock_outline, size: 40),
+                SizedBox(height: 12),
+                Text(
+                  'Awaiting admin review',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'Editing is locked until the review completes or the '
+                  'submission is rescinded.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 

@@ -121,6 +121,9 @@ Map<String, dynamic> _recipeResponse({
   Map<String, dynamic>? delta,
   bool withWarnings = false,
   bool household = true,
+  String role = 'member',
+  String? householdId,
+  String status = 'approved',
 }) =>
     {
       'recipe': {
@@ -131,8 +134,8 @@ Map<String, dynamic> _recipeResponse({
         'prepTimeMinutes': 10,
         'cookTimeMinutes': 20,
         'isFavorite': false,
-        'householdId': null,
-        'status': 'approved',
+        'householdId': householdId,
+        'status': status,
         'categories': [
           {
             'id': 'c1',
@@ -176,6 +179,7 @@ Map<String, dynamic> _recipeResponse({
       },
       'me': {
         'id': '2',
+        'role': role,
         'household': household ? {'id': 'h1', 'myRole': 'MEMBER'} : null,
       },
     };
@@ -818,6 +822,66 @@ void main() {
         expect(find.text('Edit Recipe'), findsOneWidget);
         expect(find.text('Contents (household view)'), findsNothing);
         expect(find.text('Household tweaks'), findsNothing);
+      },
+    );
+  });
+
+  group('pending lock (LEN-259)', () {
+    testWidgets(
+      'a pending household recipe shows the lock notice instead of the form',
+      (tester) async {
+        final link = _link(extra: {
+          'Recipe': _recipeResponse(householdId: 'h1', status: 'pending'),
+        });
+        _bigSurface(tester);
+        await tester.pumpWidget(_app(link, recipeId: 'r1'));
+        await _open(tester);
+
+        expect(find.text('Awaiting admin review'), findsOneWidget);
+        expect(
+          find.text(
+            'Editing is locked until the review completes or the '
+            'submission is rescinded.',
+          ),
+          findsOneWidget,
+        );
+        // The editable form is gone — no name field, no save affordance.
+        expect(find.widgetWithText(TextField, 'Pasta'), findsNothing);
+        expect(find.text('Contents (household view)'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'admins still edit pending recipes — review needs the content',
+      (tester) async {
+        final link = _link(extra: {
+          'Recipe': _recipeResponse(
+            householdId: 'h1',
+            status: 'pending',
+            role: 'admin',
+          ),
+        });
+        _bigSurface(tester);
+        await tester.pumpWidget(_app(link, recipeId: 'r1'));
+        await _open(tester);
+
+        expect(find.text('Awaiting admin review'), findsNothing);
+        expect(find.widgetWithText(TextField, 'Pasta'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'private household recipes stay editable for members',
+      (tester) async {
+        final link = _link(extra: {
+          'Recipe': _recipeResponse(householdId: 'h1', status: 'private'),
+        });
+        _bigSurface(tester);
+        await tester.pumpWidget(_app(link, recipeId: 'r1'));
+        await _open(tester);
+
+        expect(find.text('Awaiting admin review'), findsNothing);
+        expect(find.widgetWithText(TextField, 'Pasta'), findsOneWidget);
       },
     );
   });
