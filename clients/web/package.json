@@ -19,7 +19,7 @@
     "@mlc-ai/web-llm": "^0.2.89",
     "@mui/icons-material": "^9.5.0",
     "@mui/material": "^9.5.0",
-    "@mui/material-nextjs": "^9.5.0",
+    "@mui/material-nextjs": "^9.6.0",
     "@react-oauth/google": "^0.13.5",
     "@tanstack/react-query": "^5.108.7",
     "next": "16.5.3",
