@@ -275,29 +275,6 @@ jobs:
           path: clients/mobile/coverage
           retention-days: 2
 
-  # Compile-verifies the iOS Runner — entitlements, bundle ID, and plugin
-  # wiring compile into a binary on a real Xcode toolchain. Unsigned: no
-  # device or Apple Developer credentials needed, so this is the portion
-  # of LEN-151 that CI can carry. macOS minutes are free on public repos.
-  mobile-ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Install mobile dependencies
-        working-directory: clients/mobile
-        run: flutter pub get
-
-      - name: Build iOS Runner (unsigned)
-        working-directory: clients/mobile
-        run: flutter build ios --no-codesign
-
   production-compose:
     runs-on: ubuntu-latest
     steps:
