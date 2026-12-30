@@ -22,7 +22,7 @@ services:
       LENA_OLLAMA_URL: ${LENA_OLLAMA_URL:-http://ollama:11434}
 
   ollama:
-    image: ollama/ollama:0.40.23@sha256:fd07cd63f1f4bd2243d7d85d1b1b0ab89404ce29f21ad87128bf5e75426c93d8
+    image: ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
     profiles: ["import", "ai"]
     restart: unless-stopped
     volumes:
@@ -41,7 +41,7 @@ services:
       - no-new-privileges:true
 
   ollama-pull:
-    image: ollama/ollama:0.40.23@sha256:fd07cd63f1f4bd2243d7d85d1b1b0ab89404ce29f21ad87128bf5e75426c93d8
+    image: ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
     profiles: ["import", "ai"]
     entrypoint: ["/bin/sh", "-c"]
     command: ollama pull ${LENA_OLLAMA_MODEL:-qwen2.5:7b-instruct} && ollama pull ${LENA_AI_EMBED_MODEL:-nomic-embed-text}
